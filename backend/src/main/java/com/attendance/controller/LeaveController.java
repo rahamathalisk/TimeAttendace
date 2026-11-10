@@ -1,0 +1,323 @@
+package com.attendance.controller;
+
+import com.attendance.dto.LeaveActionRequest;
+import com.attendance.dto.LeaveApplyRequest;
+import com.attendance.dto.LeaveBalanceRequest;
+import com.attendance.dto.LeaveResumptionRequest;
+import com.attendance.entity.TALeaveAccrualLog;
+import com.attendance.entity.TALeaveActionLog;
+import com.attendance.entity.TALeaveApply;
+import com.attendance.entity.TALeaveBalance;
+import com.attendance.entity.TALeaveType;
+import com.attendance.security.UserPrincipal;
+import com.attendance.service.LeaveService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/leave")
+public class LeaveController {
+
+    @Autowired
+    private LeaveService leaveService;
+
+    private boolean isManagerOrAdmin(UserPrincipal userPrincipal) {
+        if (userPrincipal == null) return false;
+        Integer role = userPrincipal.getRole();
+        return role != null && (role == 2 || role == 3);
+    }
+
+    private String resolveEffectiveEmpNo(String requestedEmpNo, UserPrincipal userPrincipal) {
+        if (isManagerOrAdmin(userPrincipal)) {
+            if (requestedEmpNo != null && !requestedEmpNo.trim().isEmpty()) {
+                return requestedEmpNo.trim();
+            }
+        }
+        if (userPrincipal != null && userPrincipal.getEmpNo() != null && !userPrincipal.getEmpNo().isEmpty()) {
+            return userPrincipal.getEmpNo();
+        }
+        return (requestedEmpNo != null && !requestedEmpNo.trim().isEmpty()) ? requestedEmpNo.trim() : "101";
+    }
+
+    // Get Active Leave Types
+    @GetMapping("/types")
+    public List<TALeaveType> getLeaveTypes() {
+        return leaveService.getActiveLeaveTypes();
+    }
+
+    // Get Employee Leave Balances
+    @GetMapping("/balances")
+    public List<TALeaveBalance> getBalancesQuery(
+            @RequestParam(required = false) String empNo,
+            @RequestParam(required = false) Integer year,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        String targetEmp = resolveEffectiveEmpNo(empNo, userPrincipal);
+        return leaveService.getEmployeeBalances(targetEmp, year);
+    }
+
+    @GetMapping("/balances/{empNo}")
+    public List<TALeaveBalance> getBalances(
+            @PathVariable String empNo,
+            @RequestParam(required = false) Integer year,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        String targetEmp = resolveEffectiveEmpNo(empNo, userPrincipal);
+        return leaveService.getEmployeeBalances(targetEmp, year);
+    }
+
+    // Enter / Adjust Employee Leave Balance (Initial Setup or Balance Adjustment)
+    @PostMapping("/balances")
+    public ResponseEntity<?> saveBalance(
+            @RequestBody LeaveBalanceRequest req,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (!isManagerOrAdmin(userPrincipal)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Access denied: Manager or Admin role is required to update leave balances."));
+        }
+        try {
+            String username = userPrincipal.getUsername();
+            TALeaveBalance balance = leaveService.saveOrUpdateBalance(req, username);
+            return ResponseEntity.ok(balance);
+        } catch (Exception ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    // Run Kuwait Labour Law Monthly Leave Accrual (+2.5 days/month, capped at 90 days)
+    @PostMapping("/accrual/run-monthly")
+    public ResponseEntity<?> runMonthlyAccrual(
+            @RequestParam(required = false) String month,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (!isManagerOrAdmin(userPrincipal)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Access denied: Manager or Admin role is required to run monthly accrual."));
+        }
+        try {
+            String username = userPrincipal.getUsername();
+            Map<String, Object> summary = leaveService.runMonthlyLeaveAccrual(username, month);
+            return ResponseEntity.ok(summary);
+        } catch (Exception ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    // Get Kuwait Labour Law Accrual & >90 Days Excess Tracking Logs
+    @GetMapping("/accrual/logs")
+    public List<TALeaveAccrualLog> getAccrualLogs(
+            @RequestParam(required = false) String empNo,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        String targetEmp = resolveEffectiveEmpNo(empNo, userPrincipal);
+        return leaveService.getAccrualLogs(targetEmp);
+    }
+
+    // Apply for Leave
+    @PostMapping("/apply")
+    public ResponseEntity<?> applyForLeave(
+            @RequestBody LeaveApplyRequest req,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        try {
+            String username = userPrincipal != null ? userPrincipal.getUsername() : "SYSTEM";
+            req.setEmpNo(resolveEffectiveEmpNo(req.getEmpNo(), userPrincipal));
+            TALeaveApply app = leaveService.applyLeave(req, username);
+            return ResponseEntity.ok(app);
+        } catch (Exception ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    // Pending Approvals Inbox (for Manager / Admin)
+    @GetMapping("/pending-approvals")
+    public List<TALeaveApply> getPendingApprovals(@AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (!isManagerOrAdmin(userPrincipal)) {
+            return Collections.emptyList();
+        }
+        return leaveService.getPendingApprovals();
+    }
+
+    // Pending Resumptions Inbox (for Manager / Admin)
+    @GetMapping("/pending-resumptions")
+    public List<TALeaveApply> getPendingResumptions(@AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (!isManagerOrAdmin(userPrincipal)) {
+            return Collections.emptyList();
+        }
+        return leaveService.getPendingResumptions();
+    }
+
+    // Submit Leave Resumption
+    @PostMapping("/{leaveAppId:\\d+}/resumption")
+    public ResponseEntity<?> submitResumption(
+            @PathVariable Integer leaveAppId,
+            @RequestBody LeaveResumptionRequest req,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        try {
+            String username = userPrincipal != null ? userPrincipal.getUsername() : "SYSTEM";
+            String empName = userPrincipal != null ? userPrincipal.getName() : "Employee";
+            TALeaveApply app = leaveService.submitResumption(leaveAppId, req, username, empName);
+            return ResponseEntity.ok(app);
+        } catch (Exception ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    // Approve Resumption
+    @PostMapping("/{leaveAppId:\\d+}/resumption/approve")
+    public ResponseEntity<?> approveResumption(
+            @PathVariable Integer leaveAppId,
+            @RequestBody(required = false) LeaveResumptionRequest req,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (!isManagerOrAdmin(userPrincipal)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Access denied: Manager or Admin role is required to approve resumptions."));
+        }
+        try {
+            if (req == null) {
+                req = new LeaveResumptionRequest();
+            }
+            req.setAction("APPROVE");
+            String approverId = userPrincipal.getUsername();
+            String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
+            TALeaveApply app = leaveService.processResumptionApproval(leaveAppId, req, approverId, approverName);
+            return ResponseEntity.ok(app);
+        } catch (Exception ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    // Reject Resumption
+    @PostMapping("/{leaveAppId:\\d+}/resumption/reject")
+    public ResponseEntity<?> rejectResumption(
+            @PathVariable Integer leaveAppId,
+            @RequestBody(required = false) LeaveResumptionRequest req,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (!isManagerOrAdmin(userPrincipal)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Access denied: Manager or Admin role is required to reject resumptions."));
+        }
+        try {
+            if (req == null) {
+                req = new LeaveResumptionRequest();
+            }
+            req.setAction("REJECT");
+            String approverId = userPrincipal.getUsername();
+            String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
+            TALeaveApply app = leaveService.processResumptionApproval(leaveAppId, req, approverId, approverName);
+            return ResponseEntity.ok(app);
+        } catch (Exception ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    // Applications list with optional empNo
+    @GetMapping("/applications")
+    public List<TALeaveApply> getApplications(
+            @RequestParam(required = false) String empNo,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        String targetEmp = resolveEffectiveEmpNo(empNo, userPrincipal);
+        return leaveService.getEmployeeApplications(targetEmp);
+    }
+
+    // Employee's Own Application History
+    @GetMapping("/my-applications")
+    public List<TALeaveApply> getMyApplications(@AuthenticationPrincipal UserPrincipal userPrincipal) {
+        String empNo = userPrincipal != null ? userPrincipal.getEmpNo() : "999";
+        return leaveService.getEmployeeApplications(empNo);
+    }
+
+    // Employee's Application History by EmpNo
+    @GetMapping("/applications/{empNo}")
+    public List<TALeaveApply> getApplicationsByEmpNo(
+            @PathVariable String empNo,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        String targetEmp = resolveEffectiveEmpNo(empNo, userPrincipal);
+        return leaveService.getEmployeeApplications(targetEmp);
+    }
+
+    // Application Details
+    @GetMapping("/{leaveAppId:\\d+}")
+    public TALeaveApply getLeaveDetails(@PathVariable Integer leaveAppId) {
+        return leaveService.getLeaveApplication(leaveAppId);
+    }
+
+    // Action Logs
+    @GetMapping("/{leaveAppId:\\d+}/logs")
+    public List<TALeaveActionLog> getActionLogs(@PathVariable Integer leaveAppId) {
+        return leaveService.getActionLogs(leaveAppId);
+    }
+
+    @GetMapping("/{leaveAppId:\\d+}/action-logs")
+    public List<TALeaveActionLog> getActionLogsAlias(@PathVariable Integer leaveAppId) {
+        return leaveService.getActionLogs(leaveAppId);
+    }
+
+    // Approve Leave Directly
+    @PostMapping("/{leaveAppId:\\d+}/approve")
+    public ResponseEntity<?> approveLeave(
+            @PathVariable Integer leaveAppId,
+            @RequestParam(required = false) String comments,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (!isManagerOrAdmin(userPrincipal)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Access denied: Manager or Admin role is required to approve leave requests."));
+        }
+        try {
+            LeaveActionRequest req = new LeaveActionRequest();
+            req.setActionType("APPROVE");
+            req.setComments(comments != null ? comments : "Approved by Manager");
+            String approverId = userPrincipal.getUsername();
+            String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
+            TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);
+            return ResponseEntity.ok(app);
+        } catch (Exception ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    // Reject Leave Directly
+    @PostMapping("/{leaveAppId:\\d+}/reject")
+    public ResponseEntity<?> rejectLeave(
+            @PathVariable Integer leaveAppId,
+            @RequestParam(required = false) String comments,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (!isManagerOrAdmin(userPrincipal)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Access denied: Manager or Admin role is required to reject leave requests."));
+        }
+        try {
+            LeaveActionRequest req = new LeaveActionRequest();
+            req.setActionType("REJECT");
+            req.setComments(comments != null ? comments : "Rejected by Manager");
+            String approverId = userPrincipal.getUsername();
+            String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
+            TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);
+            return ResponseEntity.ok(app);
+        } catch (Exception ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    // Approve / Reject Leave Generic Action
+    @PostMapping("/{leaveAppId:\\d+}/action")
+    public ResponseEntity<?> processAction(
+            @PathVariable Integer leaveAppId,
+            @RequestBody LeaveActionRequest req,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        if (!isManagerOrAdmin(userPrincipal)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(Map.of("message", "Access denied: Manager or Admin role is required to process leave requests."));
+        }
+        try {
+            String approverId = userPrincipal.getUsername();
+            String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
+            TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);
+            return ResponseEntity.ok(app);
+        } catch (Exception ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+}

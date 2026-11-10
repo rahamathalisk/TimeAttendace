@@ -1,0 +1,357 @@
+import { Injectable } from '@angular/core';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import {
+  Company,
+  Department,
+  Location,
+  DeptLocation,
+  Parameter,
+  Shift,
+  Employee,
+  Designation,
+  NationalityItem,
+  OfficeLocPin,
+  LiveDeptStatus,
+  LeaveType,
+  LeaveBalance,
+  LeaveBalanceRequest,
+  LeaveAccrualLog,
+  LeaveResumptionRequest,
+  LeaveApply,
+  LeaveActionLog,
+  AttendanceEntry,
+  AttendanceEnquiryItem,
+  UserRoleItem
+} from '../models/models';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class ApiService {
+  private readonly baseUrl = 'http://localhost:8080/api';
+
+  constructor(private http: HttpClient) {}
+
+  // --- MASTERS ---
+  getCompanies(): Observable<Company[]> {
+    return this.http.get<Company[]>(`${this.baseUrl}/masters/companies`);
+  }
+
+  saveCompany(company: Partial<Company>): Observable<Company> {
+    return this.http.post<Company>(`${this.baseUrl}/masters/companies`, company);
+  }
+
+  deleteCompany(compCd: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/masters/companies/${compCd}`);
+  }
+
+  getDepartments(): Observable<Department[]> {
+    return this.http.get<Department[]>(`${this.baseUrl}/masters/departments`);
+  }
+
+  saveDepartment(dept: Partial<Department>): Observable<Department> {
+    return this.http.post<Department>(`${this.baseUrl}/masters/departments`, dept);
+  }
+
+  deleteDepartment(deptCode: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/masters/departments/${deptCode}`);
+  }
+
+  getLocations(): Observable<Location[]> {
+    return this.http.get<Location[]>(`${this.baseUrl}/masters/locations`);
+  }
+
+  saveLocation(loc: Partial<Location>): Observable<Location> {
+    return this.http.post<Location>(`${this.baseUrl}/masters/locations`, loc);
+  }
+
+  deleteLocation(locCode: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/masters/locations/${locCode}`);
+  }
+
+  getDeptLocations(deptCode?: number, locCode?: number): Observable<DeptLocation[]> {
+    let params = new HttpParams();
+    if (deptCode) params = params.set('deptCode', deptCode.toString());
+    if (locCode) params = params.set('locCode', locCode.toString());
+    return this.http.get<DeptLocation[]>(`${this.baseUrl}/masters/dept-locations`, { params });
+  }
+
+  saveDeptLocation(mapping: Partial<DeptLocation>): Observable<DeptLocation> {
+    return this.http.post<DeptLocation>(`${this.baseUrl}/masters/dept-locations`, mapping);
+  }
+
+  deleteDeptLocation(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/masters/dept-locations/${id}`);
+  }
+
+  getParameters(type?: string): Observable<Parameter[]> {
+    const url = type ? `${this.baseUrl}/masters/parameters/${type}` : `${this.baseUrl}/masters/parameters`;
+    return this.http.get<Parameter[]>(url);
+  }
+
+  getParameterTypes(): Observable<Parameter[]> {
+    return this.http.get<Parameter[]>(`${this.baseUrl}/masters/parameters/types`);
+  }
+
+  getShiftGroups(): Observable<Parameter[]> {
+    return this.http.get<Parameter[]>(`${this.baseUrl}/masters/shift-groups`);
+  }
+
+  saveParameter(param: Partial<Parameter>): Observable<Parameter> {
+    return this.http.post<Parameter>(`${this.baseUrl}/masters/parameters`, param);
+  }
+
+  deleteParameter(recdId: string, parmCd: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/masters/parameters/${recdId}/${parmCd}`);
+  }
+
+  getShifts(): Observable<Shift[]> {
+    return this.http.get<Shift[]>(`${this.baseUrl}/masters/shifts`);
+  }
+
+  saveShift(shift: Partial<Shift>): Observable<Shift> {
+    return this.http.post<Shift>(`${this.baseUrl}/masters/shifts`, shift);
+  }
+
+  deleteShift(shiftId: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/masters/shifts/${shiftId}`);
+  }
+
+  getEmployees(deptCode?: number, locCode?: number, empNo?: string, jrsrInd?: string): Observable<Employee[]> {
+    let params = new HttpParams();
+    if (deptCode) params = params.set('deptCode', deptCode);
+    if (locCode) params = params.set('locCode', locCode);
+    if (empNo) params = params.set('empNo', empNo);
+    if (jrsrInd) params = params.set('jrsrInd', jrsrInd);
+    return this.http.get<Employee[]>(`${this.baseUrl}/masters/employees`, { params });
+  }
+
+  saveEmployee(emp: Partial<Employee>): Observable<Employee> {
+    return this.http.post<Employee>(`${this.baseUrl}/masters/employees`, emp);
+  }
+
+  deleteEmployee(empNo: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/masters/employees/${empNo}`);
+  }
+
+  getDesignations(): Observable<Designation[]> {
+    return this.http.get<Designation[]>(`${this.baseUrl}/masters/designations`);
+  }
+
+  getNationalities(): Observable<NationalityItem[]> {
+    return this.http.get<NationalityItem[]>(`${this.baseUrl}/masters/nationalities`);
+  }
+
+  getOfficeLocPins(): Observable<OfficeLocPin[]> {
+    return this.http.get<OfficeLocPin[]>(`${this.baseUrl}/masters/office-loc-pins`);
+  }
+
+  saveOfficeLocPin(pin: Partial<OfficeLocPin>): Observable<OfficeLocPin> {
+    return this.http.post<OfficeLocPin>(`${this.baseUrl}/masters/office-loc-pins`, pin);
+  }
+
+  deleteOfficeLocPin(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/masters/office-loc-pins/${id}`);
+  }
+
+  // --- ATTENDANCE ---
+  getLiveDeptStatus(date?: string): Observable<LiveDeptStatus[]> {
+    let params = new HttpParams();
+    if (date) {
+      params = params.set('date', date);
+    }
+    return this.http.get<LiveDeptStatus[]>(`${this.baseUrl}/attendance/dept-status`, { params });
+  }
+
+  getManualEntries(empNo?: string, fromDate?: string, toDate?: string): Observable<AttendanceEntry[]> {
+    let params = new HttpParams();
+    if (empNo) params = params.set('empNo', empNo);
+    if (fromDate) params = params.set('fromDate', fromDate);
+    if (toDate) params = params.set('toDate', toDate);
+    return this.http.get<AttendanceEntry[]>(`${this.baseUrl}/attendance/manual-entries`, { params });
+  }
+
+  saveManualEntry(entry: Partial<AttendanceEntry>): Observable<AttendanceEntry> {
+    return this.http.post<AttendanceEntry>(`${this.baseUrl}/attendance/manual-entry`, entry);
+  }
+
+  deleteManualEntry(docNo: number): Observable<any> {
+    return this.http.delete<any>(`${this.baseUrl}/attendance/manual-entries/${docNo}`);
+  }
+
+  processDailyAttendance(date: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/attendance/process-daily?date=${date}`, {});
+  }
+
+  getMobileRegistrations(empNo?: string): Observable<any[]> {
+    let params = new HttpParams();
+    if (empNo && empNo.trim()) params = params.set('empNo', empNo.trim());
+    return this.http.get<any[]>(`${this.baseUrl}/attendance/mobile-registrations`, { params });
+  }
+
+  resetMobileRegistration(id: number | string, reason?: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${this.baseUrl}/attendance/mobile-registrations/${id}/reset`, { reason });
+  }
+
+  deleteMobileRegistration(empNo: string, reason?: string): Observable<{ message: string }> {
+    let params = new HttpParams();
+    if (reason) params = params.set('reason', reason);
+    return this.http.delete<{ message: string }>(`${this.baseUrl}/attendance/mobile-registrations/${empNo}`, { params });
+  }
+
+  // --- LEAVE MODULE ---
+  getLeaveTypes(): Observable<LeaveType[]> {
+    return this.http.get<LeaveType[]>(`${this.baseUrl}/leave/types`);
+  }
+
+  getLeaveBalances(empNo?: string, year?: number): Observable<LeaveBalance[]> {
+    let params = new HttpParams();
+    if (empNo) params = params.set('empNo', empNo);
+    if (year) params = params.set('year', year.toString());
+    return this.http.get<LeaveBalance[]>(`${this.baseUrl}/leave/balances`, { params });
+  }
+
+  getLeaveApplications(empNo?: string): Observable<LeaveApply[]> {
+    let params = new HttpParams();
+    if (empNo) params = params.set('empNo', empNo);
+    return this.http.get<LeaveApply[]>(`${this.baseUrl}/leave/applications`, { params });
+  }
+
+  getPendingApprovals(): Observable<LeaveApply[]> {
+    return this.http.get<LeaveApply[]>(`${this.baseUrl}/leave/pending-approvals`);
+  }
+
+  applyLeave(application: Partial<LeaveApply>): Observable<LeaveApply> {
+    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/apply`, application);
+  }
+
+  approveLeave(id: number, comments?: string): Observable<LeaveApply> {
+    const params = comments ? new HttpParams().set('comments', comments) : undefined;
+    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${id}/approve`, {}, { params });
+  }
+
+  rejectLeave(id: number, comments: string): Observable<LeaveApply> {
+    const params = new HttpParams().set('comments', comments);
+    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${id}/reject`, {}, { params });
+  }
+
+  getLeaveActionLogs(id: number): Observable<LeaveActionLog[]> {
+    return this.http.get<LeaveActionLog[]>(`${this.baseUrl}/leave/${id}/action-logs`);
+  }
+
+  saveLeaveBalance(balance: LeaveBalanceRequest): Observable<LeaveBalance> {
+    return this.http.post<LeaveBalance>(`${this.baseUrl}/leave/balances`, balance);
+  }
+
+  runMonthlyLeaveAccrual(month?: string): Observable<any> {
+    const params = month ? new HttpParams().set('month', month) : undefined;
+    return this.http.post<any>(`${this.baseUrl}/leave/accrual/run-monthly`, {}, { params });
+  }
+
+  getLeaveAccrualLogs(empNo?: string): Observable<LeaveAccrualLog[]> {
+    const params = empNo ? new HttpParams().set('empNo', empNo) : undefined;
+    return this.http.get<LeaveAccrualLog[]>(`${this.baseUrl}/leave/accrual/logs`, { params });
+  }
+
+  getPendingResumptions(): Observable<LeaveApply[]> {
+    return this.http.get<LeaveApply[]>(`${this.baseUrl}/leave/pending-resumptions`);
+  }
+
+  submitLeaveResumption(leaveAppId: number, req: LeaveResumptionRequest): Observable<LeaveApply> {
+    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${leaveAppId}/resumption`, req);
+  }
+
+  approveResumption(leaveAppId: number, remarks?: string, actualDays?: number): Observable<LeaveApply> {
+    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${leaveAppId}/resumption/approve`, { remarks, actualDays });
+  }
+
+  rejectResumption(leaveAppId: number, remarks?: string): Observable<LeaveApply> {
+    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${leaveAppId}/resumption/reject`, { remarks });
+  }
+
+  getLeavePrintPdf(id: number): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/leave/${id}/print`, { responseType: 'blob' });
+  }
+
+  // --- REPORTS & ENQUIRY ---
+  getAttendanceEnquiry(
+    empNo?: string,
+    deptCode?: number,
+    fromDate?: string,
+    toDate?: string,
+    locCode?: number,
+    jrsrInd?: string
+  ): Observable<AttendanceEnquiryItem[]> {
+    let params = new HttpParams();
+    if (empNo) params = params.set('empNo', empNo);
+    if (deptCode) params = params.set('deptCode', deptCode.toString());
+    if (locCode) params = params.set('locCode', locCode.toString());
+    if (jrsrInd && jrsrInd !== 'A') params = params.set('jrsrInd', jrsrInd);
+    if (fromDate) params = params.set('fromDate', fromDate);
+    if (toDate) params = params.set('toDate', toDate);
+    return this.http.get<AttendanceEnquiryItem[]>(`${this.baseUrl}/reports/enquiry`, { params });
+  }
+
+  getTransactionEnquiry(
+    filterType: string,
+    empNo?: string,
+    deptCode?: number,
+    fromDate?: string,
+    toDate?: string,
+    locCode?: number,
+    jrsrInd?: string
+  ): Observable<any[]> {
+    let params = new HttpParams().set('filterType', filterType);
+    if (empNo) params = params.set('empNo', empNo);
+    if (deptCode) params = params.set('deptCode', deptCode.toString());
+    if (locCode) params = params.set('locCode', locCode.toString());
+    if (jrsrInd && jrsrInd !== 'A') params = params.set('jrsrInd', jrsrInd);
+    if (fromDate) params = params.set('fromDate', fromDate);
+    if (toDate) params = params.set('toDate', toDate);
+    return this.http.get<any[]>(`${this.baseUrl}/reports/transactions`, { params });
+  }
+
+  getShiftByEmpNo(empNo: string): Observable<Shift> {
+    return this.http.get<Shift>(`${this.baseUrl}/masters/shifts/${empNo}`);
+  }
+
+  getEmployeeByEmpNo(empNo: string): Observable<Employee> {
+    return this.http.get<Employee>(`${this.baseUrl}/masters/employees/${empNo}`);
+  }
+
+  downloadSummaryPdf(deptCode?: number, fromDate?: string, toDate?: string, empNo?: string, locCode?: number, jrsrInd?: string): Observable<Blob> {
+    let params = new HttpParams();
+    if (empNo) params = params.set('empNo', empNo);
+    if (deptCode) params = params.set('deptCode', deptCode.toString());
+    if (locCode) params = params.set('locCode', locCode.toString());
+    if (jrsrInd && jrsrInd !== 'A') params = params.set('jrsrInd', jrsrInd);
+    if (fromDate) params = params.set('fromDate', fromDate);
+    if (toDate) params = params.set('toDate', toDate);
+    return this.http.get(`${this.baseUrl}/reports/summary/pdf`, { params, responseType: 'blob' });
+  }
+
+  downloadSummaryExcel(deptCode?: number, fromDate?: string, toDate?: string, empNo?: string, locCode?: number, jrsrInd?: string): Observable<Blob> {
+    let params = new HttpParams();
+    if (empNo) params = params.set('empNo', empNo);
+    if (deptCode) params = params.set('deptCode', deptCode.toString());
+    if (locCode) params = params.set('locCode', locCode.toString());
+    if (jrsrInd && jrsrInd !== 'A') params = params.set('jrsrInd', jrsrInd);
+    if (fromDate) params = params.set('fromDate', fromDate);
+    if (toDate) params = params.set('toDate', toDate);
+    return this.http.get(`${this.baseUrl}/reports/summary/excel`, { params, responseType: 'blob' });
+  }
+
+  // --- ROLE MANAGEMENT ---
+  getUserRoleDetails(empNo: string): Observable<UserRoleItem> {
+    return this.http.get<UserRoleItem>(`${this.baseUrl}/attendance/users/${empNo}/role-details`);
+  }
+
+  getAllUserRoles(): Observable<UserRoleItem[]> {
+    return this.http.get<UserRoleItem[]>(`${this.baseUrl}/attendance/users/roles`);
+  }
+
+  assignUserRole(empNo: string, role: number): Observable<{ message: string }> {
+    return this.http.put<{ message: string }>(`${this.baseUrl}/attendance/users/${empNo}/role`, { role });
+  }
+}

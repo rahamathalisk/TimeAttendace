@@ -1,0 +1,303 @@
+<div class="masters-page roles-page">
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Master Setup — Assign Role</h1>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-primary" (click)="openAssignModal()" id="btn-assign-role">
+        <i class="pi pi-plus"></i>
+        <span>Assign Role</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Messages / Alerts -->
+  @if (errorMessage()) {
+    <div class="modal-alert error">
+      <i class="pi pi-exclamation-circle"></i>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div class="modal-alert success">
+      <i class="pi pi-check-circle"></i>
+      <span>{{ successMessage() }}</span>
+    </div>
+  }
+
+  <!-- Main Card (Matching Employee Master) -->
+  <div class="card">
+    <!-- Filter Bar -->
+    <div class="card-header emp-filter-header">
+      <div class="emp-filters-grid">
+        <div class="filter-field search-field">
+          <i class="pi pi-search search-icon"></i>
+          <input
+            type="text"
+            placeholder="Search Emp No, User ID, Name, Designation, Dept..."
+            [ngModel]="searchFilter()"
+            (ngModelChange)="searchFilter.set($event)"
+            id="search-roles"
+          />
+        </div>
+
+        <div class="filter-field">
+          <select [ngModel]="deptFilter()" (ngModelChange)="deptFilter.set($event)">
+            <option value="ALL">-- All Departments --</option>
+            @for (dept of departmentsList(); track dept) {
+              <option [value]="dept">{{ dept }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="filter-field">
+          <select [ngModel]="roleFilter()" (ngModelChange)="roleFilter.set($event)">
+            <option value="ALL">-- All Roles --</option>
+            <option value="1">User</option>
+            <option value="3">Manager</option>
+            <option value="2">Admin</option>
+          </select>
+        </div>
+
+        <div class="filter-actions">
+          <button class="btn btn-secondary btn-sm" (click)="clearFilters()" title="Reset Filters">
+            <i class="pi pi-filter-slash"></i>
+            <span>Clear</span>
+          </button>
+          <span class="total-counter-pill">
+            {{ filteredUsers().length }} / {{ allUsers().length }}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Table -->
+    <div class="table-container">
+      <table class="table emp-master-table">
+        <thead>
+          <tr>
+            <th style="width: 50px;">Sr.No</th>
+            <th>Emp No</th>
+            <th>User ID</th>
+            <th>Employee Name</th>
+            <th>Designation</th>
+            <th>Department</th>
+            <th>Current Role</th>
+            <th>Last Updated</th>
+            <th style="width: 90px; text-align: center;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          @if (filteredUsers().length === 0) {
+            <tr>
+              <td colspan="9" class="text-center text-muted empty-table-cell">
+                No employee role accounts found matching current filters.
+              </td>
+            </tr>
+          } @else {
+            @for (user of filteredUsers(); track user.userId || user.empNo; let idx = $index) {
+              <tr>
+                <td class="text-muted text-center">{{ idx + 1 }}</td>
+                <td>
+                  <div class="emp-no-wrapper">
+                    <div class="emp-avatar-placeholder">
+                      {{ user.empName ? user.empName.charAt(0).toUpperCase() : 'E' }}
+                    </div>
+                    <code>{{ user.empNo }}</code>
+                  </div>
+                </td>
+                <td>
+                  <code>{{ user.userId }}</code>
+                </td>
+                <td>
+                  <div class="emp-names-cell">
+                    <span class="emp-name-en">{{ user.empName }}</span>
+                  </div>
+                </td>
+                <td>
+                  <span class="desig-badge">{{ user.designation || '-' }}</span>
+                </td>
+                <td>
+                  <span class="dept-badge">{{ user.department || '-' }}</span>
+                </td>
+                <td>
+                  <span
+                    class="role-badge"
+                    [class.role-admin]="user.role === 2"
+                    [class.role-manager]="user.role === 3"
+                    [class.role-user]="user.role === 1 || !user.role"
+                  >
+                    @if (user.role === 2) {
+                      <i class="pi pi-shield"></i>
+                    } @else if (user.role === 3) {
+                      <i class="pi pi-users"></i>
+                    } @else {
+                      <i class="pi pi-user"></i>
+                    }
+                    <span>{{ user.roleName || 'User' }}</span>
+                  </span>
+                </td>
+                <td>
+                  <span class="date-text text-muted">{{ user.updDt | ddmmyyyy:'-' }}</span>
+                  @if (user.updBy && user.updBy !== '-') {
+                    <small class="upd-by-sub">by {{ user.updBy }}</small>
+                  }
+                </td>
+                <td style="text-align: center;">
+                  <div class="action-buttons">
+                    <button
+                      class="btn-icon btn-edit"
+                      title="Edit Role"
+                      (click)="openEditModal(user)"
+                    >
+                      <i class="pi pi-pencil"></i>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ASSIGN / EDIT ROLE MODAL (Matching Employee Master Modal) -->
+  @if (showModal()) {
+    <div class="modal-backdrop" (click)="closeModal()">
+      <div class="modal-card" style="max-width: 640px;" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h3>{{ isEditFromRow() ? 'Edit Role for ' + (selectedUser()?.empName || searchEmpNo()) : 'Assign Employee Role' }}</h3>
+          <button class="close-btn" (click)="closeModal()">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          @if (modalError()) {
+            <div class="modal-alert error">
+              <i class="pi pi-exclamation-circle"></i>
+              <span>{{ modalError() }}</span>
+            </div>
+          }
+
+          <div class="modal-emp-form">
+            <div class="form-section-title">
+              <i class="pi pi-id-card"></i>
+              <span>Employee Details</span>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Employee <span class="required">*</span></label>
+                <select
+                  [ngModel]="searchEmpNo()"
+                  (ngModelChange)="onModalEmployeeSelect($event)"
+                  [disabled]="isEditFromRow()"
+                >
+                  @for (u of allUsers(); track u.empNo) {
+                    <option [value]="u.empNo">{{ u.empNo }} - {{ u.empName }}</option>
+                  }
+                </select>
+              </div>
+              <div class="form-group">
+                <label>User ID</label>
+                <input type="text" [value]="selectedUser()?.userId || '-'" readonly disabled />
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Designation</label>
+                <input type="text" [value]="selectedUser()?.designation || '-'" readonly disabled />
+              </div>
+              <div class="form-group">
+                <label>Department</label>
+                <input type="text" [value]="selectedUser()?.department || '-'" readonly disabled />
+              </div>
+            </div>
+
+            <div class="form-section-title">
+              <i class="pi pi-shield"></i>
+              <span>System Access Role</span>
+            </div>
+
+            <div class="role-options-group">
+              <!-- User (Role 1) -->
+              <label class="role-radio-card" [class.selected]="selectedRole() === 1">
+                <input
+                  type="radio"
+                  name="roleOption"
+                  [value]="1"
+                  [ngModel]="selectedRole()"
+                  (ngModelChange)="selectedRole.set($event)"
+                />
+                <div class="role-card-content">
+                  <div class="role-card-header">
+                    <i class="pi pi-user role-icon user-icon"></i>
+                    <span class="role-title">User</span>
+                  </div>
+                </div>
+              </label>
+
+              <!-- Manager (Role 3) -->
+              <label class="role-radio-card" [class.selected]="selectedRole() === 3">
+                <input
+                  type="radio"
+                  name="roleOption"
+                  [value]="3"
+                  [ngModel]="selectedRole()"
+                  (ngModelChange)="selectedRole.set($event)"
+                />
+                <div class="role-card-content">
+                  <div class="role-card-header">
+                    <i class="pi pi-users role-icon manager-icon"></i>
+                    <span class="role-title">Manager</span>
+                  </div>
+                </div>
+              </label>
+
+              <!-- Admin (Role 2) -->
+              <label class="role-radio-card" [class.selected]="selectedRole() === 2">
+                <input
+                  type="radio"
+                  name="roleOption"
+                  [value]="2"
+                  [ngModel]="selectedRole()"
+                  (ngModelChange)="selectedRole.set($event)"
+                />
+                <div class="role-card-content">
+                  <div class="role-card-header">
+                    <i class="pi pi-shield role-icon admin-icon"></i>
+                    <span class="role-title">Admin</span>
+                  </div>
+                </div>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          @if (modalError()) {
+            <span class="modal-footer-error" role="alert">
+              <i class="pi pi-exclamation-circle"></i>
+              {{ modalError() }}
+            </span>
+          }
+          <button class="btn btn-secondary" (click)="closeModal()" [disabled]="isSaving()">Cancel</button>
+          <button class="btn btn-primary" (click)="saveUserRole()" [disabled]="isSaving()" id="btn-save-role">
+            @if (isSaving()) {
+              <i class="pi pi-spin pi-spinner"></i>
+              <span>Saving...</span>
+            } @else {
+              <i class="pi pi-check"></i>
+              <span>{{ isEditFromRow() ? 'Save Changes' : 'Save Role' }}</span>
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

@@ -1,0 +1,43 @@
+# Whitelist: commit only application source code.
+# Everything is ignored by default; app source paths are re-included below.
+/*
+!/.gitignore
+!/.env.example
+
+# ---------- Backend (Spring Boot) ----------
+!/backend/
+/backend/*
+!/backend/pom.xml
+!/backend/src/
+!/backend/.env.example
+
+# ---------- Frontend (Angular) ----------
+!/frontend/
+/frontend/*
+!/frontend/src/
+!/frontend/public/
+!/frontend/angular.json
+!/frontend/package.json
+!/frontend/package-lock.json
+!/frontend/tsconfig.json
+!/frontend/tsconfig.app.json
+!/frontend/tsconfig.spec.json
+!/frontend/.editorconfig
+!/frontend/.prettierrc
+!/frontend/.gitignore
+!/frontend/README.md
+
+# ---------- Never commit secrets & build output ----------
+*.env
+.env
+.env.local
+.env.*.local
+node_modules/
+dist/
+target/
+.angular/
+*.log
+
+# Explicitly re-allow examples
+!/.env.example
+!/backend/.env.example

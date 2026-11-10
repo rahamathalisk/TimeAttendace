@@ -1,0 +1,339 @@
+<div class="attendance-page">
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">
+        @switch (activeView()) {
+          @case ('adjustments') { Time Attendance — Adjustments }
+          @case ('devices') { Time Attendance — Registered Devices }
+          @case ('process') { Time Attendance — Run Daily Attendance }
+        }
+      </h1>
+    </div>
+  </div>
+
+  <!-- VIEW 1: ADJUSTMENTS -->
+  @if (activeView() === 'adjustments') {
+    <div class="two-col-layout">
+      <!-- Left Column: Manual Entry Form -->
+      <div class="card form-card">
+        <div class="card-header">
+          <h3 class="card-title">Log Attendance Adjustment</h3>
+        </div>
+
+        <div class="card-body">
+          @if (successMessage()) {
+            <div class="success-banner">
+              <i class="pi pi-check-circle"></i>
+              <span>{{ successMessage() }}</span>
+            </div>
+          }
+
+          @if (errorMessage()) {
+            <div class="error-banner">
+              <i class="pi pi-exclamation-triangle"></i>
+              <span>{{ errorMessage() }}</span>
+            </div>
+          }
+
+          <form (ngSubmit)="submitManualEntry()" class="form-grid">
+            <div class="form-group">
+              <label>Employee *</label>
+              <select [(ngModel)]="selectedEmpNo" name="empNo" required>
+                @for (emp of employees(); track emp.empNo) {
+                  <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
+                }
+              </select>
+            </div>
+
+            @if (getSelectedEmployee(); as selEmp) {
+              <div style="display: flex; align-items: center; gap: 0.85rem; padding: 0.75rem 1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;">
+                @if (selEmp.photoBase64 || selEmp.photo) {
+                  <img [src]="selEmp.photoBase64 || selEmp.photo" alt="Photo" style="width: 44px; height: 44px; border-radius: 50%; object-fit: cover; border: 2px solid #cbd5e1;" />
+                } @else {
+                  <div style="width: 44px; height: 44px; border-radius: 50%; background: #e0f2fe; color: #0369a1; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 1rem;">
+                    {{ selEmp.empName ? selEmp.empName.charAt(0).toUpperCase() : 'E' }}
+                  </div>
+                }
+                <div style="flex: 1;">
+                  <div style="font-weight: 600; color: #0f172a;">{{ selEmp.empName }}</div>
+                  <div style="font-size: 0.8rem; color: #64748b;">
+                    Emp #{{ selEmp.empNo }} &bull; {{ getDeptName(selEmp.deptCode) }}
+                  </div>
+                </div>
+              </div>
+            }
+
+            <div class="form-group">
+              <label>Adjustment Type *</label>
+              <div class="radio-pill-group">
+                <label class="radio-pill" [class.selected]="entryType === 'IN'">
+                  <input type="radio" [(ngModel)]="entryType" name="entryType" value="IN" />
+                  <i class="pi pi-sign-in"></i>
+                  <span>Missed IN</span>
+                </label>
+
+                <label class="radio-pill" [class.selected]="entryType === 'OUT'">
+                  <input type="radio" [(ngModel)]="entryType" name="entryType" value="OUT" />
+                  <i class="pi pi-sign-out"></i>
+                  <span>Missed OUT</span>
+                </label>
+
+                <label class="radio-pill" [class.selected]="entryType === 'PERMISSION'">
+                  <input type="radio" [(ngModel)]="entryType" name="entryType" value="PERMISSION" />
+                  <i class="pi pi-clock"></i>
+                  <span>Permission</span>
+                </label>
+
+                <label class="radio-pill" [class.selected]="entryType === 'OUT_DUTY'">
+                  <input type="radio" [(ngModel)]="entryType" name="entryType" value="OUT_DUTY" />
+                  <i class="pi pi-briefcase"></i>
+                  <span>Out Duty</span>
+                </label>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label>Entry Date *</label>
+                <input type="date" [(ngModel)]="entryDate" name="entryDate" required />
+              </div>
+
+              <div class="form-group">
+                <label>{{ (entryType === 'PERMISSION' || entryType === 'OUT_DUTY') ? 'From Time *' : 'Punch Time *' }}</label>
+                <input type="time" [(ngModel)]="entryTime" (ngModelChange)="onTimeRangeChange()" name="entryTime" required />
+              </div>
+            </div>
+
+            @if (entryType === 'PERMISSION' || entryType === 'OUT_DUTY') {
+              <div class="form-row">
+                <div class="form-group">
+                  <label>To Time *</label>
+                  <input type="time" [(ngModel)]="entryTimeTo" (ngModelChange)="onTimeRangeChange()" name="entryTimeTo" required />
+                </div>
+
+                <div class="form-group">
+                  <label>Duration (Hours)</label>
+                  <input type="number" step="0.25" [(ngModel)]="noOfHrs" name="noOfHrs" />
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label>Where are you going? / Work Location</label>
+                <input type="text" [(ngModel)]="workLocation" name="workLocation" placeholder="e.g. Client Office, Ministry, Hospital..." />
+              </div>
+            }
+
+            <div class="form-group">
+              <label>Reason / Note</label>
+              <textarea [(ngModel)]="reason" name="reason" rows="2" placeholder="Provide context or authorization details..."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-primary submit-btn" [disabled]="isSubmitting()">
+              @if (isSubmitting()) {
+                <i class="pi pi-spin pi-spinner"></i>
+                <span>Saving Entry...</span>
+              } @else {
+                <i class="pi pi-check"></i>
+                <span>Submit Entry</span>
+              }
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Right Column: Recent Adjustment Log -->
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">Recent Adjustment Log</h3>
+        </div>
+
+        <div class="card-body p-0">
+          <div class="table-container">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Emp No</th>
+                  <th>Date</th>
+                  <th>Time / Duration</th>
+                  <th>Type</th>
+                  <th>Location / Reason</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                @if (entries().length === 0) {
+                  <tr>
+                    <td colspan="7" class="text-center text-muted">No recent entries recorded.</td>
+                  </tr>
+                } @else {
+                  @for (entry of entries(); track entry.docNo || entry.entryId || $index) {
+                    <tr>
+                      <td><code>#{{ entry.docNo || entry.entryId }}</code></td>
+                      <td><code>{{ entry.empNo }}</code></td>
+                      <td>{{ entry.entryDate | ddmmyyyy }}</td>
+                      <td>
+                        <span class="font-mono">{{ entry.entryTime }}</span>
+                        @if (entry.entryTimeTo) {
+                          <span class="font-mono"> - {{ entry.entryTimeTo }}</span>
+                        }
+                        @if (entry.noOfHrs) {
+                          <small class="text-muted d-block">({{ entry.noOfHrs }} hrs)</small>
+                        }
+                      </td>
+                      <td>
+                        <span class="badge" [ngClass]="{
+                          'badge-info': entry.entryType === 'IN',
+                          'badge-secondary': entry.entryType === 'OUT',
+                          'badge-warning': entry.entryType === 'PERMISSION',
+                          'badge-success': entry.entryType === 'OUT_DUTY'
+                        }">
+                          {{ entry.entryType }}
+                        </span>
+                      </td>
+                      <td>
+                        @if (entry.workLocation) {
+                          <div class="font-medium">{{ entry.workLocation }}</div>
+                        }
+                        <span class="text-muted">{{ entry.reason || '-' }}</span>
+                      </td>
+                      <td>
+                        <button class="btn-icon btn-delete" title="Delete Adjustment" (click)="deleteManualEntry(entry)">
+                          <i class="pi pi-trash"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  }
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- VIEW 2: REGISTERED DEVICES (Legacy user-deletion.xhtml) -->
+  @if (activeView() === 'devices') {
+    <div class="card">
+      <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+        <h3 class="card-title">Registered Mobile Devices</h3>
+        <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+          <input
+            type="text"
+            [(ngModel)]="deviceSearchEmpNo"
+            (keyup.enter)="loadMobileRegistrations()"
+            placeholder="Filter by Employee No..."
+            style="padding: 0.45rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.875rem;"
+          />
+          <button class="btn btn-primary btn-sm" (click)="loadMobileRegistrations()">
+            <i class="pi pi-search"></i> Search
+          </button>
+          <input
+            type="text"
+            [(ngModel)]="deviceResetReason"
+            placeholder="Reason for Reset / Deletion..."
+            style="padding: 0.45rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.875rem; min-width: 220px;"
+          />
+        </div>
+      </div>
+
+      <div class="card-body p-0">
+        @if (successMessage()) {
+          <div class="success-banner" style="margin: 1rem;">
+            <i class="pi pi-check-circle"></i>
+            <span>{{ successMessage() }}</span>
+          </div>
+        }
+        @if (errorMessage()) {
+          <div class="error-banner" style="margin: 1rem;">
+            <i class="pi pi-exclamation-triangle"></i>
+            <span>{{ errorMessage() }}</span>
+          </div>
+        }
+        <div class="table-container">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Emp No</th>
+                <th>Employee Name</th>
+                <th>Device / OS</th>
+                <th>IMEI / Device ID</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (mobRegs().length === 0) {
+                <tr>
+                  <td colspan="6" class="text-center text-muted">No mobile registrations found.</td>
+                </tr>
+              } @else {
+                @for (m of mobRegs(); track m.mobRegId || m.id || m.empNo) {
+                  <tr>
+                    <td><code>{{ m.empNo }}</code></td>
+                    <td class="font-medium">{{ m.empName || '-' }}</td>
+                    <td>{{ m.deviceModel || 'Smartphone' }}</td>
+                    <td><code>{{ m.imeiNo || m.deviceId || '-' }}</code></td>
+                    <td>
+                      <span class="badge" [ngClass]="m.status === 'A' ? 'badge-success' : 'badge-danger'">
+                        {{ m.status === 'A' ? 'Active' : 'Reset / Unlocked' }}
+                      </span>
+                    </td>
+                    <td>
+                      <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-secondary btn-sm" (click)="resetDevice(m)" title="Unlock / Deactivate Device">
+                          <i class="pi pi-refresh"></i> Reset
+                        </button>
+                        <button class="btn btn-secondary btn-sm" style="color: #dc2626; border-color: #fecaca;" (click)="deleteDeviceByEmpNo(m)" title="Delete Mobile Registration (user-deletion.xhtml)">
+                          <i class="pi pi-trash"></i> Delete
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- VIEW 3: RUN DAILY ATTENDANCE -->
+  @if (activeView() === 'process') {
+    <div class="card process-card" style="max-width: 680px;">
+      <div class="card-header">
+        <h3 class="card-title">Run Daily Attendance Calculation</h3>
+        <div class="badge badge-info"><i class="pi pi-cog"></i> Engine</div>
+      </div>
+
+      <div class="card-body">
+        @if (calcMessage()) {
+          <div class="success-banner">
+            <i class="pi pi-check-circle"></i>
+            <span>{{ calcMessage() }}</span>
+          </div>
+        }
+
+        <div class="process-controls">
+          <div class="form-group">
+            <label>Calculation Date</label>
+            <input type="date" [(ngModel)]="processDate" name="processDate" />
+          </div>
+
+          <button class="btn btn-primary" (click)="runDailyProcess()" [disabled]="isProcessing()">
+            @if (isProcessing()) {
+              <i class="pi pi-spin pi-spinner"></i>
+              <span>Processing...</span>
+            } @else {
+              <i class="pi pi-play"></i>
+              <span>Execute Batch Calculation</span>
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

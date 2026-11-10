@@ -1,0 +1,354 @@
+<div class="reports-page">
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      @if (isAdminOrManager()) {
+        <h1 class="page-title">Reports & Attendance Enquiry</h1>
+      } @else {
+        <h1 class="page-title">My Attendance Enquiry</h1>
+      }
+    </div>
+    <div class="header-actions">
+      @if (isAdminOrManager()) {
+        <button class="btn btn-secondary" (click)="downloadExcel()" [disabled]="isExporting()">
+          <i class="pi pi-file-excel text-success"></i>
+          <span>Export Excel</span>
+        </button>
+      }
+
+      <button class="btn btn-primary" (click)="downloadPdf()" [disabled]="isExporting()">
+        <i class="pi pi-file-pdf"></i>
+        <span>Print Attendance PDF</span>
+      </button>
+    </div>
+  </div>
+
+  @if (errorMessage()) {
+    <div class="error-banner" style="margin-bottom: 1rem; padding: 0.85rem 1rem; background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; border-radius: 8px; display: flex; align-items: center; gap: 0.5rem;">
+      <i class="pi pi-exclamation-triangle"></i>
+      <span>{{ errorMessage() }}</span>
+    </div>
+  }
+
+  <!-- Filters Card -->
+  <div class="card filter-card">
+    <div class="card-header">
+      <h3 class="card-title">Enquiry Filter Criteria</h3>
+      <button class="btn btn-sm btn-primary" (click)="runEnquiry()" [disabled]="isLoading()">
+        <i class="pi pi-search"></i>
+        <span>Filter Records</span>
+      </button>
+    </div>
+
+    <div class="card-body">
+      <div class="filter-grid">
+        @if (isAdminOrManager()) {
+          <div class="form-group">
+            <label>Department</label>
+            <select [(ngModel)]="selectedDeptCode" (ngModelChange)="onDeptChange()">
+              <option [ngValue]="null">-- All Departments --</option>
+              @for (dept of departments(); track dept.deptCode) {
+                <option [ngValue]="dept.deptCode">{{ dept.deptName }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Location</label>
+            <select [(ngModel)]="selectedLocCode" (ngModelChange)="runEnquiry()">
+              <option [ngValue]="null">-- All Locations --</option>
+              @for (loc of getFilteredLocations(); track loc.locCode) {
+                <option [ngValue]="loc.locCode">{{ loc.locName || loc.locDesc }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Level / Category</label>
+            <select [(ngModel)]="selectedJrsrInd" (ngModelChange)="runEnquiry()">
+              <option value="">-- All Staff (Jr & Sr) --</option>
+              <option value="S">Senior</option>
+              <option value="J">Junior</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Employee</label>
+            <select [(ngModel)]="selectedEmpNo" (ngModelChange)="runEnquiry()">
+              <option value="">-- All Staff --</option>
+              @for (emp of getFilteredEmployees(); track emp.empNo) {
+                <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
+              }
+            </select>
+          </div>
+        } @else {
+          <div class="form-group">
+            <label>Employee</label>
+            <input type="text" [value]="'#' + authService.currentUser()?.empNo + ' - ' + authService.currentUser()?.name" disabled readonly />
+          </div>
+        }
+
+        <div class="form-group">
+          <label>Enquiry View Type</label>
+          <select [(ngModel)]="filterType" (ngModelChange)="runEnquiry()">
+            <option value="AR">Attendance Report (Summary)</option>
+            <option value="IO">IN / OUT Biometric & GPS Punches</option>
+            <option value="O">Official / Outside Duties</option>
+            <option value="P">Permissions</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>From Date</label>
+          <input type="date" [(ngModel)]="fromDate" (ngModelChange)="runEnquiry()" />
+        </div>
+
+        <div class="form-group">
+          <label>To Date</label>
+          <input type="date" [(ngModel)]="toDate" (ngModelChange)="runEnquiry()" />
+        </div>
+      </div>
+
+      <!-- Employee & Shift Info Bar (Matching legacy time-attendance-enquiry.xhtml when an employee is selected) -->
+      @if (getSelectedEmployee(); as selEmp) {
+        <div style="margin-top: 1rem; padding: 0.85rem 1.1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+          <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <i class="pi pi-user" style="font-size: 1.1rem; color: #0284c7;"></i>
+            <div>
+              <span style="font-weight: 600; color: #0f172a;">{{ selEmp.empName }}</span>
+              <span style="color: #64748b; margin-left: 0.5rem;">(#{{ selEmp.empNo }} &bull; {{ selEmp.jrsrInd === 'S' ? 'Senior' : 'Junior' }})</span>
+            </div>
+          </div>
+          <div>
+            @if (getSelectedEmployeeShift(); as empShift) {
+              <span class="badge badge-info" style="font-size: 0.82rem; padding: 0.35rem 0.75rem;">
+                <i class="pi pi-clock" style="margin-right: 0.35rem;"></i>
+                Shift 1: {{ empShift.shift1FromStr || empShift.inTime || '07:30' }} - {{ empShift.shift1ToStr || empShift.outTime || '16:30' }}
+                @if (empShift.shift2FromStr && empShift.shift2ToStr) {
+                  | Shift 2: {{ empShift.shift2FromStr }} - {{ empShift.shift2ToStr }}
+                }
+                (Grace: {{ empShift.graceInTime || 60 }}m)
+              </span>
+            } @else {
+              <span class="badge badge-warning" style="font-size: 0.82rem; padding: 0.35rem 0.75rem;">
+                Shift is not defined
+              </span>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Results Table Card -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">
+        @switch (filterType) {
+          @case ('AR') { Time Attendance Summary Records }
+          @case ('IO') { IN / OUT Biometric & GPS Punch Transactions }
+          @case ('O') { Official / Outside Duty Records }
+          @case ('P') { Permission Records }
+        }
+      </h3>
+      <div class="badge badge-info">
+        {{ filterType === 'AR' ? enquiryResults().length : transactionResults().length }} Records Found
+      </div>
+    </div>
+
+    <div class="card-body p-0">
+      @if (isLoading()) {
+        <div class="loading-state">
+          <i class="pi pi-spin pi-spinner"></i>
+          <span>Searching attendance data...</span>
+        </div>
+      } @else if (filterType === 'AR') {
+        <!-- MODE 1: ATTENDANCE SUMMARY REPORT (AR) -->
+        <div class="table-container">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Emp No</th>
+                <th>Employee Name</th>
+                <th>Day & Date</th>
+                <th>IN Time</th>
+                <th>OUT Time</th>
+                <th>Work Hours</th>
+                <th>Late (Mins)</th>
+                <th>Early Departure</th>
+                <th>Perm / Duty</th>
+                <th>Overtime</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (enquiryResults().length === 0) {
+                <tr>
+                  <td colspan="11" class="text-center text-muted" style="padding: 2.5rem;">
+                    No records matched the selected filter criteria.
+                  </td>
+                </tr>
+              } @else {
+                @for (item of enquiryResults(); track item.empNo + item.attendDate + $index) {
+                  <tr>
+                    <td><code>{{ item.empNo }}</code></td>
+                    <td class="font-medium text-main">{{ item.empName }}</td>
+                    <td>
+                      <span class="font-medium">{{ item.dayName || '' }}</span>
+                      <small class="text-muted d-block">{{ item.attendDate | ddmmyyyy }}</small>
+                    </td>
+                    <td>
+                      <span class="font-mono font-medium">{{ item.inTime && item.inTime !== '-' ? item.inTime : '--:--' }}</span>
+                    </td>
+                    <td>
+                      <span class="font-mono font-medium">{{ item.outTime && item.outTime !== '-' ? item.outTime : '--:--' }}</span>
+                    </td>
+                    <td>
+                      @if (item.workHours && item.workHours !== '-') {
+                        <strong>{{ item.workHours }}</strong>
+                      } @else {
+                        <span class="text-muted">-</span>
+                      }
+                    </td>
+                    <td>
+                      @if (item.lateStr && item.lateStr !== '-') {
+                        <span class="badge badge-warning">{{ item.lateStr }}</span>
+                      } @else if (item.lateMinutes && item.lateMinutes > 0) {
+                        <span class="badge badge-warning">+{{ item.lateMinutes }}m</span>
+                      } @else {
+                        <span class="text-muted">-</span>
+                      }
+                    </td>
+                    <td>
+                      @if (item.earlyStr && item.earlyStr !== '-') {
+                        <span class="badge badge-warning">{{ item.earlyStr }}</span>
+                      } @else if (item.earlyMinutes && item.earlyMinutes > 0) {
+                        <span class="badge badge-warning">{{ item.earlyMinutes }}m</span>
+                      } @else {
+                        <span class="text-muted">-</span>
+                      }
+                    </td>
+                    <td>
+                      @if (item.permHours && item.permHours !== '-') {
+                        <span class="badge badge-info">P: {{ item.permHours }}</span>
+                      } @else if (item.dutyHours && item.dutyHours !== '-') {
+                        <span class="badge badge-info">D: {{ item.dutyHours }}</span>
+                      } @else {
+                        <span class="text-muted">-</span>
+                      }
+                    </td>
+                    <td>
+                      @if (item.overtime && item.overtime !== '-') {
+                        <span class="badge badge-success">+{{ item.overtime }}</span>
+                      } @else {
+                        <span class="text-muted">-</span>
+                      }
+                    </td>
+                    <td>
+                      <span class="badge" [ngClass]="{
+                        'badge-success': item.status === 'PRESENT' || item.status === 'P' || item.status === 'Present',
+                        'badge-warning': item.status === 'LATE' || item.status === 'Late',
+                        'badge-info': item.status.includes('LEAVE') || item.status === 'On Leave' || item.leaveCode || item.status === 'PERMISSION' || item.status === 'OUT_DUTY',
+                        'badge-danger': item.status === 'ABSENT' || item.status === 'A' || item.status === 'Absent'
+                      }">
+                        {{ item.status }}
+                      </span>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (filterType === 'IO') {
+        <!-- MODE 2: RAW IN/OUT BIOMETRIC & GPS PUNCHES (IO) -->
+        <div class="table-container">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Emp No</th>
+                <th>Employee Name</th>
+                <th>Date</th>
+                <th>Punch Time</th>
+                <th>Type</th>
+                <th>Device</th>
+                <th>Latitude</th>
+                <th>Longitude</th>
+                <th>Geolocation Address</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (transactionResults().length === 0) {
+                <tr>
+                  <td colspan="9" class="text-center text-muted" style="padding: 2.5rem;">
+                    No IN/OUT punch transactions matched the selected filter criteria.
+                  </td>
+                </tr>
+              } @else {
+                @for (tx of transactionResults(); track $index) {
+                  <tr>
+                    <td><code>{{ tx.empNo }}</code></td>
+                    <td class="font-medium text-main">{{ tx.empName }}</td>
+                    <td>{{ tx.date | ddmmyyyy }}</td>
+                    <td><span class="font-mono font-medium">{{ tx.time || '--:--' }}</span></td>
+                    <td>
+                      <span class="badge" [ngClass]="tx.type === 'IN' ? 'badge-success' : 'badge-info'">
+                        {{ tx.type }}
+                      </span>
+                    </td>
+                    <td><code>{{ tx.device || 'MOBILE' }}</code></td>
+                    <td><code>{{ tx.latitude || '-' }}</code></td>
+                    <td><code>{{ tx.longitude || '-' }}</code></td>
+                    <td>{{ tx.locationAddress || '-' }}</td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <!-- MODE 3 & 4: OFFICIAL / OUTSIDE DUTIES (O) & PERMISSIONS (P) -->
+        <div class="table-container">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Doc #</th>
+                <th>Emp No</th>
+                <th>Employee Name</th>
+                <th>Date</th>
+                <th>From Time</th>
+                <th>To Time</th>
+                <th>Duration (Hrs)</th>
+                <th>Work Location</th>
+                <th>Reason / Note</th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (transactionResults().length === 0) {
+                <tr>
+                  <td colspan="9" class="text-center text-muted" style="padding: 2.5rem;">
+                    No {{ filterType === 'O' ? 'Official / Outside Duty' : 'Permission' }} records matched the selected filter criteria.
+                  </td>
+                </tr>
+              } @else {
+                @for (tx of transactionResults(); track $index) {
+                  <tr>
+                    <td><code>#{{ tx.docNo || '-' }}</code></td>
+                    <td><code>{{ tx.empNo }}</code></td>
+                    <td class="font-medium text-main">{{ tx.empName }}</td>
+                    <td>{{ tx.date | ddmmyyyy }}</td>
+                    <td><span class="font-mono">{{ tx.fromTime || tx.time || '--:--' }}</span></td>
+                    <td><span class="font-mono">{{ tx.toTime || '--:--' }}</span></td>
+                    <td><strong>{{ tx.noOfHrs ?? '-' }}</strong></td>
+                    <td>{{ tx.workLocation || '-' }}</td>
+                    <td>{{ tx.reason || '-' }}</td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  </div>
+</div>

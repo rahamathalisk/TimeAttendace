@@ -1,0 +1,122 @@
+<router-outlet></router-outlet>
+
+@if (calendarOpen()) {
+  <div
+    class="custom-calendar-popover"
+    [style.top.px]="popoverTop()"
+    [style.left.px]="popoverLeft()"
+    (mousedown)="$event.stopPropagation()"
+  >
+    <!-- Calendar Header -->
+    <div class="cal-header">
+      <button type="button" class="cal-month-year-btn" (click)="togglePickerMode()">
+        <span>{{ monthNames[viewMonth()] }} {{ viewYear() }}</span>
+        <i class="pi" [ngClass]="pickerMode() === 'days' ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
+      </button>
+
+      <div class="cal-nav-arrows">
+        <button type="button" class="cal-nav-btn" (click)="prevMonth()" title="Previous">
+          <i class="pi pi-arrow-up"></i>
+        </button>
+        <button type="button" class="cal-nav-btn" (click)="nextMonth()" title="Next">
+          <i class="pi pi-arrow-down"></i>
+        </button>
+      </div>
+    </div>
+
+    @if (pickerMode() === 'days') {
+      <!-- Weekday Headers -->
+      <div class="cal-weekdays">
+        @for (wd of weekDays; track wd; let i = $index) {
+          <span class="cal-weekday" [class.weekend]="i === 5 || i === 6">{{ wd }}</span>
+        }
+      </div>
+
+      <!-- Days Grid (6 rows x 7 cols) -->
+      <div class="cal-days-grid">
+        @for (cell of getCalendarDays(); track cell.isoString) {
+          <button
+            type="button"
+            class="cal-day-cell"
+            [class.other-month]="!cell.isCurrentMonth"
+            [class.is-today]="cell.isToday"
+            [class.is-selected]="cell.isSelected"
+            [class.is-weekend]="cell.isWeekend && cell.isCurrentMonth && !cell.isSelected"
+            (click)="selectDay(cell)"
+          >
+            {{ cell.dayNumber }}
+          </button>
+        }
+      </div>
+    } @else {
+      <!-- Quick Month / Year Picker Grid -->
+      <div class="cal-months-grid">
+        @for (mName of monthShortNames; track mName; let mIdx = $index) {
+          <button
+            type="button"
+            class="cal-month-cell"
+            [class.active]="mIdx === viewMonth()"
+            (click)="selectMonth(mIdx)"
+          >
+            {{ mName }}
+          </button>
+        }
+      </div>
+    }
+
+    <!-- Calendar Footer (Clear & Today) -->
+    <div class="cal-footer">
+      <button type="button" class="cal-footer-btn clear-btn" (click)="clearDate()">
+        <i class="pi pi-times"></i>
+        <span>Clear</span>
+      </button>
+      <button type="button" class="cal-footer-btn today-btn" (click)="selectToday()">
+        <i class="pi pi-calendar"></i>
+        <span>Today</span>
+      </button>
+    </div>
+  </div>
+}
+
+@if (dialogService.activeDialog(); as dlg) {
+  <div class="app-dialog-backdrop" (click)="dialogService.cancel()">
+    <div class="app-dialog-card" [ngClass]="'variant-' + dlg.variant" (click)="$event.stopPropagation()">
+      <div class="app-dialog-header">
+        <div class="app-dialog-icon-wrap" [ngClass]="'icon-' + dlg.variant">
+          <i class="pi" [ngClass]="dlg.icon"></i>
+        </div>
+        <div class="app-dialog-title-group">
+          <h3 class="app-dialog-title">{{ dlg.title }}</h3>
+        </div>
+        <button type="button" class="app-dialog-close" (click)="dialogService.cancel()" aria-label="Close">
+          <i class="pi pi-times"></i>
+        </button>
+      </div>
+
+      <div class="app-dialog-body">
+        <p class="app-dialog-message">{{ dlg.message }}</p>
+      </div>
+
+      <div class="app-dialog-footer">
+        @if (!dlg.isAlert) {
+          <button type="button" class="app-dialog-btn btn-cancel" (click)="dialogService.cancel()">
+            {{ dlg.cancelText }}
+          </button>
+        }
+        <button
+          type="button"
+          class="app-dialog-btn btn-confirm"
+          [ngClass]="'btn-' + dlg.variant"
+          (click)="dialogService.accept()"
+        >
+          @if (dlg.variant === 'danger' && !dlg.isAlert) {
+            <i class="pi pi-trash"></i>
+          } @else if (dlg.variant === 'warning' && !dlg.isAlert) {
+            <i class="pi pi-check"></i>
+          }
+          <span>{{ dlg.confirmText }}</span>
+        </button>
+      </div>
+    </div>
+  </div>
+}

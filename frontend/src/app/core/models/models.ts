@@ -1,0 +1,394 @@
+export interface AuthResponse {
+  accessToken: string;
+  tokenType: string;
+  userId: string;
+  empNo: string;
+  name: string;
+  role: number;
+  roleName: string;
+}
+
+export interface User {
+  userId: string;
+  empNo: string;
+  name: string;
+  role: number;
+  roleName: string;
+  token: string;
+}
+
+export interface Company {
+  compCd?: number;
+  compCode?: number;
+  cntryCd?: number;
+  compName?: string;
+  companyName?: string;
+  companyNameAr?: string;
+  companyShortName?: string;
+  status?: string;
+}
+
+export interface Department {
+  deptCode: number;
+  cntryCd: number;
+  deptName: string;
+  deptNameAr?: string;
+  deptShortName?: string;
+  status?: string;
+}
+
+export interface Location {
+  locCode: number;
+  cntryCd?: number;
+  locDesc?: string;
+  locName?: string;
+  locDescA?: string;
+  locNameAr?: string;
+  locShortName?: string;
+  latitude?: string;
+  longitude?: string;
+  radius?: number;
+  status?: string;
+}
+
+export interface DeptLocation {
+  id?: number;
+  deptLocSeq?: number;
+  deptLocId?: number;
+  cntryCd?: number;
+  compCd?: number;
+  deptCode: number;
+  locCode: number;
+  status?: string;
+  deptName?: string;
+  locName?: string;
+}
+
+export interface Parameter {
+  recdId?: string;
+  parmCd?: string;
+  lngDesc?: string;
+  shtDesc?: string;
+  string1?: string;
+  string2?: string;
+  string3?: string;
+  string4?: string;
+  number1?: number;
+  number2?: number;
+  number3?: number;
+  number4?: number;
+  date1Str?: string;
+  date2Str?: string;
+  date3Str?: string;
+  date4Str?: string;
+  paraCode?: string;
+  paraType?: string;
+  paraDesc?: string;
+  paraDescAr?: string;
+  status?: string;
+}
+
+export interface Shift {
+  shiftId?: number;
+  empNo: string;
+  empSeq?: number;
+  empName?: string;
+  shiftCode1?: number;
+  shift1From?: string;
+  shift1To?: string;
+  shift1FromStr?: string;
+  shift1ToStr?: string;
+  shift2From?: string;
+  shift2To?: string;
+  shift2FromStr?: string;
+  shift2ToStr?: string;
+  shift2InTime?: string;
+  shift2OutTime?: string;
+  graceInTime?: number;
+  graceOutTime?: number;
+  location?: number;
+  locName?: string;
+  deptCode?: number;
+  deptName?: string;
+  shiftGrp?: number;
+  shiftGrpDesc?: string;
+  workHours?: number;
+  effectiveFrom?: string;
+  status?: string;
+  shiftCode?: string;
+  shiftName?: string;
+  inTime?: string;
+  outTime?: string;
+  gracePeriod?: number;
+}
+
+export interface Designation {
+  desgCode: string;
+  desgDesc: string;
+  arDesgDesc?: string;
+}
+
+export interface NationalityItem {
+  natCode: string;
+  natDesc: string;
+  arNatDesc?: string;
+}
+
+export interface Employee {
+  empSeq?: number;
+  empNo: string;
+  cntryCd?: number;
+  compCode?: number;
+  compCd?: number;
+  compName?: string;
+  deptCode?: number;
+  deptName?: string;
+  locCode?: number;
+  locName?: string;
+  shiftCode?: string;
+  shiftGrp?: number;
+  shiftGrpDesc?: string;
+  empName: string;
+  arEmpName?: string;
+  empNameAr?: string;
+  gender?: string;
+  desigCode?: string;
+  desigName?: string;
+  nationality?: string;
+  nationalityCode?: string;
+  nationalityName?: string;
+  empStatus?: string;
+  status?: string;
+  mobile?: number;
+  mobileNo?: string;
+  email?: string;
+  emailId?: string;
+  doj?: string;
+  joiningDate?: string;
+  dob?: string;
+  terminateDate?: string;
+  jrsrInd?: string;
+  photo?: string;
+  photoBase64?: string;
+  creBy?: string;
+  creDate?: string;
+  updBy?: string;
+  updDate?: string;
+}
+
+export interface OfficeLocPin {
+  id?: number;
+  pinId?: number;
+  deptNo?: number;
+  deptCode?: number;
+  deptName?: string;
+  location?: number;
+  locCode?: number;
+  locName?: string;
+  gate?: number;
+  latitude: string | number;
+  longitude: string | number;
+  radius?: string | number;
+  radiusMeters?: string | number;
+  locDescription?: string;
+  status?: string;
+}
+
+export interface AttendanceEntry {
+  entryId?: number;
+  docNo?: number;
+  empSeq: number;
+  empNo: string;
+  empName?: string;
+  deptName?: string;
+  entryDate: string;
+  entryType: 'IN' | 'OUT' | 'PERMISSION' | 'OUT_DUTY';
+  entryTime: string;
+  entryTimeTo?: string;
+  noOfHrs?: string | number;
+  workLocation?: string;
+  reason?: string;
+  remarks?: string;
+  status?: string;
+}
+
+export interface LiveDeptStatus {
+  deptCode: number;
+  deptName: string;
+  totalEmployees: number;
+  presentCount: number;
+  leaveCount: number;
+  absentCount: number;
+  presentPercent: number;
+}
+
+export interface LeaveType {
+  leaveTypeId: number;
+  cntryCd: number;
+  leaveCode: string;
+  leaveName: string;
+  leaveNameAr?: string;
+  maxDaysPerYear: number;
+  isPaid: string;
+  requiresAttachment: string;
+  allowHalfDay: string;
+  status: string;
+}
+
+export interface LeaveBalance {
+  balanceId: number;
+  cntryCd: number;
+  empSeq: number;
+  empNo: string;
+  leaveTypeId: number;
+  leaveYear: number;
+  openingBalance: number;
+  accruedDays: number;
+  entitledDays: number;
+  usedDays: number;
+  pendingDays: number;
+  excessDays?: number;
+  lastAccrualMonth?: string;
+  balanceDays: number;
+  leaveCode?: string;
+  leaveName?: string;
+  status: string;
+}
+
+export interface LeaveApply {
+  leaveAppId?: number;
+  docNo?: number;
+  cntryCd?: number;
+  empSeq?: number;
+  empNo: string;
+  empName?: string;
+  deptName?: string;
+  leaveTypeId: number;
+  leaveCode?: string;
+  leaveName?: string;
+  fromDate: string;
+  toDate: string;
+  totalDays: number;
+  isHalfDay: string;
+  halfDayType?: string;
+  reason: string;
+  contactPhone?: string;
+  attachmentPath?: string;
+  status?: string;
+  approvalStatus?: string;
+  approvedBy?: string;
+  approvedDt?: string;
+  approverRemarks?: string;
+  resumptionDate?: string;
+  resumptionRemarks?: string;
+  resumptionStatus?: string;
+  resumptionApprovedBy?: string;
+  resumptionApprovedDt?: string;
+  actualDays?: number;
+  creDt?: string;
+}
+
+export interface LeaveBalanceRequest {
+  empNo: string;
+  leaveTypeId: number;
+  leaveYear: number;
+  openingBalance?: number;
+  entitledDays?: number;
+  accruedDays?: number;
+  usedDays?: number;
+  setupType?: string;
+  remarks?: string;
+}
+
+export interface LeaveAccrualLog {
+  accrualId: number;
+  empSeq: number;
+  empNo: string;
+  empName?: string;
+  leaveTypeId: number;
+  leaveCode?: string;
+  leaveYear: number;
+  accrualMonth?: string;
+  accrualType: string;
+  daysAdded: number;
+  daysCredited: number;
+  daysIgnoredAbove90: number;
+  balanceBefore: number;
+  balanceAfter: number;
+  totalExcessTracked: number;
+  remarks?: string;
+  creBy?: string;
+  creDt?: string;
+}
+
+export interface LeaveResumptionRequest {
+  resumptionDate: string;
+  remarks?: string;
+  action?: string;
+  actualDays?: number;
+}
+
+export interface LeaveActionLog {
+  actionLogId: number;
+  leaveAppId: number;
+  actionType: string;
+  actionBy: string;
+  actionByName: string;
+  actionDt: string;
+  prevStatus: string;
+  newStatus: string;
+  comments?: string;
+}
+
+export interface AttendanceEnquiryItem {
+  empNo: string;
+  empName: string;
+  deptName: string;
+  attendDate: string;
+  dayName?: string;
+  inTime?: string;
+  outTime?: string;
+  workHours?: string;
+  totalHours?: number;
+  lateMinutes?: number;
+  lateStr?: string;
+  earlyMinutes?: number;
+  earlyStr?: string;
+  permHours?: string;
+  dutyHours?: string;
+  overtime?: string;
+  status: string;
+  leaveCode?: string;
+}
+
+export interface AttendanceTransactionItem {
+  docNo?: number;
+  empNo: string;
+  empName?: string;
+  deptName?: string;
+  date: string;
+  time?: string;
+  fromTime?: string;
+  toTime?: string;
+  noOfHrs?: string | number;
+  type: string;
+  device?: string;
+  latitude?: string;
+  longitude?: string;
+  locationAddress?: string;
+  workLocation?: string;
+  reason?: string;
+}
+
+export interface UserRoleItem {
+  empNo: string;
+  userId: string;
+  empName: string;
+  designation: string;
+  department: string;
+  role: number; // 1 = User / Employee, 2 = Admin, 3 = Manager
+  roleName: string; // 'User' | 'Manager' | 'Admin'
+  status?: string;
+  updBy?: string;
+  updDt?: string;
+}

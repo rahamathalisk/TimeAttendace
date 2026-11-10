@@ -1,0 +1,82 @@
+import { inject } from '@angular/core';
+import { Routes } from '@angular/router';
+import { LoginComponent } from './components/login/login.component';
+import { LayoutComponent } from './components/layout/layout.component';
+import { DashboardComponent } from './components/dashboard/dashboard.component';
+import { MastersComponent } from './components/masters/masters.component';
+import { AttendanceComponent } from './components/attendance/attendance.component';
+import { LeaveComponent } from './components/leave/leave.component';
+import { ReportsComponent } from './components/reports/reports.component';
+import { RolesComponent } from './components/roles/roles.component';
+import { authGuard, adminGuard, adminOrManagerGuard } from './core/guards/auth.guard';
+import { AuthService } from './core/services/auth.service';
+
+export const routes: Routes = [
+  {
+    path: 'login',
+    component: LoginComponent,
+    title: 'Sign In — Union of Automobile Agents'
+  },
+  {
+    path: '',
+    component: LayoutComponent,
+    canActivate: [authGuard],
+    children: [
+      {
+        path: '',
+        redirectTo: () => {
+          const authService = inject(AuthService);
+          return (authService.isAdmin() || authService.isManager()) ? 'dashboard' : 'leave';
+        },
+        pathMatch: 'full'
+      },
+      {
+        path: 'dashboard',
+        component: DashboardComponent,
+        canActivate: [adminOrManagerGuard],
+        title: 'Dashboard — Union of Automobile Agents'
+      },
+      {
+        path: 'masters',
+        component: MastersComponent,
+        canActivate: [adminGuard],
+        title: 'Master Setup — Union of Automobile Agents'
+      },
+      {
+        path: 'roles',
+        component: RolesComponent,
+        canActivate: [adminGuard],
+        title: 'Master Setup — Assign Role'
+      },
+      {
+        path: 'assign-role',
+        redirectTo: 'roles',
+        pathMatch: 'full'
+      },
+      {
+        path: 'attendance',
+        component: AttendanceComponent,
+        canActivate: [adminOrManagerGuard],
+        title: 'Time Attendance — Union of Automobile Agents'
+      },
+      {
+        path: 'leave',
+        component: LeaveComponent,
+        title: 'Leave Administration — Union of Automobile Agents'
+      },
+      {
+        path: 'reports',
+        component: ReportsComponent,
+        title: 'Attendance Reports — Union of Automobile Agents'
+      }
+    ]
+  },
+  {
+    path: '**',
+    redirectTo: () => {
+      const authService = inject(AuthService);
+      return (authService.isAdmin() || authService.isManager()) ? 'dashboard' : 'leave';
+    }
+  }
+];
+

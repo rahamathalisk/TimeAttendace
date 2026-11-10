@@ -1,0 +1,65 @@
+package com.attendance.repository;
+
+import com.attendance.entity.TALeaveApply;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+
+import java.util.Date;
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface TALeaveApplyRepository extends JpaRepository<TALeaveApply, Integer> {
+
+    List<TALeaveApply> findByEmpNoOrderByFromDateDesc(String empNo);
+
+    List<TALeaveApply> findByApprovalStatusOrderByFromDateDesc(String approvalStatus);
+
+    List<TALeaveApply> findByResumptionStatusOrderByResumptionDateDesc(String resumptionStatus);
+
+    Optional<TALeaveApply> findByDocNo(Integer docNo);
+
+    @Query("SELECT MAX(a.docNo) FROM TALeaveApply a")
+    Integer findMaxDocNo();
+
+    @Query("SELECT a FROM TALeaveApply a WHERE " +
+           "(:empNo IS NULL OR a.empNo = :empNo) AND " +
+           "(:status IS NULL OR a.approvalStatus = :status) AND " +
+           "(:fromDate IS NULL OR a.fromDate >= :fromDate) AND " +
+           "(:toDate IS NULL OR a.toDate <= :toDate) " +
+           "ORDER BY a.fromDate DESC")
+    List<TALeaveApply> searchLeaveApplications(
+            @Param("empNo") String empNo,
+            @Param("status") String status,
+            @Param("fromDate") Date fromDate,
+            @Param("toDate") Date toDate
+    );
+
+    @Query("SELECT a FROM TALeaveApply a WHERE " +
+           "a.empNo = :empNo AND a.status = 'A' AND a.approvalStatus IN ('APPROVED', 'RESUMED') AND " +
+           "a.fromDate <= :endDate AND a.toDate >= :startDate")
+    List<TALeaveApply> findApprovedLeavesForPeriod(
+            @Param("empNo") String empNo,
+            @Param("startDate") Date startDate,
+            @Param("endDate") Date endDate
+    );
+
+    @Query("SELECT a FROM TALeaveApply a WHERE " +
+           "a.status = 'A' AND a.approvalStatus IN ('APPROVED', 'RESUMED') AND " +
+           "a.fromDate <= :endDate AND a.toDate >= :startDate")
+    List<TALeaveApply> findAllApprovedLeavesForPeriod(
+            @Param("startDate") Date startDate,
+            @Param("endDate") Date endDate
+    );
+
+    @Query("SELECT a FROM TALeaveApply a WHERE " +
+           "a.empNo = :empNo AND a.status = 'A' AND a.approvalStatus IN ('PENDING', 'APPROVED', 'RESUMED') AND " +
+           "a.fromDate <= :toDate AND a.toDate >= :fromDate")
+    List<TALeaveApply> findOverlappingActiveLeaves(
+            @Param("empNo") String empNo,
+            @Param("fromDate") Date fromDate,
+            @Param("toDate") Date toDate
+    );
+}

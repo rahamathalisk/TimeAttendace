@@ -1,0 +1,170 @@
+<div class="dashboard-page">
+  <!-- Header -->
+  <div class="page-header">
+    <div>
+      <h1 class="page-title">Executive Attendance Dashboard</h1>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-secondary" (click)="loadDeptStatus()" [disabled]="isLoading()">
+        <i class="pi pi-refresh" [class.pi-spin]="isLoading()"></i>
+        <span>Refresh Metrics</span>
+      </button>
+      <a routerLink="/leave" class="btn btn-primary">
+        <i class="pi pi-calendar-plus"></i>
+        <span>Apply Leave</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- KPI Cards Grid -->
+  <div class="kpi-grid">
+    <div class="kpi-card total">
+      <div class="kpi-icon-box">
+        <i class="pi pi-users"></i>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-label">Total Workforce</span>
+        <span class="kpi-value">{{ totalEmployees() }}</span>
+        <span class="kpi-hint">Across {{ deptStatuses().length }} departments</span>
+      </div>
+    </div>
+
+    <div class="kpi-card present">
+      <div class="kpi-icon-box">
+        <i class="pi pi-check-circle"></i>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-label">Present Today</span>
+        <span class="kpi-value">{{ totalPresent() }}</span>
+        <span class="kpi-hint status-positive">{{ overallPresentPercent() }}% Attendance Rate</span>
+      </div>
+    </div>
+
+    <div class="kpi-card on-leave">
+      <div class="kpi-icon-box">
+        <i class="pi pi-calendar"></i>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-label">On Leave</span>
+        <span class="kpi-value">{{ totalLeave() }}</span>
+        <span class="kpi-hint">Approved Leaves</span>
+      </div>
+    </div>
+
+    <div class="kpi-card absent">
+      <div class="kpi-icon-box">
+        <i class="pi pi-times-circle"></i>
+      </div>
+      <div class="kpi-content">
+        <span class="kpi-label">Absent / Missed</span>
+        <span class="kpi-value">{{ totalAbsent() }}</span>
+        <span class="kpi-hint">No punch registered</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Department Table Card -->
+  <div class="card department-card">
+    <div class="card-header">
+      <h3 class="card-title">Department Live Attendance Status</h3>
+      <div class="card-header-actions">
+        <div class="date-selector-wrapper">
+          <label for="dashboardDate" class="date-picker-label">Date:</label>
+          <input
+            id="dashboardDate"
+            type="date"
+            class="header-date-input"
+            [ngModel]="selectedDate()"
+            (ngModelChange)="onDateChange($event)"
+            title="Filter attendance status by date"
+          />
+          <button class="btn btn-xs btn-today" (click)="setToday()" title="View Today's metrics">
+            Today
+          </button>
+        </div>
+        <div class="badge badge-info">
+          <i class="pi pi-chart-pie"></i>
+          <span>Live Synced</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card-body">
+      @if (isLoading()) {
+        <div class="loading-state">
+          <i class="pi pi-spin pi-spinner"></i>
+          <span>Loading department metrics...</span>
+        </div>
+      } @else {
+        <div class="table-container">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Department Name</th>
+                <th>Headcount</th>
+                <th>Present</th>
+                <th>On Leave</th>
+                <th>Absent</th>
+                <th>Attendance Progress</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (dept of deptStatuses(); track dept.deptCode) {
+                <tr>
+                  <td><code>{{ dept.deptCode }}</code></td>
+                  <td class="font-medium text-main">{{ dept.deptName }}</td>
+                  <td><span class="badge badge-secondary">{{ dept.totalEmployees }}</span></td>
+                  <td><span class="badge badge-success">{{ dept.presentCount }}</span></td>
+                  <td><span class="badge badge-warning">{{ dept.leaveCount }}</span></td>
+                  <td><span class="badge badge-danger">{{ dept.absentCount }}</span></td>
+                  <td class="progress-col">
+                    <div class="progress-wrapper">
+                      <div class="progress-bar-bg">
+                        <div
+                          class="progress-bar-fill"
+                          [style.width.%]="dept.presentPercent"
+                          [class.high]="dept.presentPercent >= 75"
+                          [class.mid]="dept.presentPercent >= 40 && dept.presentPercent < 75"
+                          [class.low]="dept.presentPercent < 40"
+                        ></div>
+                      </div>
+                      <span class="progress-text">{{ dept.presentPercent }}%</span>
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  </div>
+
+  <!-- Quick Action Tiles -->
+  <div class="action-grid">
+    <a routerLink="/attendance" class="action-tile">
+      <div class="tile-icon"><i class="pi pi-user-edit"></i></div>
+      <div class="tile-details">
+        <h4>Manual Attendance Entry</h4>
+      </div>
+      <i class="pi pi-arrow-right tile-arrow"></i>
+    </a>
+
+    <a routerLink="/leave" class="action-tile">
+      <div class="tile-icon leave"><i class="pi pi-calendar-plus"></i></div>
+      <div class="tile-details">
+        <h4>Leave Management</h4>
+      </div>
+      <i class="pi pi-arrow-right tile-arrow"></i>
+    </a>
+
+    <a routerLink="/reports" class="action-tile">
+      <div class="tile-icon report"><i class="pi pi-file-pdf"></i></div>
+      <div class="tile-details">
+        <h4>Export Attendance Reports</h4>
+      </div>
+      <i class="pi pi-arrow-right tile-arrow"></i>
+    </a>
+  </div>
+</div>

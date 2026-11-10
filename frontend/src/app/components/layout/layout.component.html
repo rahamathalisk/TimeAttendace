@@ -1,0 +1,389 @@
+<div class="app-layout">
+  <!-- Top Navigation Header Bar -->
+  <header class="top-navbar">
+    <div class="top-navbar-inner">
+      <!-- Brand / Logo -->
+      <div class="brand-section" (click)="navigateTo(authService.isAdmin() ? '/dashboard' : '/leave')">
+        <div class="logo-box">
+          <img src="/logo.jpg" alt="Union of Automobile Agents" class="brand-logo-img" />
+        </div>
+        <div class="logo-text">
+          <div class="brand">Automobile Agents</div>
+          <div class="sub-brand">اتحاد وكلاء السيارات</div>
+        </div>
+      </div>
+
+      <!-- Mobile Menu Toggle -->
+      <button class="mobile-menu-toggle" (click)="toggleMobileMenu()" title="Toggle Menu">
+        <i class="pi" [ngClass]="mobileMenuOpen() ? 'pi-times' : 'pi-bars'"></i>
+      </button>
+
+      <!-- Top Horizontal Menu Bar -->
+      <nav class="top-nav-menu" [class.mobile-open]="mobileMenuOpen()">
+        @if (authService.isAdmin()) {
+          <!-- 1. Dashboard -->
+          <div class="nav-menu-group">
+            <button
+              type="button"
+              class="top-nav-link"
+              [class.active]="isRouteActive(['/dashboard'])"
+              (click)="navigateTo('/dashboard')"
+            >
+              <i class="pi pi-chart-bar"></i>
+              <span>Dashboard</span>
+            </button>
+          </div>
+
+          <!-- 2. Master Setup (Full Admin) -->
+          @if (authService.isFullAdmin()) {
+            <div
+              class="nav-menu-group has-dropdown"
+              (mouseenter)="setDropdown('masters')"
+              (mouseleave)="setDropdown(null)"
+            >
+              <button
+                type="button"
+                class="top-nav-link"
+                [class.active]="isRouteActive(['/masters', '/roles'])"
+                (click)="toggleDropdown('masters', $event)"
+              >
+                <i class="pi pi-building"></i>
+                <span>Master Setup</span>
+                <i class="pi pi-chevron-down caret-icon" [class.rotated]="openDropdown() === 'masters'"></i>
+              </button>
+
+              @if (openDropdown() === 'masters') {
+                <div class="top-dropdown-panel">
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'employees' })">
+                    <i class="pi pi-users"></i>
+                    <span>Employee</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'departments' })">
+                    <i class="pi pi-sitemap"></i>
+                    <span>Departments</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'companies' })">
+                    <i class="pi pi-building"></i>
+                    <span>Company</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'locations' })">
+                    <i class="pi pi-map-marker"></i>
+                    <span>Locations</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'dept-locations' })">
+                    <i class="pi pi-link"></i>
+                    <span>Department Locations</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'shifts' })">
+                    <i class="pi pi-clock"></i>
+                    <span>Shifts</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'parameters' })">
+                    <i class="pi pi-sliders-h"></i>
+                    <span>Parameters</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'pins' })">
+                    <i class="pi pi-compass"></i>
+                    <span>GPS Pins</span>
+                  </button>
+                  <div class="dropdown-sep"></div>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/roles')">
+                    <i class="pi pi-user-edit"></i>
+                    <span>Assign Role</span>
+                  </button>
+                </div>
+              }
+            </div>
+          }
+
+          <!-- 3. Time Attendance -->
+          <div
+            class="nav-menu-group has-dropdown"
+            (mouseenter)="setDropdown('attendance')"
+            (mouseleave)="setDropdown(null)"
+          >
+            <button
+              type="button"
+              class="top-nav-link"
+              [class.active]="isRouteActive(['/attendance', '/reports'])"
+              (click)="toggleDropdown('attendance', $event)"
+            >
+              <i class="pi pi-stopwatch"></i>
+              <span>Time Attendance</span>
+              <i class="pi pi-chevron-down caret-icon" [class.rotated]="openDropdown() === 'attendance'"></i>
+            </button>
+
+            @if (openDropdown() === 'attendance') {
+              <div class="top-dropdown-panel wide">
+                <button type="button" class="dropdown-option" (click)="navigateTo('/reports', { mode: 'enquiry' })">
+                  <i class="pi pi-file-pdf"></i>
+                  <span>Reports &amp; Attendance Enquiry</span>
+                </button>
+                @if (authService.isFullAdmin()) {
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'adjustments' })">
+                    <i class="pi pi-pencil"></i>
+                    <span>Adjustments (Missed IN/OUT)</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'devices' })">
+                    <i class="pi pi-mobile"></i>
+                    <span>Registered Devices</span>
+                  </button>
+                }
+                <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'process' })">
+                  <i class="pi pi-play"></i>
+                  <span>Run Daily Attendance</span>
+                </button>
+              </div>
+            }
+          </div>
+
+          <!-- 4. Leave Administration -->
+          <div
+            class="nav-menu-group has-dropdown"
+            (mouseenter)="setDropdown('leave')"
+            (mouseleave)="setDropdown(null)"
+          >
+            <button
+              type="button"
+              class="top-nav-link"
+              [class.active]="isRouteActive(['/leave'])"
+              (click)="toggleDropdown('leave', $event)"
+            >
+              <i class="pi pi-calendar-plus"></i>
+              <span>Leave Administration</span>
+              <i class="pi pi-chevron-down caret-icon" [class.rotated]="openDropdown() === 'leave'"></i>
+            </button>
+
+            @if (openDropdown() === 'leave') {
+              <div class="top-dropdown-panel wide">
+                <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'apply' })">
+                  <i class="pi pi-send"></i>
+                  <span>Apply Leave</span>
+                </button>
+                <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'history' })">
+                  <i class="pi pi-sign-in"></i>
+                  <span>Apply Leave Resumption</span>
+                </button>
+                <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance' })">
+                  <i class="pi pi-chart-pie"></i>
+                  <span>Leave Balance &amp; Leave Enquiry</span>
+                </button>
+                <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'approve' })">
+                  <i class="pi pi-check-square"></i>
+                  <span>Approval Inbox (Leave and Resumptions)</span>
+                </button>
+                <div class="dropdown-sep"></div>
+                <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance', action: 'initial-setup' })">
+                  <i class="pi pi-plus-circle"></i>
+                  <span>Update Initial Leave</span>
+                </button>
+                <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance', action: 'monthly-accrual' })">
+                  <i class="pi pi-sync"></i>
+                  <span>Run Monthly Leave Accrual</span>
+                </button>
+              </div>
+            }
+          </div>
+        } @else {
+          <!-- Employee Portal Top Menu -->
+          <div
+            class="nav-menu-group has-dropdown"
+            (mouseenter)="setDropdown('attendance')"
+            (mouseleave)="setDropdown(null)"
+          >
+            <button
+              type="button"
+              class="top-nav-link"
+              [class.active]="isRouteActive(['/reports'])"
+              (click)="navigateTo('/reports')"
+            >
+              <i class="pi pi-clock"></i>
+              <span>Time Attendance Reports</span>
+            </button>
+          </div>
+
+          <div
+            class="nav-menu-group has-dropdown"
+            (mouseenter)="setDropdown('leave')"
+            (mouseleave)="setDropdown(null)"
+          >
+            <button
+              type="button"
+              class="top-nav-link"
+              [class.active]="isRouteActive(['/leave'])"
+              (click)="toggleDropdown('leave', $event)"
+            >
+              <i class="pi pi-calendar-plus"></i>
+              <span>Leave Portal</span>
+              <i class="pi pi-chevron-down caret-icon" [class.rotated]="openDropdown() === 'leave'"></i>
+            </button>
+
+            @if (openDropdown() === 'leave') {
+              <div class="top-dropdown-panel wide">
+                <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'apply' })">
+                  <i class="pi pi-send"></i>
+                  <span>Apply Leave</span>
+                </button>
+                <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'history' })">
+                  <i class="pi pi-sign-in"></i>
+                  <span>Apply Leave Resumption</span>
+                </button>
+                <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance' })">
+                  <i class="pi pi-chart-pie"></i>
+                  <span>Leave Balance &amp; Leave Enquiry</span>
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </nav>
+
+      <!-- Right Section: Date & User Account Menu -->
+      <div class="topbar-right">
+        <div class="today-date-pill">
+          <i class="pi pi-calendar"></i>
+          <span>{{ todayDateFormatted }}</span>
+        </div>
+
+        @if (authService.currentUser(); as user) {
+          <div class="user-dropdown-container">
+            <button
+              class="user-pill-btn"
+              (click)="toggleUserMenu($event)"
+              [class.active]="userMenuOpen()"
+              aria-haspopup="true"
+              [attr.aria-expanded]="userMenuOpen()"
+              title="Click for account menu"
+            >
+              <div class="avatar-circle">
+                {{ user.name.charAt(0) }}
+              </div>
+              <div class="user-info">
+                <span class="user-name">{{ user.name }}</span>
+                <span class="user-meta">Emp #{{ user.empNo }}</span>
+              </div>
+              <span class="role-badge" [ngClass]="user.roleName.toLowerCase()">
+                {{ user.roleName }}
+              </span>
+              <i class="pi pi-chevron-down dropdown-arrow" [class.rotated]="userMenuOpen()"></i>
+            </button>
+
+            @if (userMenuOpen()) {
+              <div class="user-dropdown-menu" (click)="$event.stopPropagation()">
+                <button class="dropdown-item" (click)="handleMenuChangePassword()">
+                  <i class="pi pi-key"></i>
+                  <span>Change Password</span>
+                </button>
+
+                <div class="dropdown-divider"></div>
+
+                <button class="dropdown-item logout-item" (click)="handleMenuLogout()">
+                  <i class="pi pi-sign-out"></i>
+                  <span>Logout</span>
+                </button>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content View -->
+  <div class="main-wrapper">
+    <main class="page-container">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+
+  <!-- Change Password Modal -->
+  @if (showPasswordModal()) {
+    <div class="modal-backdrop" (click)="closeChangePasswordModal()">
+      <div class="modal-card" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-header-left">
+            <div class="modal-icon-badge">
+              <i class="pi pi-key"></i>
+            </div>
+            <div>
+              <h3 class="modal-title">Change Account Password</h3>
+              <p class="modal-subtitle">Update your password to secure your portal account</p>
+            </div>
+          </div>
+          <button class="modal-close-btn" (click)="closeChangePasswordModal()" title="Close">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          @if (pwdError()) {
+            <div class="modal-alert error">
+              <i class="pi pi-exclamation-triangle"></i>
+              <span>{{ pwdError() }}</span>
+            </div>
+          }
+          @if (pwdSuccess()) {
+            <div class="modal-alert success">
+              <i class="pi pi-check-circle"></i>
+              <span>{{ pwdSuccess() }}</span>
+            </div>
+          }
+
+          <div class="modal-form-group">
+            <label>Current Password <span class="required">*</span></label>
+            <div class="modal-input-wrapper">
+              <i class="pi pi-lock input-icon"></i>
+              <input
+                type="password"
+                [(ngModel)]="currentPassword"
+                placeholder="Enter current password"
+                [disabled]="pwdLoading()"
+              />
+            </div>
+          </div>
+
+          <div class="modal-form-group">
+            <label>New Password <span class="required">*</span></label>
+            <div class="modal-input-wrapper">
+              <i class="pi pi-lock-open input-icon"></i>
+              <input
+                type="password"
+                [(ngModel)]="newPassword"
+                placeholder="Minimum 6 characters"
+                [disabled]="pwdLoading()"
+              />
+            </div>
+          </div>
+
+          <div class="modal-form-group">
+            <label>Confirm New Password <span class="required">*</span></label>
+            <div class="modal-input-wrapper">
+              <i class="pi pi-check input-icon"></i>
+              <input
+                type="password"
+                [(ngModel)]="confirmNewPassword"
+                placeholder="Re-enter new password"
+                [disabled]="pwdLoading()"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-secondary" (click)="closeChangePasswordModal()" [disabled]="pwdLoading()">
+            Cancel
+          </button>
+          <button class="btn btn-primary" (click)="submitChangePassword()" [disabled]="pwdLoading()">
+            @if (pwdLoading()) {
+              <i class="pi pi-spin pi-spinner"></i>
+              <span>Updating...</span>
+            } @else {
+              <i class="pi pi-check"></i>
+              <span>Update Password</span>
+            }
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+</div>

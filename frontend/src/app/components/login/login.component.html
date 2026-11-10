@@ -1,0 +1,380 @@
+<div class="login-wrapper">
+  <div class="login-card">
+    <div class="brand-header">
+      <div class="brand-badge">
+        <img src="/logo.jpg" alt="Union of Automobile Agents - Kuwait" class="brand-logo-img" />
+      </div>
+      <h1 class="brand-title">Union of Automobile Agents</h1>
+      <div class="brand-arabic">اتحاد وكلاء السيارات - الكويت</div>
+      <p class="brand-subtitle">
+        @if (activeView === 'login') {
+          Time Attendance & Leave Management Portal
+        } @else if (activeView === 'forgot') {
+          Account Recovery & Password Reset
+        } @else {
+          New Employee Self-Registration
+        }
+      </p>
+    </div>
+
+    <!-- Alert Banners -->
+    @if (errorMessage) {
+      <div class="error-banner">
+        <i class="pi pi-exclamation-triangle"></i>
+        <span>{{ errorMessage }}</span>
+      </div>
+    }
+    @if (successMessage) {
+      <div class="success-banner">
+        <i class="pi pi-check-circle"></i>
+        <span>{{ successMessage }}</span>
+      </div>
+    }
+
+    <!-- 1. SIGN IN VIEW -->
+    @if (activeView === 'login') {
+      <form (ngSubmit)="onLogin()" class="login-form">
+        <div class="form-group">
+          <label for="userId">User ID / Employee No</label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-user input-icon"></i>
+            <input
+              id="userId"
+              name="userId"
+              type="text"
+              [(ngModel)]="userId"
+              placeholder="e.g. 999 or 101"
+              required
+              autocomplete="username"
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-lock input-icon"></i>
+            <input
+              id="password"
+              name="password"
+              type="password"
+              [(ngModel)]="password"
+              placeholder="••••••••"
+              required
+              autocomplete="current-password"
+            />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary submit-btn" [disabled]="isLoading">
+          @if (isLoading) {
+            <i class="pi pi-spin pi-spinner"></i>
+            <span>Signing In...</span>
+          } @else {
+            <i class="pi pi-sign-in"></i>
+            <span>Sign In</span>
+          }
+        </button>
+
+        <div class="auth-switch-prompt">
+          <span>New employee without an account?</span>
+          <button type="button" class="link-btn" (click)="switchView('register')">Register Here</button>
+        </div>
+
+        <div class="password-links-row">
+          <button type="button" class="link-btn" (click)="switchView('change')">Change Password</button>
+          <span class="link-divider">|</span>
+          <button type="button" class="link-btn" (click)="switchView('forgot')">Forgot Password?</button>
+        </div>
+      </form>
+    }
+
+    <!-- 2. FORGOT PASSWORD VIEW -->
+    @if (activeView === 'forgot') {
+      <form (ngSubmit)="onForgotPassword()" class="login-form">
+        <div class="form-group">
+          <label for="forgotUserId">User ID / Employee No <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-id-card input-icon"></i>
+            <input
+              id="forgotUserId"
+              name="forgotUserId"
+              type="text"
+              [(ngModel)]="forgotUserId"
+              placeholder="Enter your Employee No (e.g. 101)"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="forgotVerification">Registered Email or Mobile Number <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-shield input-icon"></i>
+            <input
+              id="forgotVerification"
+              name="forgotVerification"
+              type="text"
+              [(ngModel)]="forgotVerification"
+              placeholder="e.g. name@company.com or 98881188"
+              required
+            />
+          </div>
+          <small class="helper-text">Used to verify your identity against company employee records.</small>
+        </div>
+
+        <div class="form-group">
+          <label for="forgotNewPassword">New Password <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-lock input-icon"></i>
+            <input
+              id="forgotNewPassword"
+              name="forgotNewPassword"
+              type="password"
+              [(ngModel)]="forgotNewPassword"
+              placeholder="Minimum 6 characters"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="forgotConfirmPassword">Confirm New Password <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-lock input-icon"></i>
+            <input
+              id="forgotConfirmPassword"
+              name="forgotConfirmPassword"
+              type="password"
+              [(ngModel)]="forgotConfirmPassword"
+              placeholder="Re-enter new password"
+              required
+            />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary submit-btn" [disabled]="isLoading">
+          @if (isLoading) {
+            <i class="pi pi-spin pi-spinner"></i>
+            <span>Resetting Password...</span>
+          } @else {
+            <i class="pi pi-check"></i>
+            <span>Reset Password</span>
+          }
+        </button>
+
+        <button type="button" class="btn btn-secondary cancel-btn" (click)="switchView('login')">
+          <i class="pi pi-arrow-left"></i>
+          <span>Back to Sign In</span>
+        </button>
+      </form>
+    }
+
+    <!-- 2b. CHANGE PASSWORD VIEW (Legacy reset-password.xhtml) -->
+    @if (activeView === 'change') {
+      <form (ngSubmit)="onChangePassword()" class="login-form">
+        <div class="form-group">
+          <label for="changeUserId">User ID / Employee No <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-id-card input-icon"></i>
+            <input
+              id="changeUserId"
+              name="changeUserId"
+              type="text"
+              [(ngModel)]="changeUserId"
+              placeholder="Enter your User ID / Employee No"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="changeCurrentPassword">Current Password <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-lock input-icon"></i>
+            <input
+              id="changeCurrentPassword"
+              name="changeCurrentPassword"
+              type="password"
+              [(ngModel)]="changeCurrentPassword"
+              placeholder="Enter current password"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="changeNewPassword">New Password <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-lock-open input-icon"></i>
+            <input
+              id="changeNewPassword"
+              name="changeNewPassword"
+              type="password"
+              [(ngModel)]="changeNewPassword"
+              placeholder="Minimum 6 characters"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="changeConfirmPassword">Confirm New Password <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-check input-icon"></i>
+            <input
+              id="changeConfirmPassword"
+              name="changeConfirmPassword"
+              type="password"
+              [(ngModel)]="changeConfirmPassword"
+              placeholder="Re-enter new password"
+              required
+            />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary submit-btn" [disabled]="isLoading">
+          @if (isLoading) {
+            <i class="pi pi-spin pi-spinner"></i>
+            <span>Updating Password...</span>
+          } @else {
+            <i class="pi pi-key"></i>
+            <span>Change Password</span>
+          }
+        </button>
+
+        <button type="button" class="btn btn-secondary cancel-btn" (click)="switchView('login')">
+          <i class="pi pi-arrow-left"></i>
+          <span>Back to Sign In</span>
+        </button>
+      </form>
+    }
+
+    <!-- 3. NEW EMPLOYEE REGISTRATION VIEW -->
+    @if (activeView === 'register') {
+      <form (ngSubmit)="onRegister()" class="login-form">
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="regEmpNo">Employee Number <span class="required">*</span></label>
+            <div class="input-icon-wrapper">
+              <i class="pi pi-id-card input-icon"></i>
+              <input
+                id="regEmpNo"
+                name="regEmpNo"
+                type="text"
+                [(ngModel)]="regEmpNo"
+                (blur)="onRegEmpNoBlur()"
+                placeholder="e.g. 107"
+                required
+              />
+            </div>
+          </div>
+
+          <div class="form-group flex-1">
+            <label for="regUserId">User ID</label>
+            <div class="input-icon-wrapper">
+              <i class="pi pi-user input-icon"></i>
+              <input
+                id="regUserId"
+                name="regUserId"
+                type="text"
+                [(ngModel)]="regUserId"
+                placeholder="Defaults to Emp No"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regName">Full Name <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-user input-icon"></i>
+            <input
+              id="regName"
+              name="regName"
+              type="text"
+              [(ngModel)]="regName"
+              placeholder="e.g. Ahmed Al-Mutairi"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group flex-1">
+            <label for="regEmail">Email Address</label>
+            <div class="input-icon-wrapper">
+              <i class="pi pi-envelope input-icon"></i>
+              <input
+                id="regEmail"
+                name="regEmail"
+                type="email"
+                [(ngModel)]="regEmail"
+                placeholder="user@company.com"
+              />
+            </div>
+          </div>
+
+          <div class="form-group flex-1">
+            <label for="regMobile">Mobile Phone</label>
+            <div class="input-icon-wrapper">
+              <i class="pi pi-phone input-icon"></i>
+              <input
+                id="regMobile"
+                name="regMobile"
+                type="tel"
+                [(ngModel)]="regMobile"
+                placeholder="e.g. 91234567"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regPassword">Create Password <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-lock input-icon"></i>
+            <input
+              id="regPassword"
+              name="regPassword"
+              type="password"
+              [(ngModel)]="regPassword"
+              placeholder="Minimum 6 characters"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="regConfirmPassword">Confirm Password <span class="required">*</span></label>
+          <div class="input-icon-wrapper">
+            <i class="pi pi-lock input-icon"></i>
+            <input
+              id="regConfirmPassword"
+              name="regConfirmPassword"
+              type="password"
+              [(ngModel)]="regConfirmPassword"
+              placeholder="Re-enter password"
+              required
+            />
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary submit-btn" [disabled]="isLoading">
+          @if (isLoading) {
+            <i class="pi pi-spin pi-spinner"></i>
+            <span>Registering Account...</span>
+          } @else {
+            <i class="pi pi-user-plus"></i>
+            <span>Complete Registration</span>
+          }
+        </button>
+
+        <div class="auth-switch-prompt">
+          <span>Already registered?</span>
+          <button type="button" class="link-btn" (click)="switchView('login')">Sign In</button>
+        </div>
+      </form>
+    }
+  </div>
+</div>
