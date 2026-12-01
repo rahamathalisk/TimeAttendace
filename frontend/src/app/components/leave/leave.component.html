@@ -28,6 +28,10 @@
     </div>
   }
 
+  @if ((activeTab() === 'apply' || activeTab() === 'balance') && leaveTypeCatalogLoaded() && !leaveTypes().length) {
+    <div class="alert alert-danger" role="status">No active leave types are configured for this database.</div>
+  }
+
   <!-- TAB 1: QUICK APPLY LEAVE -->
   @if (activeTab() === 'apply') {
     <div class="two-col-layout">
@@ -86,7 +90,7 @@
               <input type="text" [(ngModel)]="contactPhone" name="contactPhone" placeholder="+9665..." />
             </div>
 
-            <button type="submit" class="btn btn-primary submit-btn">
+            <button type="submit" class="btn btn-primary submit-btn" [disabled]="!leaveTypes().length">
               <i class="pi pi-send"></i>
               <span>Submit Application ({{ calculateDays() }} Days)</span>
             </button>
@@ -167,7 +171,7 @@
           </div>
 
           <div style="display: flex; gap: 0.75rem; align-items: center;">
-            <button class="btn btn-secondary" (click)="onRunMonthlyAccrual()">
+            <button class="btn btn-secondary" (click)="onRunMonthlyAccrual()" [disabled]="isAccruing()">
               <i class="pi pi-calendar-plus text-success"></i>
               <span>Run Monthly Accrual (+2.5 Days)</span>
             </button>
@@ -629,7 +633,7 @@
 
         <div class="modal-footer">
           <button class="btn btn-secondary" (click)="closeBalanceModal()">Cancel</button>
-          <button class="btn btn-primary" (click)="saveBalance()">Save Initial / Updated Leave</button>
+          <button class="btn btn-primary" (click)="saveBalance()" [disabled]="!leaveTypes().length">Save Initial / Updated Leave</button>
         </div>
       </div>
     </div>

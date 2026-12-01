@@ -160,7 +160,7 @@ export class MastersComponent implements OnInit {
       error: err => console.error('Error fetching locations:', err)
     });
 
-    this.apiService.getDeptLocations().subscribe({
+    this.apiService.getDeptLocations(undefined, undefined, true).subscribe({
       next: data => this.deptLocations.set(data),
       error: err => console.error('Error fetching dept-locations:', err)
     });
@@ -170,7 +170,7 @@ export class MastersComponent implements OnInit {
       error: err => console.error('Error fetching shifts:', err)
     });
 
-    this.apiService.getParameters().subscribe({
+    this.apiService.getParameters(undefined, true).subscribe({
       next: data => this.parameters.set(data),
       error: err => console.error('Error fetching parameters:', err)
     });
@@ -232,7 +232,7 @@ export class MastersComponent implements OnInit {
   getDeptLocationsFor(deptCode?: number): Location[] {
     if (!deptCode) return this.locations();
     const linkedLocCodes = this.deptLocations()
-      .filter(dl => dl.deptCode === deptCode)
+      .filter(dl => dl.deptCode === deptCode && dl.status === 'A')
       .map(dl => dl.locCode);
 
     if (linkedLocCodes.length > 0) {
@@ -564,7 +564,7 @@ export class MastersComponent implements OnInit {
       this.apiService.saveDeptLocation(this.newDeptLoc).subscribe({
         next: () => {
           this.closeModal();
-          this.apiService.getDeptLocations().subscribe(d => this.deptLocations.set(d));
+          this.apiService.getDeptLocations(undefined, undefined, true).subscribe(d => this.deptLocations.set(d));
         },
         error: err => this.saveError.set('Failed to save Department Location: ' + (err.error?.message || err.message))
       });
@@ -574,14 +574,23 @@ export class MastersComponent implements OnInit {
         return;
       }
       const selectedEmp = this.employees().find(e => String(e.empNo) === String(this.newShift.empNo));
-      const shiftPayload: Partial<Shift> = {
+      const secondIn = this.newShift.shift2InTime || '';
+      const secondOut = this.newShift.shift2OutTime || '';
+      if (Boolean(secondIn) !== Boolean(secondOut)) {
+        this.saveError.set('Enter both times for the second shift or leave both empty.');
+        return;
+      }
+      const shiftPayload = {
         ...this.newShift,
         deptCode: selectedEmp?.deptCode || this.newShift.deptCode || 1,
         location: selectedEmp?.locCode || this.newShift.location || 1,
         shift1FromStr: this.newShift.inTime || '07:30',
         shift1ToStr: this.newShift.outTime || '16:30',
-        shift2FromStr: this.newShift.shift2InTime || undefined,
-        shift2ToStr: this.newShift.shift2OutTime || undefined
+        shift2FromStr: secondIn,
+        shift2ToStr: secondOut,
+        shift2InTime: secondIn,
+        shift2OutTime: secondOut,
+        gracePeriod: this.newShift.graceInTime
       };
       this.apiService.saveShift(shiftPayload).subscribe({
         next: () => {
@@ -606,18 +615,24 @@ export class MastersComponent implements OnInit {
         this.saveError.set('Param Code must not exceed 3 characters.');
         return;
       }
-      const paramPayload: Partial<Parameter> = {
+      const shortDesc = this.newParam.shtDesc ?? '';
+      const paramPayload = {
         ...this.newParam,
         recdId: recdId,
         parmCd: parmCd,
+        paraType: recdId,
+        paraCode: parmCd,
         lngDesc: desc,
-        shtDesc: this.newParam.shtDesc || this.newParam.paraDescAr || '',
+        paraDesc: desc,
+        descE: desc,
+        shtDesc: shortDesc,
+        shortDescE: shortDesc,
         status: this.newParam.status || 'A'
       };
       this.apiService.saveParameter(paramPayload).subscribe({
         next: () => {
           this.closeModal();
-          this.apiService.getParameters().subscribe(d => this.parameters.set(d));
+          this.apiService.getParameters(undefined, true).subscribe(d => this.parameters.set(d));
           this.apiService.getDesignations().subscribe(d => this.designations.set(d));
           this.apiService.getNationalities().subscribe(d => this.nationalities.set(d));
         },
@@ -702,7 +717,7 @@ export class MastersComponent implements OnInit {
       const deptLocId = item.id || item.deptLocSeq || item.deptLocId;
       if (deptLocId) {
         this.apiService.deleteDeptLocation(deptLocId).subscribe({
-          next: () => this.apiService.getDeptLocations().subscribe(d => this.deptLocations.set(d)),
+          next: () => this.apiService.getDeptLocations(undefined, undefined, true).subscribe(d => this.deptLocations.set(d)),
           error: err => this.saveError.set('Failed to delete department location: ' + (err.error?.message || err.message))
         });
       }
@@ -716,7 +731,7 @@ export class MastersComponent implements OnInit {
       const code = item.parmCd || item.paraCode;
       if (recd && code) {
         this.apiService.deleteParameter(recd, code).subscribe({
-          next: () => this.apiService.getParameters().subscribe(d => this.parameters.set(d)),
+          next: () => this.apiService.getParameters(undefined, true).subscribe(d => this.parameters.set(d)),
           error: err => this.saveError.set('Failed to delete parameter: ' + (err.error?.message || err.message))
         });
       }

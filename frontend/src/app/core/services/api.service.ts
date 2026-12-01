@@ -70,10 +70,11 @@ export class ApiService {
     return this.http.delete<void>(`${this.baseUrl}/masters/locations/${locCode}`);
   }
 
-  getDeptLocations(deptCode?: number, locCode?: number): Observable<DeptLocation[]> {
+  getDeptLocations(deptCode?: number, locCode?: number, includeInactive = false): Observable<DeptLocation[]> {
     let params = new HttpParams();
     if (deptCode) params = params.set('deptCode', deptCode.toString());
     if (locCode) params = params.set('locCode', locCode.toString());
+    if (includeInactive) params = params.set('includeInactive', true);
     return this.http.get<DeptLocation[]>(`${this.baseUrl}/masters/dept-locations`, { params });
   }
 
@@ -85,9 +86,9 @@ export class ApiService {
     return this.http.delete<void>(`${this.baseUrl}/masters/dept-locations/${id}`);
   }
 
-  getParameters(type?: string): Observable<Parameter[]> {
+  getParameters(type?: string, includeInactive = false): Observable<Parameter[]> {
     const url = type ? `${this.baseUrl}/masters/parameters/${type}` : `${this.baseUrl}/masters/parameters`;
-    return this.http.get<Parameter[]>(url);
+    return this.http.get<Parameter[]>(url, { params: includeInactive ? { includeInactive: true } : {} });
   }
 
   getParameterTypes(): Observable<Parameter[]> {

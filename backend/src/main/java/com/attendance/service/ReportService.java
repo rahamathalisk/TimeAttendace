@@ -1,5 +1,7 @@
 package com.attendance.service;
 
+import com.attendance.security.UserPrincipal;
+
 import com.attendance.entity.*;
 import com.attendance.repository.*;
 import com.lowagie.text.Document;
@@ -67,8 +69,8 @@ public class ReportService {
     private TALeaveApplyRepository leaveApplyRepository;
 
     // Generate Leave Application PDF
-    public byte[] generateLeavePrintPdf(Integer leaveAppId) throws Exception {
-        TALeaveApply app = leaveService.getLeaveApplication(leaveAppId);
+    public byte[] generateLeavePrintPdf(Integer leaveAppId, UserPrincipal user) throws Exception {
+        TALeaveApply app = leaveService.getLeaveApplication(leaveAppId, user);
         Optional<TAEmployee> empOpt = masterService.getEmployeeByEmpNo(app.getEmpNo());
         TAEmployee emp = empOpt.orElse(null);
 
@@ -308,7 +310,8 @@ public class ReportService {
 
             for (TATimeAttendSummry s : summaries) {
                 if (s.getTrntDate() == null) continue;
-                if (s.getTime01InTime() != null || s.getTime01OutTime() != null || s.getLeaveCode() != null) {
+                if (s.getTime01InTime() != null || s.getTime01OutTime() != null
+                        || s.getTime02InTime() != null || s.getTime02OutTime() != null || s.getLeaveCode() != null) {
                     String dateKey = dateKeyFmt.format(s.getTrntDate());
                     String key = targetEmpNo + "_" + dateKey;
                     AttendanceRecordItem item = new AttendanceRecordItem();
@@ -319,13 +322,17 @@ public class ReportService {
                     item.setFormattedDate(df.format(s.getTrntDate()));
                     item.setDayName(dayFormat.format(s.getTrntDate()));
 
-                    String inStr = s.getTime01InTime() != null ? tf.format(s.getTime01InTime()) : "-";
-                    String outStr = s.getTime01OutTime() != null ? tf.format(s.getTime01OutTime()) : (s.getTime02OutTime() != null ? tf.format(s.getTime02OutTime()) : "-");
+                    Date firstIn = s.getTime01InTime() != null ? s.getTime01InTime() : s.getTime02InTime();
+                    Date lastOut = s.getTime02OutTime() != null ? s.getTime02OutTime() : s.getTime01OutTime();
+                    String inStr = firstIn != null ? tf.format(firstIn) : "-";
+                    String outStr = lastOut != null ? tf.format(lastOut) : "-";
                     item.setInTime(inStr);
                     item.setOutTime(outStr);
 
-                    item.setWorkHours(s.getTotWorkHours() != null ? formatMinutes(s.getTotWorkHours()) : "-");
-                    item.setTotalHours(s.getTotWorkHours() != null ? Math.round((s.getTotWorkHours() / 60.0) * 10.0) / 10.0 : 0.0);
+                    int workedMinutes = punchedMinutes(s.getTime01InTime(), s.getTime01OutTime())
+                            + punchedMinutes(s.getTime02InTime(), s.getTime02OutTime());
+                    item.setWorkHours(workedMinutes > 0 ? formatMinutes(workedMinutes) : "-");
+                    item.setTotalHours(Math.round(workedMinutes / 6.0) / 10.0);
                     item.setPermHours((s.getPermissionHours() != null && s.getPermissionHours() > 0) ? formatMinutes(s.getPermissionHours()) : "-");
                     item.setDutyHours((s.getOutDutyHours() != null && s.getOutDutyHours() > 0) ? formatMinutes(s.getOutDutyHours()) : "-");
                     
@@ -337,8 +344,8 @@ public class ReportService {
                     item.setEarlyMinutes(earlyM);
                     item.setEarlyStr(earlyM > 0 ? (earlyM + "m") : "-");
 
-                    if (s.getTotWorkHours() != null && s.getTotWorkHours() > 480) {
-                        int otM = s.getTotWorkHours() - 480;
+                    if (workedMinutes > 480) {
+                        int otM = workedMinutes - 480;
                         item.setOvertime(formatMinutes(otM));
                         item.setOvertimeMinutes(otM);
                     } else {
@@ -347,7 +354,7 @@ public class ReportService {
                     }
 
                     item.setLeaveCode(s.getLeaveCode());
-                    item.setStatus(s.getLeaveCode() != null ? ("LEAVE (" + s.getLeaveCode() + ")") : (lateM > 0 ? "LATE" : (s.getTime01InTime() != null ? "PRESENT" : "ABSENT")));
+                    item.setStatus(s.getLeaveCode() != null ? ("LEAVE (" + s.getLeaveCode() + ")") : (lateM > 0 ? "LATE" : (firstIn != null ? "PRESENT" : "ABSENT")));
                     recordMap.put(key, item);
                 }
             }
@@ -951,6 +958,10 @@ public class ReportService {
         int h = minutes / 60;
         int m = minutes % 60;
         return String.format("%d:%02d", h, m);
+    }
+
+    private int punchedMinutes(Date in, Date out) {
+        return in == null || out == null || !out.after(in) ? 0 : (int) ((out.getTime() - in.getTime()) / 60_000);
     }
 
     public List<Map<String, Object>> getAttendanceEnquiryList(String empNo, Integer deptCode, Date fromDate, Date toDate) {

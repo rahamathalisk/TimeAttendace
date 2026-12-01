@@ -23,4 +23,8 @@ public interface TAParameterRepository extends JpaRepository<TAParameter, TAPara
 
     @Query("SELECT p FROM TAParameter p WHERE p.status = 'A' ORDER BY p.id.recdId ASC, p.id.parmCd ASC")
     List<TAParameter> findAllActiveParameters();
+
+    @Query("SELECT p FROM TAParameter p WHERE (:recdId IS NULL OR p.id.recdId = :recdId) " +
+           "ORDER BY p.id.recdId, p.id.parmCd")
+    List<TAParameter> findParametersIncludingInactive(String recdId);
 }

@@ -35,7 +35,7 @@ public class TADepartment {
     @Transient
     private Integer cntryCd = 1;
 
-    @Transient
+    @Column(name = "DeptNameAr", length = 100)
     private String deptNameAr;
 
     @Transient

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -44,7 +44,8 @@ export class LoginComponent implements OnInit {
 
   constructor(
     private authService: AuthService,
-    private router: Router
+    private router: Router,
+    private changeDetector: ChangeDetectorRef
   ) { }
 
   ngOnInit(): void {
@@ -57,6 +58,7 @@ export class LoginComponent implements OnInit {
     this.activeView = view;
     this.errorMessage = '';
     this.successMessage = '';
+    this.changeDetector.markForCheck();
   }
 
   onLogin(): void {
@@ -81,6 +83,7 @@ export class LoginComponent implements OnInit {
       error: (err) => {
         this.isLoading = false;
         this.errorMessage = err.error?.message || 'Invalid User ID or Password.';
+        this.changeDetector.markForCheck();
       }
     });
   }
@@ -117,6 +120,7 @@ export class LoginComponent implements OnInit {
         this.changeCurrentPassword = '';
         this.changeNewPassword = '';
         this.changeConfirmPassword = '';
+        this.changeDetector.markForCheck();
         setTimeout(() => {
           this.switchView('login');
         }, 1800);
@@ -124,19 +128,22 @@ export class LoginComponent implements OnInit {
       error: (err) => {
         this.isLoading = false;
         this.errorMessage = err.error?.message || 'Unable to change password. Please verify your current password.';
+        this.changeDetector.markForCheck();
       }
     });
   }
 
   onRegEmpNoBlur(): void {
-    if (!this.regEmpNo || !this.regEmpNo.trim()) return;
+    const empNo = this.regEmpNo.trim();
+    if (!empNo) return;
     if (!this.regUserId) {
-      this.regUserId = this.regEmpNo.trim();
+      this.regUserId = empNo;
     }
-    this.authService.validateEmpForRegistration(this.regEmpNo.trim()).subscribe({
+    this.authService.validateEmpForRegistration(empNo).subscribe({
       next: (res) => {
+        if (this.activeView !== 'register' || this.regEmpNo.trim() !== empNo) return;
         if (res.alreadyRegistered) {
-          this.errorMessage = `Employee #${this.regEmpNo.trim()} is already registered. Please sign in or use Forgot Password.`;
+          this.errorMessage = `Employee #${empNo} is already registered. Please sign in or use Forgot Password.`;
         } else {
           this.errorMessage = '';
           if (res.found) {
@@ -145,6 +152,7 @@ export class LoginComponent implements OnInit {
             if (res.mobile && !this.regMobile) this.regMobile = res.mobile;
           }
         }
+        this.changeDetector.markForCheck();
       },
       error: () => { }
     });
@@ -182,6 +190,7 @@ export class LoginComponent implements OnInit {
         this.forgotVerification = '';
         this.forgotNewPassword = '';
         this.forgotConfirmPassword = '';
+        this.changeDetector.markForCheck();
         setTimeout(() => {
           this.switchView('login');
         }, 2000);
@@ -189,6 +198,7 @@ export class LoginComponent implements OnInit {
       error: (err) => {
         this.isLoading = false;
         this.errorMessage = err.error?.message || 'Unable to reset password. Please check your details.';
+        this.changeDetector.markForCheck();
       }
     });
   }
@@ -231,6 +241,7 @@ export class LoginComponent implements OnInit {
         this.regMobile = '';
         this.regPassword = '';
         this.regConfirmPassword = '';
+        this.changeDetector.markForCheck();
         setTimeout(() => {
           this.switchView('login');
         }, 2000);
@@ -238,6 +249,7 @@ export class LoginComponent implements OnInit {
       error: (err) => {
         this.isLoading = false;
         this.errorMessage = err.error?.message || 'Registration failed. Please check your details.';
+        this.changeDetector.markForCheck();
       }
     });
   }

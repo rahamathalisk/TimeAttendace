@@ -143,13 +143,15 @@
 
   <!-- Quick Action Tiles -->
   <div class="action-grid">
-    <a routerLink="/attendance" class="action-tile">
-      <div class="tile-icon"><i class="pi pi-user-edit"></i></div>
-      <div class="tile-details">
-        <h4>Manual Attendance Entry</h4>
-      </div>
-      <i class="pi pi-arrow-right tile-arrow"></i>
-    </a>
+    @if (authService.isFullAdmin()) {
+      <a routerLink="/attendance" class="action-tile">
+        <div class="tile-icon"><i class="pi pi-user-edit"></i></div>
+        <div class="tile-details">
+          <h4>Manual Attendance Entry</h4>
+        </div>
+        <i class="pi pi-arrow-right tile-arrow"></i>
+      </a>
+    }
 
     <a routerLink="/leave" class="action-tile">
       <div class="tile-icon leave"><i class="pi pi-calendar-plus"></i></div>

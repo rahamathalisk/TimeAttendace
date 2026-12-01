@@ -7,8 +7,10 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Date;
 import java.util.Map;
@@ -31,13 +33,16 @@ public class ReportController {
 
     // Leave Application Printout PDF
     @GetMapping("/leave/{leaveAppId}/print")
-    public ResponseEntity<byte[]> printLeaveApplication(@PathVariable Integer leaveAppId) {
+    public ResponseEntity<byte[]> printLeaveApplication(@PathVariable Integer leaveAppId,
+                                                       @AuthenticationPrincipal UserPrincipal user) {
         try {
-            byte[] pdf = reportService.generateLeavePrintPdf(leaveAppId);
+            byte[] pdf = reportService.generateLeavePrintPdf(leaveAppId, user);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"Leave_Application_" + leaveAppId + ".pdf\"")
                     .contentType(MediaType.APPLICATION_PDF)
                     .body(pdf);
+        } catch (AccessDeniedException | ResponseStatusException ex) {
+            throw ex;
         } catch (Exception ex) {
             return ResponseEntity.internalServerError().build();
         }

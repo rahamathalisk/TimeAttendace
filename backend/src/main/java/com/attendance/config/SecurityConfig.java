@@ -72,7 +72,6 @@ public class SecurityConfig {
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/favicon.ico", "/favicon.png", "/app-icon.png").permitAll()
                 .requestMatchers("/error").permitAll()
-                .requestMatchers("/api/leave/*/print").permitAll() // Allow print/preview
                 .anyRequest().authenticated()
             );
 

@@ -316,6 +316,12 @@
             <span>{{ calcMessage() }}</span>
           </div>
         }
+        @if (calcError()) {
+          <div class="error-banner" role="alert">
+            <i class="pi pi-exclamation-triangle"></i>
+            <span>{{ calcError() }}</span>
+          </div>
+        }
 
         <div class="process-controls">
           <div class="form-group">

@@ -17,6 +17,11 @@ public class UserPrincipal implements UserDetails {
     private String status;
     private Collection<? extends GrantedAuthority> authorities;
 
+    public boolean canAccessEmployee(String employeeNumber) {
+        return Integer.valueOf(2).equals(role) || Integer.valueOf(3).equals(role)
+                || (empNo != null && !empNo.isBlank() && empNo.equalsIgnoreCase(employeeNumber));
+    }
+
     public UserPrincipal(String userId, String empNo, String name, String password, Integer role, String status) {
         this.userId = userId;
         this.empNo = empNo;

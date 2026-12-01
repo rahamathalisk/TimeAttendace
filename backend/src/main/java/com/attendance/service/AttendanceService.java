@@ -9,16 +9,28 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.ParameterMode;
 import jakarta.persistence.StoredProcedureQuery;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.*;
 
 @Service
 @Transactional
 public class AttendanceService {
+
+    @Value("${attendance.calculation.procedure:tap_attendsummry1}")
+    private String attendanceProcedure;
+
+    public String getAttendanceProcedure() {
+        return attendanceProcedure;
+    }
 
     @Autowired
     private TATimeAttendDataRepository attendDataRepository;
@@ -75,14 +87,14 @@ public class AttendanceService {
         if (body.get("entryDate") != null) dateStr = body.get("entryDate").toString();
         else if (body.get("date") != null) dateStr = body.get("date").toString();
 
-        Date trntDate = new Date();
-        if (dateStr != null && !dateStr.isEmpty()) {
-            try {
-                trntDate = new SimpleDateFormat("yyyy-MM-dd").parse(dateStr);
-            } catch (Exception ex) {
-                trntDate = new Date();
-            }
+        ZoneId zone = ZoneId.systemDefault();
+        LocalDate date;
+        try {
+            date = dateStr == null || dateStr.isBlank() ? LocalDate.now(zone) : LocalDate.parse(dateStr.trim());
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException("Enter a valid attendance date (YYYY-MM-DD).", ex);
         }
+        Date trntDate = Date.from(date.atStartOfDay(zone).toInstant());
 
         String timeStr = "08:00";
         if (body.get("entryTime") != null && !body.get("entryTime").toString().trim().isEmpty()) {
@@ -91,7 +103,7 @@ public class AttendanceService {
             timeStr = body.get("time").toString().trim();
         }
 
-        Date trntTime = parseDateWithTime(trntDate, timeStr);
+        Date trntTime = parseDateWithTime(date, timeStr, zone);
 
         String timeToStr = null;
         if (body.get("entryTimeTo") != null && !body.get("entryTimeTo").toString().trim().isEmpty()) {
@@ -100,21 +112,15 @@ public class AttendanceService {
             timeToStr = body.get("timeTo").toString().trim();
         }
 
-        Date trntTimeTo = (timeToStr != null) ? parseDateWithTime(trntDate, timeToStr) : null;
+        Date trntTimeTo = timeToStr != null ? parseDateWithTime(date, timeToStr, zone) : null;
 
         String rawType = "1";
         if (body.get("entryType") != null) rawType = body.get("entryType").toString();
         else if (body.get("type") != null) rawType = body.get("type").toString();
 
-        String dbType = "1";
-        if ("IN".equalsIgnoreCase(rawType) || "1".equals(rawType)) {
-            dbType = "1";
-        } else if ("OUT".equalsIgnoreCase(rawType) || "2".equals(rawType)) {
-            dbType = "2";
-        } else if ("PERMISSION".equalsIgnoreCase(rawType) || "P".equalsIgnoreCase(rawType)) {
-            dbType = "P";
-        } else if ("OUT_DUTY".equalsIgnoreCase(rawType) || "C".equalsIgnoreCase(rawType) || "O".equalsIgnoreCase(rawType)) {
-            dbType = "C";
+        String dbType = attendanceEntryType(rawType);
+        if (dbType == null) {
+            throw new IllegalArgumentException("Select a valid attendance adjustment type.");
         }
 
         String remarks = null;
@@ -157,9 +163,9 @@ public class AttendanceService {
 
         // Also add punch to live biometric data for Missed IN or Missed OUT (matching legacy AttendanceMasterBean.saveMissedInOrOut)
         if ("1".equals(dbType) || "2".equals(dbType)) {
-            try {
-                int punchType = "1".equals(dbType) ? 1 : 2;
-                TATimeAttendDataId dataId = new TATimeAttendDataId(emp.getEmpSeq(), trntDate, trntTime, punchType);
+            int punchType = "1".equals(dbType) ? 1 : 2;
+            TATimeAttendDataId dataId = new TATimeAttendDataId(emp.getEmpSeq(), trntDate, trntTime, punchType);
+            if (!attendDataRepository.existsById(dataId)) {
                 TATimeAttendData data = new TATimeAttendData();
                 data.setId(dataId);
                 data.setCntryCd(1);
@@ -184,24 +190,29 @@ public class AttendanceService {
                 data.setCreBy(username != null ? username : "ADMIN");
                 data.setCreDt(new Date());
                 data.setRemarks(remarks != null ? remarks : ("Missed " + ("1".equals(dbType) ? "IN" : "OUT")));
-                attendDataRepository.save(data);
-            } catch (Exception ignored) {
-                // If already punched at exact timestamp, entry in ta_time_attend_entry is still saved and read by ReportService
+                entityManager.persist(data);
             }
         }
 
         return saved;
     }
 
-    private Date parseDateWithTime(Date baseDate, String timeStr) {
+    private Date parseDateWithTime(LocalDate date, String time, ZoneId zone) {
         try {
-            String clean = timeStr.trim();
-            String combined = new SimpleDateFormat("yyyy-MM-dd").format(baseDate) + " " + clean;
-            if (clean.length() == 5) combined += ":00";
-            return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").parse(combined);
-        } catch (Exception ex) {
-            return baseDate;
+            return Date.from(date.atTime(LocalTime.parse(time.trim())).atZone(zone).toInstant());
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException("Enter a valid attendance time (HH:mm).", ex);
         }
+    }
+
+    private String attendanceEntryType(String type) {
+        return switch (type.trim().toUpperCase(Locale.ROOT)) {
+            case "IN", "1" -> "1";
+            case "OUT", "2" -> "2";
+            case "PERMISSION", "P" -> "P";
+            case "OUT_DUTY", "C", "O" -> "C";
+            default -> null;
+        };
     }
 
     public void deleteManualAdjustment(Integer docNo) {
@@ -211,11 +222,17 @@ public class AttendanceService {
             // Also remove corresponding MISINOUT punch from ta_time_attend_data if present
             if (("1".equals(e.getTransactionType()) || "2".equals(e.getTransactionType()))
                     && e.getEmpSeq() != null && e.getTransactionDate() != null && e.getTransactionTime() != null) {
-                try {
+                boolean stillUsed = attendEntryRepository
+                        .existsByEmpSeqAndTransactionDateAndTransactionTimeAndTransactionTypeAndStatusAndDocNoNot(
+                                e.getEmpSeq(), e.getTransactionDate(), e.getTransactionTime(),
+                                e.getTransactionType(), "A", docNo);
+                if (!stillUsed) {
                     int punchType = "1".equals(e.getTransactionType()) ? 1 : 2;
                     TATimeAttendDataId dataId = new TATimeAttendDataId(e.getEmpSeq(), e.getTransactionDate(), e.getTransactionTime(), punchType);
-                    attendDataRepository.deleteById(dataId);
-                } catch (Exception ignored) {}
+                    attendDataRepository.findById(dataId)
+                            .filter(punch -> "MISINOUT".equalsIgnoreCase(punch.getAuthType()))
+                            .ifPresent(attendDataRepository::delete);
+                }
             }
             attendEntryRepository.deleteById(docNo);
         }
@@ -247,7 +264,11 @@ public class AttendanceService {
 
     // Search Missed Punches, Permissions, and Out Duties
     public List<TATimeAttendEntry> searchAttendanceEntries(String empNo, String type, Date fromDate, Date toDate) {
-        return attendEntryRepository.searchEntries(empNo, type, fromDate, toDate);
+        if (type == null || type.isBlank()) {
+            return attendEntryRepository.searchEntries(empNo, null, fromDate, toDate);
+        }
+        String dbType = attendanceEntryType(type);
+        return dbType == null ? List.of() : attendEntryRepository.searchEntries(empNo, dbType, fromDate, toDate);
     }
 
     // Search Summary for Employee in Date Range
@@ -255,10 +276,9 @@ public class AttendanceService {
         return attendSummryRepository.findByEmpNoAndDateRange(empNo, startDate, endDate);
     }
 
-    // Execute Attendance Scheduler Stored Procedure (tap_attendsummry1)
     public void executeAttendanceCalculation(Date runDate) {
         try {
-            StoredProcedureQuery query = entityManager.createStoredProcedureQuery("tap_attendsummry1");
+            StoredProcedureQuery query = entityManager.createStoredProcedureQuery(attendanceProcedure);
             query.registerStoredProcedureParameter("P_TRNT_DATE", Date.class, ParameterMode.IN);
             query.setParameter("P_TRNT_DATE", runDate);
             query.execute();

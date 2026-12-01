@@ -87,8 +87,10 @@ public class MasterController {
     @GetMapping("/dept-locations")
     public List<TADeptLocation> getDeptLocations(
             @RequestParam(required = false) Integer deptCode,
-            @RequestParam(required = false) Integer locCode) {
-        return masterService.getDeptLocations(deptCode, locCode);
+            @RequestParam(required = false) Integer locCode,
+            @RequestParam(defaultValue = "false") boolean includeInactive,
+            @AuthenticationPrincipal UserPrincipal user) {
+        return masterService.getDeptLocations(deptCode, locCode, includeInactive && isAdmin(user));
     }
 
     @PostMapping("/dept-locations")
@@ -132,8 +134,13 @@ public class MasterController {
     // Parameters
     @GetMapping({"/parameters", "/parameters/{recdId}"})
     public List<TAParameter> getParameters(@PathVariable(required = false) String recdId,
-                                           @RequestParam(required = false) String type) {
+                                           @RequestParam(required = false) String type,
+                                           @RequestParam(defaultValue = "false") boolean includeInactive,
+                                           @AuthenticationPrincipal UserPrincipal user) {
         String filter = (recdId != null && !recdId.trim().isEmpty()) ? recdId : type;
+        if (includeInactive && isAdmin(user)) {
+            return masterService.getParametersIncludingInactive(filter == null || filter.isBlank() ? null : filter);
+        }
         if (filter != null && !filter.trim().isEmpty()) {
             return masterService.getParametersByRecdId(filter);
         }

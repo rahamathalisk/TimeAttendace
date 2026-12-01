@@ -11,9 +11,11 @@ import com.attendance.service.MasterService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
@@ -188,12 +190,20 @@ public class AttendanceController {
             attendanceService.executeAttendanceCalculation(targetDate);
             return ResponseEntity.ok(Map.of("message", "Attendance calculation completed successfully"));
         } catch (Exception ex) {
-            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+            for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+                if (cause instanceof SQLException sql && sql.getErrorCode() == 1305) {
+                    return ResponseEntity.status(503).body(Map.of("message",
+                            "Daily attendance calculation requires the MySQL procedure "
+                                    + attendanceService.getAttendanceProcedure() + "."));
+                }
+            }
+            throw ex;
         }
     }
 
     // Department-wise live headcount metrics
     @GetMapping("/dept-status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     public List<DepartmentAttendanceStatusDto> getDepartmentStatus(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date date) {
         if (date == null) {
@@ -204,6 +214,7 @@ public class AttendanceController {
 
     // Mobile Registrations List (Legacy user-deletion.xhtml)
     @GetMapping("/mobile-registrations")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<Map<String, Object>> getMobileRegistrations(@RequestParam(required = false) String empNo) {
         return attendanceService.getMobileRegistrations(empNo);
     }
@@ -257,6 +268,7 @@ public class AttendanceController {
 
     // Single user role details by Employee No or User ID
     @GetMapping("/users/{empNo}/role-details")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> getUserRoleDetails(@PathVariable String empNo) {
         try {
             return ResponseEntity.ok(attendanceService.getUserRoleDetails(empNo));
@@ -267,6 +279,7 @@ public class AttendanceController {
 
     // List all users and assigned roles
     @GetMapping("/users/roles")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<Map<String, Object>> getAllUserRoles() {
         return attendanceService.getAllUserRoles();
     }
@@ -291,7 +304,7 @@ public class AttendanceController {
                     targetRole = Integer.parseInt(r.toString());
                 }
             }
-            if (targetRole == null) {
+            if (targetRole == null || targetRole < 1 || targetRole > 3) {
                 return ResponseEntity.badRequest().body(Map.of("message", "Please select a role (1: User, 2: Admin, 3: Manager)"));
             }
             String adminUser = userPrincipal != null ? userPrincipal.getUsername() : "ADMIN";

@@ -59,10 +59,8 @@ export class DashboardComponent implements OnInit {
   }
 
   onDateChange(newDate: string): void {
-    if (newDate) {
-      this.selectedDate.set(newDate);
-      this.loadDeptStatus();
-    }
+    this.selectedDate.set(newDate);
+    this.loadDeptStatus();
   }
 
   setToday(): void {

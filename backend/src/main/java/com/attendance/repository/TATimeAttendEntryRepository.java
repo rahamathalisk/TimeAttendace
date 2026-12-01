@@ -14,7 +14,7 @@ public interface TATimeAttendEntryRepository extends JpaRepository<TATimeAttendE
 
     @Query("SELECT e FROM TATimeAttendEntry e WHERE " +
            "(:empNo IS NULL OR e.empNo = :empNo) AND " +
-           "(:type IS NULL OR e.transactionType = :type) AND " +
+           "(:type IS NULL OR e.transactionType = :type OR (:type = 'C' AND e.transactionType = 'O')) AND " +
            "(:fromDate IS NULL OR e.transactionDate >= :fromDate) AND " +
            "(:toDate IS NULL OR e.transactionDate <= :toDate) AND " +
            "(e.status = 'A') " +
@@ -27,4 +27,7 @@ public interface TATimeAttendEntryRepository extends JpaRepository<TATimeAttendE
     );
 
     List<TATimeAttendEntry> findByEmpNoAndTransactionDate(String empNo, Date date);
+
+    boolean existsByEmpSeqAndTransactionDateAndTransactionTimeAndTransactionTypeAndStatusAndDocNoNot(
+            Integer empSeq, Date transactionDate, Date transactionTime, String transactionType, String status, Integer docNo);
 }

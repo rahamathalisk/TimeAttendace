@@ -101,6 +101,9 @@ public class LeaveController {
         try {
             String username = userPrincipal.getUsername();
             Map<String, Object> summary = leaveService.runMonthlyLeaveAccrual(username, month);
+            if (Boolean.TRUE.equals(summary.get("configurationRequired"))) {
+                return ResponseEntity.status(HttpStatus.CONFLICT).body(summary);
+            }
             return ResponseEntity.ok(summary);
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
@@ -155,6 +158,7 @@ public class LeaveController {
             @PathVariable Integer leaveAppId,
             @RequestBody LeaveResumptionRequest req,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        leaveService.getLeaveApplication(leaveAppId, userPrincipal);
         try {
             String username = userPrincipal != null ? userPrincipal.getUsername() : "SYSTEM";
             String empName = userPrincipal != null ? userPrincipal.getName() : "Employee";
@@ -240,19 +244,23 @@ public class LeaveController {
 
     // Application Details
     @GetMapping("/{leaveAppId:\\d+}")
-    public TALeaveApply getLeaveDetails(@PathVariable Integer leaveAppId) {
-        return leaveService.getLeaveApplication(leaveAppId);
+    public TALeaveApply getLeaveDetails(@PathVariable Integer leaveAppId,
+                                      @AuthenticationPrincipal UserPrincipal user) {
+        return leaveService.getLeaveApplication(leaveAppId, user);
     }
 
     // Action Logs
     @GetMapping("/{leaveAppId:\\d+}/logs")
-    public List<TALeaveActionLog> getActionLogs(@PathVariable Integer leaveAppId) {
+    public List<TALeaveActionLog> getActionLogs(@PathVariable Integer leaveAppId,
+                                              @AuthenticationPrincipal UserPrincipal user) {
+        leaveService.getLeaveApplication(leaveAppId, user);
         return leaveService.getActionLogs(leaveAppId);
     }
 
     @GetMapping("/{leaveAppId:\\d+}/action-logs")
-    public List<TALeaveActionLog> getActionLogsAlias(@PathVariable Integer leaveAppId) {
-        return leaveService.getActionLogs(leaveAppId);
+    public List<TALeaveActionLog> getActionLogsAlias(@PathVariable Integer leaveAppId,
+                                                   @AuthenticationPrincipal UserPrincipal user) {
+        return getActionLogs(leaveAppId, user);
     }
 
     // Approve Leave Directly

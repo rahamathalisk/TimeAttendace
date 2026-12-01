@@ -1,20 +1,25 @@
 package com.attendance.service;
 
+import com.attendance.security.UserPrincipal;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.server.ResponseStatusException;
+
 import com.attendance.dto.LeaveActionRequest;
 import com.attendance.dto.LeaveApplyRequest;
 import com.attendance.dto.LeaveBalanceRequest;
 import com.attendance.entity.*;
 import com.attendance.repository.*;
-import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
+import java.time.YearMonth;
 import java.util.*;
+import java.util.regex.Pattern;
 
 @Service
 @Transactional
@@ -22,6 +27,7 @@ public class LeaveService {
 
     public static final BigDecimal KUWAIT_MAX_ACCUMULATION_DAYS = new BigDecimal("90.00");
     public static final BigDecimal KUWAIT_MONTHLY_ACCRUAL_DAYS = new BigDecimal("2.50");
+    private static final Pattern ACCRUAL_MONTH = Pattern.compile("(?!0000)[0-9]{4}-(0[1-9]|1[0-2])");
 
     @Autowired
     private TALeaveTypeRepository leaveTypeRepository;
@@ -44,60 +50,8 @@ public class LeaveService {
     @Autowired
     private TADepartmentRepository departmentRepository;
 
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @PostConstruct
-    public void initKuwaitLeaveSchemaAndAccrual() {
-        try {
-            // 1. Add EXCESS_DAYS column to ta_leave_balance if not exists
-            Integer excessCol = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ta_leave_balance' AND COLUMN_NAME = 'EXCESS_DAYS'",
-                    Integer.class);
-            if (excessCol != null && excessCol == 0) {
-                jdbcTemplate.execute("ALTER TABLE ta_leave_balance ADD COLUMN `EXCESS_DAYS` decimal(6,2) NOT NULL DEFAULT 0.00");
-            }
-
-            // 2. Add LAST_ACCRUAL_MONTH column to ta_leave_balance if not exists
-            Integer monthCol = jdbcTemplate.queryForObject(
-                    "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ta_leave_balance' AND COLUMN_NAME = 'LAST_ACCRUAL_MONTH'",
-                    Integer.class);
-            if (monthCol != null && monthCol == 0) {
-                jdbcTemplate.execute("ALTER TABLE ta_leave_balance ADD COLUMN `LAST_ACCRUAL_MONTH` varchar(7) DEFAULT NULL");
-            }
-
-            // 3. Create ta_leave_accrual_log table if not exists
-            jdbcTemplate.execute(
-                    "CREATE TABLE IF NOT EXISTS `ta_leave_accrual_log` (" +
-                    "  `ACCRUAL_ID` int NOT NULL AUTO_INCREMENT," +
-                    "  `EMPSEQ` int NOT NULL," +
-                    "  `EMPNO` varchar(10) NOT NULL," +
-                    "  `EMP_NAME` varchar(100) DEFAULT NULL," +
-                    "  `LEAVE_TYPE_ID` int NOT NULL," +
-                    "  `LEAVE_CODE` varchar(20) DEFAULT NULL," +
-                    "  `LEAVE_YEAR` int NOT NULL," +
-                    "  `ACCRUAL_MONTH` varchar(7) DEFAULT NULL," +
-                    "  `ACCRUAL_TYPE` varchar(30) NOT NULL," +
-                    "  `DAYS_ADDED` decimal(6,2) NOT NULL DEFAULT 0.00," +
-                    "  `DAYS_CREDITED` decimal(6,2) NOT NULL DEFAULT 0.00," +
-                    "  `DAYS_IGNORED_ABOVE_90` decimal(6,2) NOT NULL DEFAULT 0.00," +
-                    "  `BALANCE_BEFORE` decimal(6,2) NOT NULL DEFAULT 0.00," +
-                    "  `BALANCE_AFTER` decimal(6,2) NOT NULL DEFAULT 0.00," +
-                    "  `TOTAL_EXCESS_TRACKED` decimal(6,2) NOT NULL DEFAULT 0.00," +
-                    "  `REMARKS` varchar(500) DEFAULT NULL," +
-                    "  `CRE_BY` varchar(30) DEFAULT NULL," +
-                    "  `CRE_DT` timestamp NULL DEFAULT CURRENT_TIMESTAMP," +
-                    "  PRIMARY KEY (`ACCRUAL_ID`)," +
-                    "  KEY `IDX_ACCRUAL_EMP` (`EMPNO`, `LEAVE_YEAR`)" +
-                    ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
-            );
-        } catch (Exception ignored) {
-        }
-    }
-
-    // Automatically run on the 1st of every month at 00:05 AM (and daily check at 01:00 AM)
-    @Scheduled(cron = "0 5 0 1 * ?")
-    @Scheduled(cron = "0 0 1 * * ?")
+    @Scheduled(cron = "${leave.accrual.monthly-cron:-}", zone = "Asia/Kuwait")
+    @Scheduled(cron = "${leave.accrual.daily-cron:-}", zone = "Asia/Kuwait")
     public void scheduledMonthlyLeaveAccrual() {
         runMonthlyLeaveAccrual("SYSTEM_AUTO", null);
     }
@@ -145,21 +99,22 @@ public class LeaveService {
      * and tracked in EXCESS_DAYS and ta_leave_accrual_log.
      */
     public Map<String, Object> runMonthlyLeaveAccrual(String username, String targetMonthOpt) {
-        String currentMonth = (targetMonthOpt != null && !targetMonthOpt.trim().isEmpty())
-                ? targetMonthOpt.trim()
-                : new SimpleDateFormat("yyyy-MM").format(new Date());
-        int currentYear = Integer.parseInt(currentMonth.substring(0, 4));
+        YearMonth targetMonth = targetMonthOpt == null || targetMonthOpt.isBlank()
+                ? YearMonth.now() : parseAccrualMonth(targetMonthOpt.trim());
+        String currentMonth = targetMonth.toString();
+        int currentYear = targetMonth.getYear();
 
-        Optional<TALeaveType> annualTypeOpt = leaveTypeRepository.findByLeaveCodeAndStatus("ANNUAL", "A");
+        // Take the same database lock for scheduled and manual runs before reading accrual history.
+        Optional<TALeaveType> annualTypeOpt = leaveTypeRepository
+                .findFirstByLeaveCodeIgnoreCaseAndStatusOrderByLeaveTypeIdAsc("ANNUAL", "A");
         if (annualTypeOpt.isEmpty()) {
-            List<TALeaveType> allTypes = leaveTypeRepository.findByStatus("A");
-            annualTypeOpt = allTypes.stream().filter(t -> "ANNUAL".equalsIgnoreCase(t.getLeaveCode())).findFirst();
-        }
-        if (annualTypeOpt.isEmpty()) {
-            return Map.of("processedCount", 0, "message", "Annual Leave type not configured.");
+            return Map.of("processedEmployees", 0, "configurationRequired", true,
+                    "message", "Configure an active annual leave type before running accrual.");
         }
 
         TALeaveType annualType = annualTypeOpt.get();
+        Set<Integer> creditedEmployees = leaveAccrualLogRepository
+                .findEmployeesCreditedForMonth(annualType.getLeaveTypeId(), currentMonth);
         List<TAEmployee> activeEmployees = employeeRepository.findByStatus("A");
 
         int processedCount = 0;
@@ -167,9 +122,15 @@ public class LeaveService {
         int skippedAlreadyAccrued = 0;
 
         for (TAEmployee emp : activeEmployees) {
+            if (creditedEmployees.contains(emp.getEmpSeq())) {
+                skippedAlreadyAccrued++;
+                continue;
+            }
+
             TALeaveBalance bal = getOrCreateEmployeeBalance(emp, annualType, currentYear, username);
 
-            if (currentMonth.equals(bal.getLastAccrualMonth())) {
+            String lastAccrualMonth = bal.getLastAccrualMonth();
+            if (currentMonth.equals(lastAccrualMonth)) {
                 skippedAlreadyAccrued++;
                 continue;
             }
@@ -177,7 +138,10 @@ public class LeaveService {
             BigDecimal balanceBefore = calculateAccumulatedPool(bal);
             BigDecimal currentAccrued = bal.getAccruedDays() != null ? bal.getAccruedDays() : BigDecimal.ZERO;
             bal.setAccruedDays(currentAccrued.add(KUWAIT_MONTHLY_ACCRUAL_DAYS));
-            bal.setLastAccrualMonth(currentMonth);
+            if (lastAccrualMonth == null || !ACCRUAL_MONTH.matcher(lastAccrualMonth).matches()
+                    || lastAccrualMonth.compareTo(currentMonth) < 0) {
+                bal.setLastAccrualMonth(currentMonth);
+            }
 
             // Enforce 90-day Kuwait Labour Law Cap
             BigDecimal ignoredAbove90 = enforceKuwait90DayCapOnBalance(bal);
@@ -233,6 +197,13 @@ public class LeaveService {
                    (cappedCount > 0 ? " (" + cappedCount + " capped at 90 days; excess tracked)." : "."))
                 : ("All active employees have already received the +2.5 days accrual for " + currentMonth + "."));
         return result;
+    }
+
+    private YearMonth parseAccrualMonth(String value) {
+        if (!ACCRUAL_MONTH.matcher(value).matches()) {
+            throw new IllegalArgumentException("Enter the accrual month in YYYY-MM format.");
+        }
+        return YearMonth.parse(value);
     }
 
     /**
@@ -351,7 +322,11 @@ public class LeaveService {
 
         // Recalculate totalDays on server to prevent negative or tampered values
         long diffDays = Math.round((toDate.getTime() - fromDate.getTime()) / (double) (1000 * 60 * 60 * 24)) + 1;
-        BigDecimal totalDays = "Y".equalsIgnoreCase(req.getIsHalfDay())
+        boolean halfDay = "Y".equalsIgnoreCase(req.getIsHalfDay());
+        if (halfDay && diffDays != 1) {
+            throw new IllegalArgumentException("A half-day leave request must start and end on the same date.");
+        }
+        BigDecimal totalDays = halfDay
                 ? new BigDecimal("0.50")
                 : BigDecimal.valueOf(diffDays);
 
@@ -364,6 +339,12 @@ public class LeaveService {
 
         TALeaveType leaveType = leaveTypeRepository.findById(req.getLeaveTypeId())
                 .orElseThrow(() -> new RuntimeException("Invalid Leave Type ID: " + req.getLeaveTypeId()));
+        if (!"A".equalsIgnoreCase(leaveType.getStatus())) {
+            throw new IllegalArgumentException("Select an active leave type.");
+        }
+        if (halfDay && "N".equalsIgnoreCase(leaveType.getAllowHalfDay())) {
+            throw new IllegalArgumentException("The selected leave type does not allow half-day requests.");
+        }
 
         // Check for overlapping PENDING, APPROVED, or RESUMED leave applications
         List<TALeaveApply> overlapping = leaveApplyRepository.findOverlappingActiveLeaves(emp.getEmpNo(), fromDate, toDate);
@@ -405,8 +386,8 @@ public class LeaveService {
         app.setFromDate(fromDate);
         app.setToDate(toDate);
         app.setTotalDays(totalDays);
-        app.setIsHalfDay(req.getIsHalfDay() != null ? req.getIsHalfDay() : "N");
-        app.setHalfDayPeriod(req.getHalfDayPeriod());
+        app.setIsHalfDay(halfDay ? "Y" : "N");
+        app.setHalfDayPeriod(halfDay ? req.getHalfDayPeriod() : null);
         app.setReason(req.getReason());
         app.setContactAddress(req.getContactAddress());
         app.setContactPhone(req.getContactPhone());
@@ -468,8 +449,8 @@ public class LeaveService {
                 balance.setUpdDt(new Date());
                 leaveBalanceRepository.save(balance);
             }
-        } else if ("REJECT".equals(action)) {
-            app.setApprovalStatus("REJECTED");
+        } else if ("REJECT".equals(action) || "CANCEL".equals(action)) {
+            app.setApprovalStatus("CANCEL".equals(action) ? "CANCELLED" : "REJECTED");
             if (balance != null) {
                 BigDecimal newPending = balance.getPendingDays().subtract(app.getTotalDays());
                 if (newPending.compareTo(BigDecimal.ZERO) < 0) {
@@ -482,7 +463,7 @@ public class LeaveService {
                 leaveBalanceRepository.save(balance);
             }
         } else {
-            throw new RuntimeException("Invalid action type: " + action + ". Allowed values: APPROVE, REJECT");
+            throw new RuntimeException("Invalid action type: " + action + ". Allowed values: APPROVE, REJECT, CANCEL");
         }
 
         app.setUpdBy(approverId);
@@ -756,9 +737,12 @@ public class LeaveService {
     }
 
     // Get Single Application with Details
-    public TALeaveApply getLeaveApplication(Integer leaveAppId) {
+    public TALeaveApply getLeaveApplication(Integer leaveAppId, UserPrincipal user) {
         TALeaveApply app = leaveApplyRepository.findById(leaveAppId)
-                .orElseThrow(() -> new RuntimeException("Leave application not found: " + leaveAppId));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Leave application not found"));
+        if (user == null || !user.canAccessEmployee(app.getEmpNo())) {
+            throw new AccessDeniedException("Access denied to this leave application.");
+        }
         return enrichLeaveApplication(app);
     }
 

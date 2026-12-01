@@ -3,7 +3,6 @@ package com.attendance.service;
 import com.attendance.entity.*;
 import com.attendance.repository.*;
 import com.attendance.security.LegacyPasswordEncoder;
-import jakarta.annotation.PostConstruct;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -54,46 +53,6 @@ public class MasterService {
     @Autowired
     private LegacyPasswordEncoder passwordEncoder;
 
-    @PostConstruct
-    public void initDatabaseFixesAndCleanup() {
-        // 1. Relax any orphan NOT NULL snake_case columns on ta_shift created by earlier ddl-auto runs
-        try {
-            jdbcTemplate.execute("ALTER TABLE ta_shift MODIFY COLUMN WorkHours DECIMAL(5,2) NULL DEFAULT 8.00");
-        } catch (Exception ignored) {}
-        try {
-            List<Map<String, Object>> cols = jdbcTemplate.queryForList(
-                    "SELECT COLUMN_NAME, COLUMN_TYPE FROM information_schema.columns " +
-                    "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ta_shift' " +
-                    "AND IS_NULLABLE = 'NO' AND COLUMN_DEFAULT IS NULL AND EXTRA NOT LIKE '%auto_increment%'"
-            );
-            for (Map<String, Object> col : cols) {
-                String colName = col.get("COLUMN_NAME").toString();
-                String colType = col.get("COLUMN_TYPE").toString();
-                if (!"ShiftId".equalsIgnoreCase(colName)) {
-                    try {
-                        jdbcTemplate.execute("ALTER TABLE ta_shift MODIFY COLUMN `" + colName + "` " + colType + " NULL DEFAULT NULL");
-                    } catch (Exception ignored) {}
-                }
-            }
-        } catch (Exception ignored) {}
-
-        // 2. Clean up temporary QA probe records if present
-        try {
-            jdbcTemplate.update("DELETE FROM ta_department WHERE DeptName IN ('QA Hack Dept', 'QA Test Dept')");
-            jdbcTemplate.update("DELETE FROM ta_time_attend_entry WHERE REMARKS IN ('Self entry', 'QA Test Perm')");
-        } catch (Exception ignored) {}
-
-        // 3. Ensure every employee in ta_employee has a corresponding ta_app_reg account for Role Assignment & Login
-        try {
-            List<TAEmployee> allEmps = employeeRepository.findAll();
-            for (TAEmployee emp : allEmps) {
-                if (emp.getEmpNo() != null && !emp.getEmpNo().trim().isEmpty()) {
-                    ensureAppRegForEmployee(emp);
-                }
-            }
-        } catch (Exception ignored) {}
-    }
-
     private void ensureAppRegForEmployee(TAEmployee emp) {
         String empNo = emp.getEmpNo().trim();
         if (appRegRepository.findByEmpNo(empNo).isEmpty() && appRegRepository.findByUserId(empNo).isEmpty()) {
@@ -107,7 +66,7 @@ public class MasterService {
             reg.setStatus("A");
             reg.setCntryCd(emp.getCntryCd() != null ? emp.getCntryCd() : 1);
             reg.setCompCd(emp.getCompCode() != null ? emp.getCompCode() : 1);
-            reg.setPassword(passwordEncoder.encodeWithSalt(empNo, empNo));
+            reg.setPassword(passwordEncoder.encodeWithSalt(UUID.randomUUID().toString(), empNo));
             reg.setCreBy("SYSTEM");
             reg.setCreDt(new Date());
             appRegRepository.save(reg);
@@ -196,9 +155,11 @@ public class MasterService {
     }
 
     // Dept-Locations
-    public List<TADeptLocation> getDeptLocations(Integer deptCode, Integer locCode) {
+    public List<TADeptLocation> getDeptLocations(Integer deptCode, Integer locCode, boolean includeInactive) {
         List<TADeptLocation> list;
-        if (deptCode != null && locCode != null) {
+        if (includeInactive) {
+            list = deptLocationRepository.findMappings(deptCode, locCode);
+        } else if (deptCode != null && locCode != null) {
             list = deptLocationRepository.findByDeptCodeAndLocCodeAndStatus(deptCode, locCode, "A");
         } else if (deptCode != null) {
             list = deptLocationRepository.findByDeptCodeAndStatus(deptCode, "A");
@@ -235,7 +196,10 @@ public class MasterService {
         }
         List<TADeptLocation> existing = deptLocationRepository.findByDeptCodeAndLocCodeAndStatus(
                 deptLocation.getDeptCode(), deptLocation.getLocCode(), "A");
-        if (!existing.isEmpty() && deptLocation.getDeptLocSeq() == null) {
+        boolean active = deptLocation.getStatus() == null || deptLocation.getStatus().isBlank() ||
+                "A".equalsIgnoreCase(deptLocation.getStatus());
+        if (active && existing.stream().anyMatch(mapping ->
+                !Objects.equals(mapping.getDeptLocSeq(), deptLocation.getDeptLocSeq()))) {
             throw new IllegalArgumentException("Department and Location mapping already exists");
         }
         if (deptLocation.getCntryCd() == null) {
@@ -321,6 +285,10 @@ public class MasterService {
     // Parameters
     public List<TAParameter> getAllParameters() {
         return parameterRepository.findAllActiveParameters();
+    }
+
+    public List<TAParameter> getParametersIncludingInactive(String recdId) {
+        return parameterRepository.findParametersIncludingInactive(recdId);
     }
 
     public List<TAParameter> getParametersByRecdId(String recdId) {
@@ -641,6 +609,8 @@ public class MasterService {
 
         if (shift.getShift2From() != null && shift.getShift2To() != null) {
             shift.setShiftCode2(2);
+        } else if (shift.getShift2From() == null && shift.getShift2To() == null) {
+            shift.setShiftCode2(null);
         }
 
         // Calculate total work hours

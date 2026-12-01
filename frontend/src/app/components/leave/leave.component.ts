@@ -7,6 +7,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { DialogService } from '../../core/services/dialog.service';
 import {
   LeaveType,
   LeaveBalance,
@@ -29,10 +30,12 @@ type LeaveTab = 'apply' | 'balance' | 'approve' | 'history';
 export class LeaveComponent implements OnInit {
   activeTab = signal<LeaveTab>('apply');
   isLoading = signal<boolean>(false);
+  isAccruing = signal(false);
   successMsg = signal<string>('');
   errorMsg = signal<string>('');
 
   leaveTypes = signal<LeaveType[]>([]);
+  leaveTypeCatalogLoaded = signal(false);
   balances = signal<LeaveBalance[]>([]);
   accrualLogs = signal<LeaveAccrualLog[]>([]);
   applications = signal<LeaveApply[]>([]);
@@ -80,7 +83,8 @@ export class LeaveComponent implements OnInit {
     private apiService: ApiService,
     public authService: AuthService,
     private route: ActivatedRoute,
-    private router: Router
+    private router: Router,
+    private dialogService: DialogService
   ) {}
 
   getEffectiveEmpNo(): string {
@@ -154,11 +158,15 @@ export class LeaveComponent implements OnInit {
 
   loadAllData(): void {
     this.isLoading.set(true);
-    this.apiService.getLeaveTypes().subscribe(types => {
-      this.leaveTypes.set(types);
-      if (types.length > 0 && !this.selectedLeaveTypeId) {
-        this.selectedLeaveTypeId = types[0].leaveTypeId;
-      }
+    this.apiService.getLeaveTypes().subscribe({
+      next: (types) => {
+        this.leaveTypes.set(types);
+        if (types.length > 0 && !this.selectedLeaveTypeId) {
+          this.selectedLeaveTypeId = types[0].leaveTypeId;
+        }
+        this.leaveTypeCatalogLoaded.set(true);
+      },
+      error: () => this.errorMsg.set('Could not load leave types.')
     });
 
     if (this.authService.isAdmin()) {
@@ -449,15 +457,28 @@ export class LeaveComponent implements OnInit {
     });
   }
 
-  onRunMonthlyAccrual(): void {
+  async onRunMonthlyAccrual(): Promise<void> {
+    if (this.isAccruing()) return;
+    const confirmed = await this.dialogService.confirm({
+      title: 'Run Monthly Leave Accrual',
+      message: 'Apply this month’s leave accrual to eligible employees?',
+      confirmText: 'Run Accrual',
+      variant: 'warning'
+    });
+    if (!confirmed || this.isAccruing()) return;
+    this.isAccruing.set(true);
+    this.successMsg.set('');
+    this.errorMsg.set('');
     this.apiService.runMonthlyLeaveAccrual().subscribe({
       next: (res) => {
+        this.isAccruing.set(false);
         this.successMsg.set(res?.message || 'Monthly accrual (+2.5 days) executed per Kuwait Labour Law!');
         this.errorMsg.set('');
         this.loadBalances();
         setTimeout(() => this.successMsg.set(''), 6000);
       },
       error: (err) => {
+        this.isAccruing.set(false);
         this.errorMsg.set(err.error?.message || 'Failed to run monthly accrual.');
       }
     });
