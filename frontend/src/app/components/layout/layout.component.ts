@@ -1,6 +1,7 @@
 import { Component, signal, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
@@ -26,7 +27,11 @@ export class LayoutComponent {
     public authService: AuthService,
     public router: Router,
     private elementRef: ElementRef
-  ) {}
+  ) {
+    this.authService.getProfile().pipe(takeUntilDestroyed()).subscribe({
+      error: () => { /* The account initials are available when the profile cannot be loaded. */ }
+    });
+  }
 
   toggleMobileMenu(): void {
     this.mobileMenuOpen.update(v => !v);
@@ -89,6 +94,11 @@ export class LayoutComponent {
   handleMenuLogout(): void {
     this.closeUserMenu();
     this.onLogout();
+  }
+
+  openProfile(): void {
+    this.closeUserMenu();
+    this.navigateTo('/profile');
   }
 
   onLogout(): void {

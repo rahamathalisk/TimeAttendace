@@ -29,77 +29,45 @@ public class AuthService {
     @Autowired
     private JwtTokenProvider tokenProvider;
 
-    public JwtAuthResponse authenticate(LoginRequest loginRequest) {
-        String userId = loginRequest.getUserId().trim();
-        String password = loginRequest.getPassword().trim();
+    @Autowired
+    private AuthSessionStore sessions;
 
-        TAAppReg appReg = appRegRepository.findByUserId(userId)
-                .orElseThrow(() -> new RuntimeException("Invalid username or password"));
-
-        if (!passwordEncoder.matchesWithSalt(password, appReg.getPassword(), userId)) {
-            throw new RuntimeException("Invalid username or password");
+    @Transactional
+    public JwtAuthResponse authenticate(LoginRequest request) {
+        if (request.getUserId() == null || request.getPassword() == null) {
+            throw new IllegalArgumentException("User ID and password are required.");
         }
-
-        if (!"A".equalsIgnoreCase(appReg.getStatus())) {
-            throw new RuntimeException("Account is inactive or disabled");
+        TAAppReg account = appRegRepository.lockByUserId(request.getUserId().trim())
+                .orElseThrow(() -> new IllegalArgumentException("Invalid username or password"));
+        if (!passwordEncoder.matchesWithSalt(request.getPassword().trim(), account.getPassword(), account.getUserId())) {
+            throw new IllegalArgumentException("Invalid username or password");
         }
-
-        String displayName = appReg.getName();
-        if (displayName == null && appReg.getEmpNo() != null) {
-            Optional<TAEmployee> emp = employeeRepository.findByEmpNo(appReg.getEmpNo());
-            if (emp.isPresent()) {
-                displayName = emp.get().getEmpName();
-            }
-        }
-        if (displayName == null) {
-            displayName = "User " + userId;
-        }
-
-        String token = tokenProvider.generateToken(
-                appReg.getUserId(),
-                appReg.getEmpNo(),
-                displayName,
-                appReg.getUserRole()
-        );
-
-        return new JwtAuthResponse(
-                token,
-                appReg.getUserId(),
-                appReg.getEmpNo(),
-                displayName,
-                appReg.getUserRole()
-        );
+        JwtAuthResponse profile = profile(account);
+        var issued = tokenProvider.generateToken(profile.getUserId(), profile.getEmpNo(), profile.getName(), profile.getRole());
+        sessions.create(issued.sessionId(), profile.getUserId(), issued.expiresAtMs());
+        profile.setAccessToken(issued.value());
+        return profile;
     }
 
     public JwtAuthResponse getCurrentSession(String userId) {
-        TAAppReg appReg = appRegRepository.findByUserId(userId)
-                .orElseThrow(() -> new RuntimeException("Account not found"));
-        if (!"A".equalsIgnoreCase(appReg.getStatus())) {
-            throw new RuntimeException("Account is inactive or disabled");
+        return profile(appRegRepository.findByUserId(userId)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found")));
+    }
+
+    public void logout(String userId, String sessionId) {
+        sessions.revoke(sessionId, userId);
+    }
+
+    private JwtAuthResponse profile(TAAppReg account) {
+        if (!"A".equalsIgnoreCase(account.getStatus())) {
+            throw new IllegalArgumentException("Account is inactive or disabled");
         }
-        String displayName = appReg.getName();
-        if (displayName == null && appReg.getEmpNo() != null) {
-            Optional<TAEmployee> emp = employeeRepository.findByEmpNo(appReg.getEmpNo());
-            if (emp.isPresent()) {
-                displayName = emp.get().getEmpName();
-            }
+        String name = account.getName();
+        if ((name == null || name.isBlank()) && account.getEmpNo() != null) {
+            name = employeeRepository.findByEmpNo(account.getEmpNo()).map(TAEmployee::getEmpName).orElse(null);
         }
-        if (displayName == null) {
-            displayName = "User " + userId;
-        }
-        String token = tokenProvider.generateToken(
-                appReg.getUserId(),
-                appReg.getEmpNo(),
-                displayName,
-                appReg.getUserRole()
-        );
-        return new JwtAuthResponse(
-                token,
-                appReg.getUserId(),
-                appReg.getEmpNo(),
-                displayName,
-                appReg.getUserRole()
-        );
+        if (name == null || name.isBlank()) name = "User " + account.getUserId();
+        return new JwtAuthResponse(null, account.getUserId(), account.getEmpNo(), name, account.getUserRole());
     }
 
     @Transactional
@@ -207,12 +175,13 @@ public class AuthService {
         if (newPassword == null || newPassword.trim().length() < 6) {
             throw new IllegalArgumentException("New password must be at least 6 characters.");
         }
-        TAAppReg account = appRegRepository.findByUserId(userId)
+        TAAppReg account = appRegRepository.lockByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User account not found."));
         account.setPassword(passwordEncoder.encodeWithSalt(newPassword.trim(), account.getUserId()));
         account.setUpdBy(adminUser);
         account.setUpdDt(new Date());
         appRegRepository.save(account);
+        sessions.revokeAll(account.getUserId());
     }
 
     private Integer parseInteger(String s) {

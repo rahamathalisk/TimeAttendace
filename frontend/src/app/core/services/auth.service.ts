@@ -1,8 +1,8 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { Observable, tap } from 'rxjs';
-import { AuthResponse, User } from '../models/models';
+import { finalize, Observable, tap } from 'rxjs';
+import { AuthResponse, User, UserProfile } from '../models/models';
 
 @Injectable({
   providedIn: 'root'
@@ -13,7 +13,15 @@ export class AuthService {
 
   private currentUserSignal = signal<User | null>(this.loadUserFromStorage());
   public currentUser = computed(() => this.currentUserSignal());
-  private tokenExpiryTimeout: any = null;
+  private profilePhotoSignal = signal<{ token: string; photo: string | null } | null>(null);
+  readonly profilePhoto = computed(() => {
+    const profile = this.profilePhotoSignal();
+    const token = this.currentUserSignal()?.token;
+    return profile && profile.token === token ? profile.photo : null;
+  });
+  private profileVersion = 0;
+  private tokenExpiryTimeout: ReturnType<typeof setTimeout> | null = null;
+  private refreshingToken: string | null = null;
 
   constructor(
     private http: HttpClient,
@@ -26,19 +34,27 @@ export class AuthService {
     }
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('storage', (event: StorageEvent) => {
-        if (event.key === this.USER_KEY) {
-          if (!event.newValue) {
-            this.clearExpiryTimer();
-            this.currentUserSignal.set(null);
-            this.router.navigate(['/login']);
-          } else {
-            const updatedUser = this.loadUserFromStorage();
-            this.currentUserSignal.set(updatedUser);
-            if (updatedUser?.token) {
-              this.scheduleAutoLogout(updatedUser.token);
-            }
-          }
+      window.addEventListener('storage', event => {
+        if (event.storageArea !== localStorage || (event.key !== this.USER_KEY && event.key !== null)) return;
+        const previous = this.currentUserSignal();
+        const updated = this.loadUserFromStorage();
+        this.clearExpiryTimer();
+        this.currentUserSignal.set(updated);
+        if (!updated) {
+          void this.router.navigate(['/login'], { replaceUrl: true });
+          return;
+        }
+        this.scheduleAutoLogout(updated.token);
+        if (previous && previous.userId !== updated.userId) {
+          window.location.replace(this.isAdmin() ? '/dashboard' : '/leave');
+        } else if (!previous || previous.role !== updated.role) {
+          this.navigateToLanding();
+        }
+      });
+      window.addEventListener('focus', () => {
+        if (this.isAuthenticated()) this.refreshSession();
+        else if (this.currentUserSignal() === null && !this.router.url.startsWith('/login')) {
+          void this.router.navigate(['/login'], { replaceUrl: true });
         }
       });
     }
@@ -61,35 +77,78 @@ export class AuthService {
   }
 
   refreshSession(): void {
-    if (!this.getToken()) return;
-    this.http.get<AuthResponse>(`${this.baseUrl}/me`).subscribe({
-      next: (res) => {
-        if (res && res.userId) {
-          const current = this.currentUserSignal();
-          const user: User = {
-            userId: res.userId,
-            empNo: res.empNo,
-            name: res.name,
-            role: res.role,
-            roleName: res.roleName,
-            token: res.accessToken || current?.token || ''
-          };
-          this.saveUser(user);
+    const token = this.getToken();
+    if (!token || this.refreshingToken === token || !this.isAuthenticated()) return;
+    const profileVersion = this.profileVersion;
+    this.refreshingToken = token;
+    this.http.get<Omit<AuthResponse, 'accessToken'>>(`${this.baseUrl}/me`).pipe(
+      finalize(() => {
+        if (this.refreshingToken === token) this.refreshingToken = null;
+      })
+    ).subscribe({
+      next: res => {
+        const current = this.currentUserSignal();
+        if (current?.token !== token || current.userId !== res.userId) return;
+        const { userId, empNo, role, roleName } = res;
+        const name = this.profileVersion === profileVersion ? res.name : current.name;
+        const updated = { userId, empNo, name, role, roleName, token };
+        if (current.empNo !== empNo || current.name !== name || current.role !== role || current.roleName !== roleName) {
+          this.saveUser(updated);
+          if (current.role !== role) this.navigateToLanding();
         }
       },
-      error: (err) => {
-        if (err.status === 401) {
-          this.logout();
-        }
-      }
+      error: () => { /* The interceptor handles expired sessions. Keep the session on transient failures. */ }
     });
   }
 
+  getProfile(): Observable<UserProfile> {
+    const token = this.getToken();
+    const version = this.profileVersion;
+    return this.http.get<UserProfile>(`${this.baseUrl}/profile`).pipe(
+      tap(profile => {
+        if (token && token === this.getToken() && version === this.profileVersion) {
+          this.profilePhotoSignal.set({ token, photo: profile.photo });
+        }
+      })
+    );
+  }
+
+  updateProfile(details: { name: string; email: string; mobile: string; removePhoto: boolean },
+                photo: File | null): Observable<UserProfile> {
+    const token = this.getToken();
+    const formData = new FormData();
+    formData.append('details', new Blob([JSON.stringify(details)], { type: 'application/json' }));
+    if (photo) formData.append('photo', photo);
+    return this.http.put<UserProfile>(`${this.baseUrl}/profile`, formData).pipe(
+      tap(profile => {
+        const current = this.currentUserSignal();
+        if (!token || current?.token !== token) return;
+        this.profileVersion++;
+        this.profilePhotoSignal.set({ token, photo: profile.photo });
+        if (current.name !== profile.name) this.saveUser({ ...current, name: profile.name });
+      })
+    );
+  }
+
   logout(): void {
-    this.clearExpiryTimer();
-    localStorage.removeItem(this.USER_KEY);
-    this.currentUserSignal.set(null);
-    this.router.navigate(['/login']);
+    const token = this.getToken();
+    if (token) {
+      this.http.post<void>(`${this.baseUrl}/logout`, {}, {
+        headers: { Authorization: `Bearer ${token}` }
+      }).subscribe({ error: () => { /* Local sign-out also works when the server is unreachable. */ } });
+    }
+    this.clearSession();
+    void this.router.navigate(['/login'], { replaceUrl: true });
+  }
+
+  expireSession(token: string): void {
+    if (this.getToken() !== token) return;
+    this.clearSession();
+    void this.router.navigate(['/login'], { replaceUrl: true });
+  }
+
+  private navigateToLanding(): void {
+    void this.router.navigate([this.isAdmin() ? '/dashboard' : '/leave'], { replaceUrl: true });
   }
 
   getToken(): string | null {
@@ -98,16 +157,19 @@ export class AuthService {
 
   isAuthenticated(): boolean {
     const token = this.getToken();
-    if (!token) {
-      return false;
-    }
-    if (this.isTokenExpired(token)) {
-      this.clearExpiryTimer();
-      localStorage.removeItem(this.USER_KEY);
-      this.currentUserSignal.set(null);
-      return false;
-    }
-    return true;
+    if (!token) return false;
+    if (!this.isTokenExpired(token)) return true;
+    this.clearSession();
+    return false;
+  }
+
+  private clearSession(): void {
+    const token = this.getToken();
+    this.clearExpiryTimer();
+    // A different tab may have signed in since this tab sent its last request.
+    if (!token || this.loadUserFromStorage()?.token === token) localStorage.removeItem(this.USER_KEY);
+    this.currentUserSignal.set(null);
+    this.profilePhotoSignal.set(null);
   }
 
   isAdmin(): boolean {
@@ -157,7 +219,7 @@ export class AuthService {
       const data = localStorage.getItem(this.USER_KEY);
       if (!data) return null;
       const user: User = JSON.parse(data);
-      if (!user?.token || this.isTokenExpired(user.token)) {
+      if (typeof user?.token !== 'string' || this.isTokenExpired(user.token)) {
         localStorage.removeItem(this.USER_KEY);
         return null;
       }
@@ -171,7 +233,7 @@ export class AuthService {
   public isTokenExpired(token: string): boolean {
     const expMs = this.getTokenExpirationMs(token);
     if (expMs === null) {
-      return false;
+      return true;
     }
     return Date.now() >= expMs;
   }
@@ -188,7 +250,7 @@ export class AuthService {
           .join('')
       );
       const payload = JSON.parse(jsonPayload);
-      return typeof payload.exp === 'number' ? payload.exp * 1000 : null;
+      return typeof payload.exp === 'number' && Number.isFinite(payload.exp * 1000) ? payload.exp * 1000 : null;
     } catch {
       return null;
     }
@@ -197,17 +259,16 @@ export class AuthService {
   private scheduleAutoLogout(token: string): void {
     this.clearExpiryTimer();
     const expMs = this.getTokenExpirationMs(token);
-    if (expMs === null) return;
-    const delay = expMs - Date.now();
+    const delay = expMs === null ? 0 : expMs - Date.now();
     if (delay <= 0) {
-      this.logout();
+      this.expireSession(token);
       return;
     }
-    // Cap setTimeout to max 24.8 days safe 32-bit signed integer
-    const safeDelay = Math.min(delay, 2147483647);
     this.tokenExpiryTimeout = setTimeout(() => {
-      this.logout();
-    }, safeDelay);
+      if (this.getToken() !== token) return;
+      if (this.isTokenExpired(token)) this.expireSession(token);
+      else this.scheduleAutoLogout(token);
+    }, Math.min(delay, 2147483647));
   }
 
   private clearExpiryTimer(): void {

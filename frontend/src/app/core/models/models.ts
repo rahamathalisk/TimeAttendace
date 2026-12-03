@@ -17,6 +17,13 @@ export interface User {
   token: string;
 }
 
+export interface UserProfile {
+  name: string;
+  email: string | null;
+  mobile: string | null;
+  photo: string | null;
+}
+
 export interface Company {
   compCd?: number;
   compCode?: number;

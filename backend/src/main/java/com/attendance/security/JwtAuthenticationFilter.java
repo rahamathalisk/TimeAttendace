@@ -1,5 +1,8 @@
 package com.attendance.security;
 
+import com.attendance.service.AuthSessionStore;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -8,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
@@ -17,6 +21,11 @@ import java.io.IOException;
 
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    public static final String SESSION_ID_ATTRIBUTE = "attendance.auth.sessionId";
+
+    @Autowired
+    private AuthSessionStore sessions;
 
     @Autowired
     private JwtTokenProvider tokenProvider;
@@ -30,22 +39,22 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             String jwt = getJwtFromRequest(request);
 
-            if (StringUtils.hasText(jwt) && tokenProvider.validateToken(jwt)) {
-                String userId = tokenProvider.getUserIdFromToken(jwt);
-
-                UserDetails userDetails = customUserDetailsService.loadUserByUsername(userId);
-                if (userDetails.isEnabled() && userDetails.isAccountNonLocked()) {
-                    UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
-                            userDetails, null, userDetails.getAuthorities());
-                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
-                    SecurityContextHolder.getContext().setAuthentication(authentication);
-                } else {
-                    SecurityContextHolder.clearContext();
+            if (StringUtils.hasText(jwt)) {
+                Claims claims = tokenProvider.getClaimsFromToken(jwt);
+                String userId = claims.getSubject();
+                String sessionId = claims.getId();
+                if (claims.getExpiration() != null && StringUtils.hasText(userId)
+                        && StringUtils.hasText(sessionId) && sessions.isActive(sessionId, userId)) {
+                    UserDetails userDetails = customUserDetailsService.loadUserByUsername(userId);
+                    if (userDetails.isEnabled() && userDetails.isAccountNonLocked()) {
+                        var authentication = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                        SecurityContextHolder.getContext().setAuthentication(authentication);
+                        request.setAttribute(SESSION_ID_ATTRIBUTE, sessionId);
+                    }
                 }
             }
-        } catch (Exception ex) {
-            // In case of error, simply clear context
+        } catch (JwtException | IllegalArgumentException | UsernameNotFoundException ex) {
             SecurityContextHolder.clearContext();
         }
 

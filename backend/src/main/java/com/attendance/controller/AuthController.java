@@ -1,6 +1,7 @@
 package com.attendance.controller;
 
 import com.attendance.dto.*;
+import com.attendance.security.JwtAuthenticationFilter;
 import com.attendance.security.UserPrincipal;
 import com.attendance.service.AuthService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,5 +68,12 @@ public class AuthController {
         } catch (Exception ex) {
             return ResponseEntity.status(401).body(Map.of("message", ex.getMessage()));
         }
+    }
+
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@AuthenticationPrincipal UserPrincipal user,
+            @RequestAttribute(JwtAuthenticationFilter.SESSION_ID_ATTRIBUTE) String sessionId) {
+        authService.logout(user.getUserId(), sessionId);
+        return ResponseEntity.noContent().build();
     }
 }

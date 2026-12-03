@@ -277,10 +277,15 @@
               [class.active]="userMenuOpen()"
               aria-haspopup="true"
               [attr.aria-expanded]="userMenuOpen()"
-              title="Click for account menu"
+              [attr.aria-label]="user.name + ' account menu'"
+              [title]="user.name"
             >
               <div class="avatar-circle">
-                {{ user.name.charAt(0) }}
+                @if (authService.profilePhoto(); as photo) {
+                  <img [src]="photo" alt="" />
+                } @else {
+                  {{ user.name.charAt(0) }}
+                }
               </div>
               <div class="user-info">
                 <span class="user-name">{{ user.name }}</span>
@@ -294,7 +299,11 @@
 
             @if (userMenuOpen()) {
               <div class="user-dropdown-menu" (click)="$event.stopPropagation()">
-                <button class="dropdown-item logout-item" (click)="handleMenuLogout()">
+                <button type="button" class="dropdown-item" (click)="openProfile()">
+                  <i class="pi pi-user" aria-hidden="true"></i>
+                  <span>My Profile</span>
+                </button>
+                <button type="button" class="dropdown-item logout-item" (click)="handleMenuLogout()">
                   <i class="pi pi-sign-out"></i>
                   <span>Logout</span>
                 </button>

@@ -373,87 +373,115 @@
 
 .balance-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   gap: 1.25rem;
   width: 100%;
+}
 
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-    gap: 1rem;
+.balance-card {
+  min-width: 0;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  border: 1px solid #dbe5ef;
+  border-radius: var(--border-radius-lg);
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(15 40 74 / 5%);
+  font-variant-numeric: tabular-nums;
+
+  .card-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
   }
 
-  .balance-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: var(--border-radius-lg);
-    padding: 1.25rem;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  .balance-code {
+    color: #1f527e;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .year-label {
+    color: #485d73;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .leave-type-title {
+    margin: 0.2rem 0 0;
+    color: #0f2742;
+    font-size: 1.05rem;
+    overflow-wrap: anywhere;
+  }
+
+  .main-balance-number {
     display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.6rem;
+    padding: 0.9rem 1rem;
+    border-radius: 0.65rem;
+    background: #edf5ff;
+    color: #24466a;
 
-    &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08);
-    }
-
-    .card-top {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-
-      .year-label {
-        font-size: 0.75rem;
-        color: #64748b;
-        font-weight: 500;
-      }
-    }
-
-    .leave-type-title {
-      font-size: 1.05rem;
-      font-weight: 600;
-      color: #0f172a;
-      margin: 0;
-    }
-
-    .main-balance-number {
-      font-size: 2rem;
-      font-weight: 700;
-      color: #2563eb;
+    strong {
+      color: #154ba0;
+      font-size: 2.25rem;
       line-height: 1;
-
-      .unit {
-        font-size: 0.85rem;
-        font-weight: 500;
-        color: #64748b;
-      }
     }
 
-    .metric-row {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      padding-top: 0.75rem;
-      border-top: 1px solid #f1f5f9;
+    span { font-size: 0.85rem; }
+  }
+
+  .metric-row {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.5rem;
+    margin: 0;
+
+    > div {
+      grid-column: span 2;
+      padding: 0.5rem 0.25rem;
+      border-radius: 0.5rem;
+      background: #f6f8fb;
       text-align: center;
-      gap: 0.5rem;
-
-      .m-label {
-        display: block;
-        font-size: 0.7rem;
-        color: #64748b;
-        text-transform: uppercase;
-        font-weight: 600;
-      }
-
-      .m-val {
-        display: block;
-        font-size: 0.95rem;
-        font-weight: 700;
-        color: #0f172a;
-        margin-top: 0.15rem;
-      }
     }
+
+    > .metric-usage {
+      grid-column: span 3;
+    }
+  }
+
+  dt {
+    color: #485d73;
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  dd {
+    color: #0f2742;
+    font-weight: 700;
+    margin: 0.2rem 0 0;
+  }
+
+  .balance-footer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    margin: auto 0 0;
+    padding-top: 0.8rem;
+    border-top: 1px solid #e2e8f0;
+
+    dd {
+      font-size: 0.85rem;
+      white-space: nowrap;
+    }
+
+    .cap-exceeded { color: #9b351b; }
   }
 }
 

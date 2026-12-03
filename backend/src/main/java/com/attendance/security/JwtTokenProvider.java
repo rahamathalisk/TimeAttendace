@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
 import java.util.Date;
+import java.util.UUID;
 
 @Component
 public class JwtTokenProvider {
@@ -23,12 +24,16 @@ public class JwtTokenProvider {
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
-    public String generateToken(String userId, String empNo, String name, Integer role) {
+    public record IssuedToken(String value, String sessionId, long expiresAtMs) {}
+
+    public IssuedToken generateToken(String userId, String empNo, String name, Integer role) {
         Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
 
-        return Jwts.builder()
+        String sessionId = UUID.randomUUID().toString();
+        String token = Jwts.builder()
                 .subject(userId)
+                .id(sessionId)
                 .claim("empNo", empNo)
                 .claim("name", name)
                 .claim("role", role)
@@ -36,15 +41,7 @@ public class JwtTokenProvider {
                 .expiration(expiryDate)
                 .signWith(getSigningKey(), Jwts.SIG.HS256)
                 .compact();
-    }
-
-    public String getUserIdFromToken(String token) {
-        Claims claims = Jwts.parser()
-                .verifyWith(getSigningKey())
-                .build()
-                .parseSignedClaims(token)
-                .getPayload();
-        return claims.getSubject();
+        return new IssuedToken(token, sessionId, expiryDate.getTime());
     }
 
     public Claims getClaimsFromToken(String token) {
@@ -55,12 +52,4 @@ public class JwtTokenProvider {
                 .getPayload();
     }
 
-    public boolean validateToken(String authToken) {
-        try {
-            Jwts.parser().verifyWith(getSigningKey()).build().parseSignedClaims(authToken);
-            return true;
-        } catch (JwtException | IllegalArgumentException ex) {
-            return false;
-        }
-    }
 }

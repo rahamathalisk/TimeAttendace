@@ -199,47 +199,56 @@
 
       <div class="balance-grid">
         @for (bal of balances(); track bal.balanceId) {
-          <div class="balance-card">
+          <article class="balance-card">
             <div class="card-top">
-              <span class="badge badge-info">{{ getLeaveCode(bal) }}</span>
+              <div>
+                <span class="balance-code">{{ getLeaveCode(bal) }}</span>
+                <h4 class="leave-type-title">{{ getLeaveName(bal) }}</h4>
+              </div>
               <span class="year-label">Year {{ bal.leaveYear }}</span>
             </div>
 
-            <h4 class="leave-type-title">{{ getLeaveName(bal) }}</h4>
-            <div class="main-balance-number">{{ bal.balanceDays }} <span class="unit">days available</span></div>
-
-            <div class="metric-row">
-              <div>
-                <span class="m-label">Opening</span>
-                <span class="m-val">{{ bal.openingBalance || 0 }}</span>
-              </div>
-              <div>
-                <span class="m-label">Entitled</span>
-                <span class="m-val">{{ bal.entitledDays }}</span>
-              </div>
-              <div>
-                <span class="m-label">Accrued (+2.5/m)</span>
-                <span class="m-val text-primary">{{ bal.accruedDays || 0 }}</span>
-              </div>
-              <div>
-                <span class="m-label">Used</span>
-                <span class="m-val text-danger">{{ bal.usedDays }}</span>
-              </div>
-              <div>
-                <span class="m-label">Pending</span>
-                <span class="m-val text-warning">{{ bal.pendingDays }}</span>
-              </div>
+            <div class="main-balance-number">
+              <strong>{{ bal.balanceDays | number:'1.0-2' }}</strong>
+              <span>days available</span>
             </div>
 
-            @if (getLeaveCode(bal) === 'ANNUAL') {
-              <div style="margin-top: 0.65rem; padding-top: 0.55rem; border-top: 1px dashed #e2e8f0; display: flex; justify-content: space-between; font-size: 0.78rem; color: #475569;">
-                <span>Last Auto-Accrual: <strong>{{ bal.lastAccrualMonth || 'Pending' }}</strong></span>
-                <span [style.color]="(bal.excessDays || 0) > 0 ? '#dc2626' : '#64748b'">
-                  Ignored (&gt;90d Cap): <strong>{{ bal.excessDays || 0 }} d</strong>
-                </span>
+            <dl class="metric-row">
+              <div>
+                <dt>Opening</dt>
+                <dd>{{ (bal.openingBalance | number:'1.0-2') ?? '0' }}</dd>
               </div>
+              <div>
+                <dt>Entitled</dt>
+                <dd>{{ (bal.entitledDays | number:'1.0-2') ?? '0' }}</dd>
+              </div>
+              <div>
+                <dt>Accrued</dt>
+                <dd>{{ (bal.accruedDays | number:'1.0-2') ?? '0' }}</dd>
+              </div>
+              <div class="metric-usage">
+                <dt>Used</dt>
+                <dd>{{ (bal.usedDays | number:'1.0-2') ?? '0' }}</dd>
+              </div>
+              <div class="metric-usage">
+                <dt>Pending</dt>
+                <dd>{{ (bal.pendingDays | number:'1.0-2') ?? '0' }}</dd>
+              </div>
+            </dl>
+
+            @if (getLeaveCode(bal) === 'ANNUAL') {
+              <dl class="balance-footer">
+                <div>
+                  <dt>Last accrual</dt>
+                  <dd>{{ bal.lastAccrualMonth || 'Pending' }}</dd>
+                </div>
+                <div>
+                  <dt>Above 90-day cap</dt>
+                  <dd [class.cap-exceeded]="(bal.excessDays ?? 0) > 0">{{ (bal.excessDays ?? 0) | number:'1.0-2' }} days</dd>
+                </div>
+              </dl>
             }
-          </div>
+          </article>
         }
       </div>
 

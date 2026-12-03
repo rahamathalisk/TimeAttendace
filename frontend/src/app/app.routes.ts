@@ -25,6 +25,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       {
+        path: 'profile',
+        loadComponent: () => import('./components/profile/profile.component').then(m => m.ProfileComponent),
+        title: 'My Profile'
+      },
+      {
         path: '',
         redirectTo: () => {
           const authService = inject(AuthService);

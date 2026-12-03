@@ -10,8 +10,7 @@ export const authGuard: CanActivateFn = () => {
     return true;
   }
 
-  router.navigate(['/login']);
-  return false;
+  return router.createUrlTree(['/login']);
 };
 
 export const adminGuard: CanActivateFn = () => {
@@ -19,16 +18,14 @@ export const adminGuard: CanActivateFn = () => {
   const router = inject(Router);
 
   if (!authService.isAuthenticated()) {
-    router.navigate(['/login']);
-    return false;
+    return router.createUrlTree(['/login']);
   }
 
   if (authService.isFullAdmin()) {
     return true;
   }
 
-  router.navigate([authService.isManager() ? '/dashboard' : '/leave']);
-  return false;
+  return router.createUrlTree([authService.isManager() ? '/dashboard' : '/leave']);
 };
 
 export const adminOrManagerGuard: CanActivateFn = () => {
@@ -36,14 +33,12 @@ export const adminOrManagerGuard: CanActivateFn = () => {
   const router = inject(Router);
 
   if (!authService.isAuthenticated()) {
-    router.navigate(['/login']);
-    return false;
+    return router.createUrlTree(['/login']);
   }
 
   if (authService.isAdmin() || authService.isManager()) {
     return true;
   }
 
-  router.navigate(['/leave']);
-  return false;
+  return router.createUrlTree(['/leave']);
 };

@@ -33,6 +33,12 @@ Administrators can assign ordered managers and administrators to each employee. 
 
 Run [05-holiday-master.sql](05-holiday-master.sql) and give the app account read and write access to `ta_holiday`. Admins can maintain company-wide holidays under **Master Setup → Holiday Master**. Registered holidays appear in Detail reports and carry no shortage. New leave calculations exclude Fridays and registered holidays once per date. Existing leave charges are retained unless the normal resumption or balance-adjustment workflow changes them.
 
+### Sign-in sessions
+
+Run [06-auth-sessions.sql](06-auth-sessions.sql) before starting the updated app. Grant the app account `SELECT`, `INSERT` and `DELETE` on `ta_auth_session`. Users must sign in again after deployment so the app can register their sessions. Existing accounts and passwords stay in place.
+
+Run [07-user-profile.sql](07-user-profile.sql) before deploying My Profile. Grant the app account `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `ta_user_profile_photo`. The migration creates storage for account avatars and leaves existing accounts and employee photos intact.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.
