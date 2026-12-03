@@ -1,3 +1,6 @@
+$collapsed-nav: 1280px;
+$topbar-height: 58px;
+
 .app-layout {
   display: flex;
   flex-direction: column;
@@ -20,10 +23,10 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    height: 66px;
-    padding: 0 1.75rem;
+    height: $topbar-height;
+    padding: 0 clamp(0.65rem, 1.4vw, 1.75rem);
     max-width: 100%;
-    gap: 1.5rem;
+    gap: clamp(0.5rem, 1vw, 1.25rem);
   }
 }
 
@@ -33,11 +36,12 @@
   align-items: center;
   gap: 0.75rem;
   cursor: pointer;
-  flex-shrink: 0;
+  min-width: 0;
   padding-right: 0.75rem;
   border-right: 1px solid #e2e8f0;
 
   .logo-box {
+    flex-shrink: 0;
     width: 42px;
     height: 42px;
     border-radius: 50%;
@@ -60,6 +64,13 @@
   }
 
   .logo-text {
+    min-width: 0;
+
+    .brand, .sub-brand {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
     .brand {
       font-weight: 700;
       font-size: 0.95rem;
@@ -86,7 +97,7 @@
   padding: 0.45rem 0.65rem;
   cursor: pointer;
 
-  @media (max-width: 1024px) {
+  @media (max-width: $collapsed-nav) {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -100,10 +111,11 @@
   align-items: center;
   gap: 0.4rem;
   flex: 1;
+  min-width: 0;
 
   .nav-menu-group {
     position: relative;
-    height: 66px;
+    height: $topbar-height;
     display: flex;
     align-items: center;
 
@@ -111,7 +123,7 @@
       display: inline-flex;
       align-items: center;
       gap: 0.55rem;
-      padding: 0.55rem 1rem;
+      padding: 0.55rem clamp(0.45rem, 0.65vw, 1rem);
       border-radius: 0.55rem;
       background: transparent;
       border: none;
@@ -222,16 +234,25 @@
     }
   }
 
-  @media (max-width: 1024px) {
+  @media (min-width: $collapsed-nav) {
+    .nav-menu-group:nth-last-child(-n + 2) .top-dropdown-panel {
+      inset-inline-start: auto;
+      inset-inline-end: 0;
+    }
+  }
+
+  @media (max-width: $collapsed-nav) {
     display: none;
     position: absolute;
-    top: 66px;
+    top: $topbar-height;
     left: 0;
     right: 0;
     background: #ffffff;
     border-bottom: 1px solid #e2e8f0;
     flex-direction: column;
     align-items: stretch;
+    max-height: calc(100dvh - #{$topbar-height});
+    overflow-y: auto;
     padding: 0.75rem 1rem;
     box-shadow: 0 12px 24px rgba(15, 23, 42, 0.1);
 
@@ -267,28 +288,6 @@
   align-items: center;
   gap: 0.75rem;
   flex-shrink: 0;
-
-  .today-date-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.82rem;
-    font-weight: 600;
-    color: #334155;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 0.5rem;
-    padding: 0.35rem 0.75rem;
-
-    i {
-      color: #2563eb;
-      font-size: 0.9rem;
-    }
-
-    @media (max-width: 1180px) {
-      display: none;
-    }
-  }
 
   .user-dropdown-container {
     position: relative;
@@ -339,6 +338,8 @@
       .user-info {
         display: flex;
         flex-direction: column;
+        min-width: 0;
+        max-width: 10.5rem;
 
         .user-name {
           font-size: 0.82rem;
@@ -346,6 +347,8 @@
           color: #0f172a;
           line-height: 1.15;
           white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
         }
 
         .user-meta {
@@ -365,6 +368,10 @@
         font-weight: 600;
         text-transform: uppercase;
         white-space: nowrap;
+
+        @media (max-width: 480px) {
+          display: none;
+        }
 
         &.admin {
           background: #eff6ff;
@@ -479,18 +486,14 @@
 }
 
 .page-container {
-  padding: 1.5rem 2rem;
+  padding: 0.85rem clamp(0.75rem, 1.7vw, 1.5rem);
   flex: 1;
   width: 100%;
   max-width: 100%;
   box-sizing: border-box;
 
-  @media (max-width: 1024px) {
-    padding: 1.25rem;
-  }
-
   @media (max-width: 640px) {
-    padding: 1rem 0.75rem;
+    padding: 0.65rem 0.75rem;
   }
 }
 

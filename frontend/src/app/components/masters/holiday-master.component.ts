@@ -24,7 +24,7 @@ import { DialogService } from '../../core/services/dialog.service';
           <label for="holiday-name">Holiday Name</label>
           <input id="holiday-name" name="name" [(ngModel)]="draft.name" [disabled]="busy()" maxlength="120" required />
         </div>
-        <div class="wide-field">
+        <div class="holiday-notes">
           <label for="holiday-notes">Notes (optional)</label>
           <textarea id="holiday-notes" name="notes" [(ngModel)]="draft.notes" [disabled]="busy()" maxlength="500" rows="2"></textarea>
         </div>
@@ -61,11 +61,11 @@ import { DialogService } from '../../core/services/dialog.service';
     </section>
   `,
   styles: [`
-    .holiday-form { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 1rem; }
+    .holiday-form { display: grid; grid-template-columns: minmax(8rem, 12rem) repeat(2, minmax(0, 1fr)); gap: 0.6rem 0.75rem; align-items: start; }
     label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
     .wide-field { grid-column: 1 / -1; }
     .holiday-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .holiday-list { margin-top: 1.25rem; }
+    @media (max-width: 780px) { .holiday-form { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .holiday-notes { grid-column: 1 / -1; } }
     @media (max-width: 560px) { .holiday-form { grid-template-columns: minmax(0, 1fr); } }
   `]
 })

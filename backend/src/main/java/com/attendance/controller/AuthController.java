@@ -40,6 +40,19 @@ public class AuthController {
     }
 
     public record PasswordReset(String newPassword) {}
+    public record PasswordChange(String currentPassword, String newPassword) {}
+
+    @PutMapping("/profile/password")
+    public ResponseEntity<?> changeOwnPassword(@RequestBody PasswordChange request,
+            @AuthenticationPrincipal UserPrincipal user,
+            @RequestAttribute(JwtAuthenticationFilter.SESSION_ID_ATTRIBUTE) String sessionId) {
+        try {
+            authService.changeOwnPassword(user.getUserId(), sessionId, request.currentPassword(), request.newPassword());
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
 
     @PutMapping("/users/{userId}/password")
     public ResponseEntity<?> resetPassword(@PathVariable String userId, @RequestBody PasswordReset request,

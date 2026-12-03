@@ -1,4 +1,4 @@
-<div class="leave-page">
+<div class="leave-page" [class.balance-page]="activeTab() === 'balance'">
   <!-- Header -->
   <div class="page-header">
     <div>
@@ -11,6 +11,9 @@
         }
       </h1>
     </div>
+    <time class="page-current-date" [attr.datetime]="today | date:'yyyy-MM-dd':'+0300'">
+      <i class="pi pi-calendar" aria-hidden="true"></i>{{ today | date:'EEE, dd/MM/yyyy':'+0300' }}
+    </time>
   </div>
 
   <!-- Notifications -->
@@ -162,55 +165,53 @@
     <div class="balance-tab-container">
       <div class="balance-topbar">
         @if (authService.isAdmin()) {
-          <div class="employee-selector-box">
-            <label>View Balances for:</label>
-            <select [(ngModel)]="selectedEmpNo" (ngModelChange)="loadBalances(); loadApplications()">
+          <div class="balance-employee">
+            <label for="leave-balance-employee">Employee</label>
+            <select id="leave-balance-employee" [(ngModel)]="selectedEmpNo" (ngModelChange)="loadBalances(); loadApplications()">
               @for (emp of employees(); track emp.empNo) {
                 <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
               }
             </select>
           </div>
 
-          <div style="display: flex; gap: 0.75rem; align-items: center;">
-            <button class="btn btn-secondary" (click)="onRunMonthlyAccrual()" [disabled]="isAccruing()">
-              <i class="pi pi-calendar-plus text-success"></i>
-              <span>Run Monthly Accrual (+2.5 Days)</span>
-            </button>
-            <button class="btn btn-primary" (click)="openBalanceModal('INITIAL_SETUP')">
-              <i class="pi pi-plus"></i>
-              <span>Update Initial / Adjust Leave Balance</span>
-            </button>
-          </div>
         } @else {
-          <div class="employee-selector-box">
-            <label>Employee Account:</label>
-            <div class="badge badge-info">
-              <i class="pi pi-user"></i>
-              <span>#{{ authService.currentUser()?.empNo }} - {{ authService.currentUser()?.name }}</span>
-            </div>
+          <div class="balance-employee balance-account">
+            <i class="pi pi-user" aria-hidden="true"></i>
+            <strong>{{ authService.currentUser()?.name }}</strong>
+            <span>#{{ authService.currentUser()?.empNo }}</span>
           </div>
         }
-        <div class="employee-selector-box">
+        <div class="balance-year">
           <label for="leave-balance-year">Balance year</label>
           <input id="leave-balance-year" type="number" min="1900" max="9999" [ngModel]="selectedLeaveYear"
             (change)="changeBalanceYear($event)" />
         </div>
+        @if (authService.isAdmin()) {
+          <div class="balance-actions">
+            <button type="button" class="btn btn-secondary" (click)="onRunMonthlyAccrual()" [disabled]="isAccruing()">
+              <i class="pi pi-calendar-plus" aria-hidden="true"></i>
+              <span>{{ isAccruing() ? 'Running accrual…' : 'Run monthly accrual' }}</span>
+            </button>
+            <button type="button" class="btn btn-primary" (click)="openBalanceModal('INITIAL_SETUP')">
+              <i class="pi pi-plus" aria-hidden="true"></i>
+              <span>Set up or adjust balance</span>
+            </button>
+          </div>
+        }
       </div>
 
       <div class="balance-grid">
         @for (bal of balances(); track bal.balanceId) {
           <article class="balance-card">
-            <div class="card-top">
+            <div class="balance-main">
               <div>
+                <h2 class="leave-type-title">{{ getLeaveName(bal) }}</h2>
                 <span class="balance-code">{{ getLeaveCode(bal) }}</span>
-                <h4 class="leave-type-title">{{ getLeaveName(bal) }}</h4>
               </div>
-              <span class="year-label">Year {{ bal.leaveYear }}</span>
-            </div>
-
-            <div class="main-balance-number">
-              <strong>{{ bal.balanceDays | number:'1.0-2' }}</strong>
-              <span>days available</span>
+              <div class="main-balance-number">
+                <strong>{{ bal.balanceDays | number:'1.0-2' }}</strong>
+                <span>days available</span>
+              </div>
             </div>
 
             <dl class="metric-row">
@@ -226,11 +227,11 @@
                 <dt>Accrued</dt>
                 <dd>{{ (bal.accruedDays | number:'1.0-2') ?? '0' }}</dd>
               </div>
-              <div class="metric-usage">
+              <div>
                 <dt>Used</dt>
                 <dd>{{ (bal.usedDays | number:'1.0-2') ?? '0' }}</dd>
               </div>
-              <div class="metric-usage">
+              <div>
                 <dt>Pending</dt>
                 <dd>{{ (bal.pendingDays | number:'1.0-2') ?? '0' }}</dd>
               </div>
@@ -249,40 +250,36 @@
               </dl>
             }
           </article>
+        } @empty {
+          <p class="balance-empty" role="status">{{ isLoading() ? 'Loading leave balances…' : 'No leave balances for the selected year.' }}</p>
         }
       </div>
 
       <!-- KUWAIT LABOUR LAW ACCRUAL & >90 DAYS EXCESS TRACKING TABLE -->
-      <div class="card" style="margin-top: 1.5rem;">
+      <section class="card balance-table" aria-labelledby="accrual-log-title">
         <div class="card-header">
-          <h3 class="card-title">Leave Accrual &amp; Cap Tracking Log</h3>
-          <span class="badge badge-info">{{ accrualLogs().length }} Records</span>
+          <h2 class="card-title" id="accrual-log-title">Leave Accrual &amp; Cap Tracking Log</h2>
+          <span class="balance-record-count">{{ accrualLogs().length }} records</span>
         </div>
 
+        @if (accrualLogs().length) {
         <div class="card-body p-0">
-          <div class="table-container">
+          <div class="table-container balance-table-scroll" role="region" aria-labelledby="accrual-log-title" tabindex="0">
             <table class="table">
               <thead>
                 <tr>
-                  <th>Month / Date</th>
+                  <th>Date / Month</th>
                   <th>Employee</th>
-                  <th>Action Type</th>
+                  <th>Action</th>
                   <th>Days Added</th>
-                  <th>Usable Credited (&le;90d)</th>
-                  <th>Ignored Above 90d (Tracked)</th>
-                  <th>Usable Balance After</th>
-                  <th>Total Excess Tracked</th>
+                  <th>Credited (&le;90d)</th>
+                  <th>Ignored (&gt;90d)</th>
+                  <th>Balance After</th>
+                  <th>Total Excess</th>
                   <th>Remarks</th>
                 </tr>
               </thead>
               <tbody>
-                @if (accrualLogs().length === 0) {
-                  <tr>
-                    <td colspan="9" class="text-center text-muted p-4">
-                      No accrual or initial setup logs recorded yet for this employee.
-                    </td>
-                  </tr>
-                } @else {
                   @for (log of accrualLogs(); track log.accrualId) {
                     <tr>
                       <td>
@@ -319,12 +316,14 @@
                       <td>{{ log.remarks }}</td>
                     </tr>
                   }
-                }
               </tbody>
             </table>
           </div>
         </div>
-      </div>
+        } @else {
+          <p class="balance-table-empty">No accrual or initial setup logs for this employee.</p>
+        }
+      </section>
     </div>
   }
 
@@ -458,10 +457,12 @@
 
   <!-- TAB 4: APPLICATIONS, LEAVE ENQUIRY, RESUMPTION & PRINT SLIP -->
   @if (activeTab() === 'history' || activeTab() === 'balance') {
-    <div class="card" [style.margin-top]="activeTab() === 'balance' ? '1.5rem' : '0'">
+    <section class="card" [class.balance-table]="activeTab() === 'balance'" aria-labelledby="leave-history-title">
       <div class="card-header">
-        <h3 class="card-title">{{ activeTab() === 'balance' ? 'Leave Application History' : 'Apply Leave Resumption & Slip Printing' }}</h3>
-        @if (activeTab() === 'history' && authService.isAdmin()) {
+        <h2 class="card-title" id="leave-history-title">{{ activeTab() === 'balance' ? 'Leave Application History' : 'Apply Leave Resumption & Slip Printing' }}</h2>
+        @if (activeTab() === 'balance') {
+          <span class="balance-record-count">{{ applications().length }} records</span>
+        } @else if (authService.isAdmin()) {
           <div class="employee-selector-box">
             <select [(ngModel)]="selectedEmpNo" (ngModelChange)="loadApplications()">
               @for (emp of employees(); track emp.empNo) {
@@ -469,7 +470,7 @@
               }
             </select>
           </div>
-        } @else if (activeTab() === 'history') {
+        } @else {
           <div class="badge badge-info">
             <i class="pi pi-user"></i>
             <span>#{{ authService.currentUser()?.empNo }} - {{ authService.currentUser()?.name }}</span>
@@ -477,8 +478,14 @@
         }
       </div>
 
+      @if (activeTab() === 'balance' && !applications().length) {
+        <p class="balance-table-empty">No leave applications for this employee.</p>
+      } @else {
       <div class="card-body p-0">
-        <div class="table-container">
+        <div class="table-container" [class.balance-table-scroll]="activeTab() === 'balance'"
+          [attr.role]="activeTab() === 'balance' ? 'region' : null"
+          [attr.aria-labelledby]="activeTab() === 'balance' ? 'leave-history-title' : null"
+          [attr.tabindex]="activeTab() === 'balance' ? '0' : null">
           <table class="table">
             <thead>
               <tr>
@@ -556,7 +563,8 @@
           </table>
         </div>
       </div>
-    </div>
+      }
+    </section>
   }
 
   <!-- MODAL: UPDATE EMPLOYEE LEAVE INITIALLY / ADJUST LEAVE BALANCE (KUWAIT LABOUR LAW) -->

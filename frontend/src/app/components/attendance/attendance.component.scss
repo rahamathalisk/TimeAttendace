@@ -1,26 +1,28 @@
 .attendance-page {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: var(--section-gap);
   width: 100%;
+
+  > .page-header, > .card { margin-bottom: 0; }
 }
 
 .two-col-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: 1.5rem;
+  gap: var(--section-gap);
   width: 100%;
 
   @media (max-width: 1024px) {
     grid-template-columns: 1fr;
-    gap: 1.25rem;
+    gap: 0.75rem;
   }
 }
 
 .form-grid {
   display: flex;
   flex-direction: column;
-  gap: 1.25rem;
+  gap: 0.75rem;
   width: 100%;
 
   .form-row {
@@ -53,7 +55,7 @@
       max-width: 100%;
       min-width: 0;
       box-sizing: border-box;
-      padding: 0.65rem 0.85rem;
+      padding: 0.48rem 0.7rem;
       background: #ffffff;
       border: 1px solid #cbd5e1;
       border-radius: 0.5rem;
@@ -122,8 +124,10 @@
 .right-stack {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: var(--section-gap);
   width: 100%;
+
+  > .page-header, > .card { margin-bottom: 0; }
 }
 
 .device-header {

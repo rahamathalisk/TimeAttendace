@@ -25,6 +25,11 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       {
+        path: 'profile/password',
+        loadComponent: () => import('./components/profile/change-password.component').then(m => m.ChangePasswordComponent),
+        title: 'Change Password'
+      },
+      {
         path: 'profile',
         loadComponent: () => import('./components/profile/profile.component').then(m => m.ProfileComponent),
         title: 'My Profile'

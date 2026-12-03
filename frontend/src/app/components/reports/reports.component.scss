@@ -1,8 +1,10 @@
 .reports-page {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: var(--section-gap);
   width: 100%;
+
+  > .page-header, > .card { margin-bottom: 0; }
 }
 
 .report-results-header {
@@ -22,13 +24,9 @@
 
 .filter-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.25rem), 1fr));
+  gap: 0.55rem 0.75rem;
   width: 100%;
-
-  @media (max-width: 640px) {
-    grid-template-columns: 1fr;
-  }
 
   .form-group {
     display: flex;
@@ -48,7 +46,7 @@
       max-width: 100%;
       min-width: 0;
       box-sizing: border-box;
-      padding: 0.65rem 0.85rem;
+      padding: 0.45rem 0.65rem;
       background: #ffffff;
       border: 1px solid #cbd5e1;
       border-radius: 0.5rem;
@@ -63,6 +61,19 @@
   }
 }
 
+.employee-filter-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
+  margin-top: 0.55rem;
+  padding: 0.45rem 0.65rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  background: #f8fafc;
+}
+
 .font-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.875rem;
@@ -74,14 +85,14 @@
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  padding: 3.5rem;
+  padding: 1.25rem;
   color: #64748b;
 }
 .report-totals {
   display: flex;
-  gap: 1rem 2rem;
+  gap: 0.35rem 1.2rem;
   flex-wrap: wrap;
-  padding: 1rem 1.5rem;
+  padding: 0.55rem 1rem;
   background: #eef6f7;
   color: #164c57;
 
@@ -89,13 +100,13 @@
 }
 
 .report-employee {
-  padding: 0.9rem clamp(0.75rem, 2vw, 1.5rem);
+  padding: 0.55rem clamp(0.65rem, 1.1vw, 1rem);
 
   & + & { border-top: 1px solid #dbe7ea; }
 
   .employee-details {
-    margin-bottom: 0.65rem;
-    padding: 0.55rem 0.8rem;
+    margin-bottom: 0.4rem;
+    padding: 0.35rem 0.65rem;
     border: 1px solid #cce1e6;
     border-inline-start: 4px solid #197681;
     border-radius: 0.4rem;
@@ -123,7 +134,7 @@
       white-space: nowrap;
     }
 
-    span { display: block; margin-top: 0.28rem; }
+    span { display: block; margin-top: 0.12rem; }
   }
 
   .table {
@@ -139,6 +150,7 @@
 }
 
 .shortage { color: #963a16; font-weight: 700; }
+.shortage-duration { white-space: nowrap; }
 
 .report-status {
   padding: 0.14rem 0.48rem;

@@ -130,6 +130,17 @@ export class AuthService {
     );
   }
 
+  changeOwnPassword(currentPassword: string, newPassword: string): Observable<void> {
+    const token = this.getToken();
+    return this.http.put<void>(`${this.baseUrl}/profile/password`, { currentPassword, newPassword }).pipe(
+      tap(() => {
+        if (!token || this.getToken() !== token) return;
+        this.clearSession();
+        void this.router.navigate(['/login'], { replaceUrl: true, state: { passwordChanged: true } });
+      })
+    );
+  }
+
   logout(): void {
     const token = this.getToken();
     if (token) {

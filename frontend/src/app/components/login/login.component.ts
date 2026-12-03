@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
@@ -14,16 +14,20 @@ import { AuthService } from '../../core/services/auth.service';
 export class LoginComponent implements OnInit {
   isLoading = false;
   errorMessage = '';
+  passwordChanged = false;
   userId = '';
   password = '';
 
   constructor(
     private authService: AuthService,
     private router: Router,
+    private location: Location,
     private changeDetector: ChangeDetectorRef
   ) { }
 
   ngOnInit(): void {
+    this.passwordChanged = this.router.currentNavigation()?.extras.state?.['passwordChanged'] === true
+      || (this.location.getState() as { passwordChanged?: boolean } | null)?.passwordChanged === true;
     if (this.authService.isAuthenticated()) {
       this.router.navigate([this.authService.isAdmin() ? '/dashboard' : '/leave']);
     }
@@ -37,6 +41,7 @@ export class LoginComponent implements OnInit {
 
     this.isLoading = true;
     this.errorMessage = '';
+    this.passwordChanged = false;
 
     this.authService.login(this.userId, this.password).subscribe({
       next: (res) => {

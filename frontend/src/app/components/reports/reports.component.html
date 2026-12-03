@@ -8,10 +8,13 @@
         <h1 class="page-title">My Attendance Enquiry</h1>
       }
     </div>
+    <time class="page-current-date" [attr.datetime]="today | date:'yyyy-MM-dd':'+0300'">
+      <i class="pi pi-calendar" aria-hidden="true"></i>{{ today | date:'EEE, dd/MM/yyyy':'+0300' }}
+    </time>
   </div>
 
   @if (errorMessage()) {
-    <div class="error-banner" style="margin-bottom: 1rem; padding: 0.85rem 1rem; background: #fef2f2; border: 1px solid #fecaca; color: #dc2626; border-radius: 8px; display: flex; align-items: center; gap: 0.5rem;">
+    <div class="alert alert-danger" role="alert">
       <i class="pi pi-exclamation-triangle"></i>
       <span>{{ errorMessage() }}</span>
     </div>
@@ -99,7 +102,7 @@
 
       <!-- Employee & Shift Info Bar (Matching legacy time-attendance-enquiry.xhtml when an employee is selected) -->
       @if (getSelectedEmployee(); as selEmp) {
-        <div style="margin-top: 1rem; padding: 0.85rem 1.1rem; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+        <div class="employee-filter-summary">
           <div style="display: flex; align-items: center; gap: 0.75rem;">
             <i class="pi pi-user" style="font-size: 1.1rem; color: #0284c7;"></i>
             <div>
@@ -174,7 +177,7 @@
             <span>Attended <strong>{{ hours(data.totals.attended) }}</strong></span>
             <span>Late <strong>{{ hours(data.totals.late) }}</strong></span>
             <span>Authorized <strong>{{ hours(data.totals.authorized) }}</strong></span>
-            <span class="shortage">Shortage <strong>{{ hours(data.totals.shortage) }}</strong></span>
+            <span class="shortage">Shortage <strong class="shortage-duration">{{ shortageDuration(data.totals.shortage) }}</strong></span>
           </div>
           @for (group of data.employees; track group.employee.id) {
             <section class="report-employee">
@@ -203,7 +206,7 @@
                         <td>{{ day.inLocation }}</td><td>{{ day.outLocation }}</td>
                         <td>{{ hours(day.scheduled) }}</td><td>{{ hours(day.attended) }}</td>
                         <td>{{ hours(day.late) }}</td><td>{{ hours(day.authorized) }}</td>
-                        <td [class.shortage]="day.shortage > 0">{{ hours(day.shortage) }}</td>
+                        <td class="shortage-duration" [class.shortage]="day.shortage > 0">{{ shortageDuration(day.shortage) }}</td>
                         <td><span class="badge report-status" [class]="statusBadgeClass(day.status)">{{ day.status }}</span></td>
                       </tr>
                     }
@@ -211,7 +214,8 @@
                   <tfoot><tr>
                     <th colspan="6" scope="row">Employee total</th><td>{{ hours(group.totals.scheduled) }}</td>
                     <td>{{ hours(group.totals.attended) }}</td><td>{{ hours(group.totals.late) }}</td>
-                    <td>{{ hours(group.totals.authorized) }}</td><td>{{ hours(group.totals.shortage) }}</td><td></td>
+                    <td>{{ hours(group.totals.authorized) }}</td>
+                    <td class="shortage-duration">{{ shortageDuration(group.totals.shortage) }}</td><td></td>
                   </tr></tfoot>
                 </table>
               </div>

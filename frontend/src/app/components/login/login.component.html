@@ -16,6 +16,9 @@
         <span>{{ errorMessage }}</span>
       </div>
     }
+    @if (passwordChanged) {
+      <div class="success-banner" role="status">Password changed. Sign in with your new password.</div>
+    }
     <form (ngSubmit)="onLogin()" class="login-form">
       <div class="form-group">
         <label for="userId">User ID / Employee No</label>

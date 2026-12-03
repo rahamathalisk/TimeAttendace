@@ -194,7 +194,7 @@ public class ReportService {
             document.add(heading);
             reportParagraph(document, employeeContext(employee), 9, false);
             reportParagraph(document, totalsLine(group.totals()), 9, true);
-            PdfPTable table = new PdfPTable(new float[]{2.2f, 2.6f, 1.6f, 1.6f, 2.4f, 2.4f, 1.55f, 1.55f, .8f, 1.55f, 1.45f, 2.1f});
+            PdfPTable table = new PdfPTable(new float[]{2.2f, 2.6f, 1.6f, 1.6f, 2.4f, 2.4f, 1.55f, 1.55f, .8f, 1.55f, 2f, 2.1f});
             table.setWidthPercentage(100);
             table.setHeaderRows(1);
             for (String column : ATTENDANCE_COLUMNS) {
@@ -286,7 +286,7 @@ public class ReportService {
                 day.secondOut().isBlank() ? day.outTime() : combinePunches(day.firstOut(), day.secondOut()),
                 value(day.inLocation()), value(day.outLocation()), LiveAttendanceReport.hours(day.scheduled()),
                 LiveAttendanceReport.hours(day.attended()), LiveAttendanceReport.hours(day.late()),
-                LiveAttendanceReport.hours(day.authorized()), LiveAttendanceReport.hours(day.shortage()), day.status()};
+                LiveAttendanceReport.hours(day.authorized()), shortageDuration(day.shortage()), day.status()};
     }
 
     private static String combinePunches(String first, String second) {
@@ -304,7 +304,11 @@ public class ReportService {
         return "Scheduled " + LiveAttendanceReport.hours(totals.scheduled()) + "  |  Attended "
                 + LiveAttendanceReport.hours(totals.attended()) + "  |  Late " + LiveAttendanceReport.hours(totals.late())
                 + "  |  Authorized " + LiveAttendanceReport.hours(totals.authorized())
-                + "  |  Shortage " + LiveAttendanceReport.hours(totals.shortage());
+                + "  |  Shortage " + shortageDuration(totals.shortage());
+    }
+
+    private static String shortageDuration(int minutes) {
+        return LiveAttendanceReport.hours(minutes).replace(":", " h ") + " min";
     }
 
     private void addReportHeaderWithLogo(Document document, String reportTitle, String subTitle) throws Exception {

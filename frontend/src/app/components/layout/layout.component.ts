@@ -16,13 +16,6 @@ export class LayoutComponent {
   openDropdown = signal<string | null>(null);
   userMenuOpen = signal<boolean>(false);
 
-  todayDateFormatted = new Date().toLocaleDateString('en-GB', {
-    weekday: 'short',
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric'
-  }); // e.g. "Tue, 10/11/2026" — en-GB numeric is DD/MM/YYYY
-
   constructor(
     public authService: AuthService,
     public router: Router,
@@ -96,9 +89,9 @@ export class LayoutComponent {
     this.onLogout();
   }
 
-  openProfile(): void {
+  openProfile(path = '/profile'): void {
     this.closeUserMenu();
-    this.navigateTo('/profile');
+    this.navigateTo(path);
   }
 
   onLogout(): void {

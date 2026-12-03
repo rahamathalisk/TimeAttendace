@@ -24,6 +24,7 @@ import {
   styleUrls: ['./reports.component.scss']
 })
 export class ReportsComponent implements OnInit {
+  readonly today = new Date();
   departments = signal<Department[]>([]);
   locations = signal<Location[]>([]);
   deptLocations = signal<DeptLocation[]>([]);
@@ -53,7 +54,7 @@ export class ReportsComponent implements OnInit {
       timeZone: 'Asia/Kuwait',
       year: 'numeric',
       month: '2-digit'
-    }).formatToParts(new Date());
+    }).formatToParts(this.today);
     const year = monthParts.find(part => part.type === 'year')!.value;
     const month = monthParts.find(part => part.type === 'month')!.value;
     const lastDay = new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
@@ -204,6 +205,10 @@ export class ReportsComponent implements OnInit {
 
   hours(minutes: number): string {
     return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
+  }
+
+  shortageDuration(minutes: number): string {
+    return this.hours(minutes).replace(':', ' h ') + ' min';
   }
 
   exportReport(format: 'pdf' | 'excel'): void {

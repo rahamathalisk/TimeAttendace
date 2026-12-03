@@ -8,8 +8,10 @@ import com.attendance.repository.TAEmployeeRepository;
 import com.attendance.security.JwtTokenProvider;
 import com.attendance.security.LegacyPasswordEncoder;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Date;
 import java.util.Optional;
@@ -172,13 +174,40 @@ public class AuthService {
 
     @Transactional
     public void resetPassword(String userId, String newPassword, String adminUser) {
-        if (newPassword == null || newPassword.trim().length() < 6) {
-            throw new IllegalArgumentException("New password must be at least 6 characters.");
-        }
+        String nextPassword = validNewPassword(newPassword);
         TAAppReg account = appRegRepository.lockByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User account not found."));
-        account.setPassword(passwordEncoder.encodeWithSalt(newPassword.trim(), account.getUserId()));
-        account.setUpdBy(adminUser);
+        savePassword(account, nextPassword, adminUser);
+    }
+
+    @Transactional
+    public void changeOwnPassword(String userId, String sessionId, String currentPassword, String newPassword) {
+        String nextPassword = validNewPassword(newPassword);
+        TAAppReg account = appRegRepository.lockByUserId(userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        if (!"A".equalsIgnoreCase(account.getStatus()) || !sessions.isActive(sessionId, account.getUserId())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        }
+        if (currentPassword == null || !passwordEncoder.matchesWithSalt(currentPassword.trim(),
+                account.getPassword(), account.getUserId())) {
+            throw new IllegalArgumentException("Current password is incorrect.");
+        }
+        if (currentPassword.trim().equals(nextPassword)) {
+            throw new IllegalArgumentException("Choose a different new password.");
+        }
+        savePassword(account, nextPassword, account.getUserId());
+    }
+
+    private String validNewPassword(String password) {
+        if (password == null || password.trim().length() < 6) {
+            throw new IllegalArgumentException("New password must be at least 6 characters.");
+        }
+        return password.trim();
+    }
+
+    private void savePassword(TAAppReg account, String password, String updatedBy) {
+        account.setPassword(passwordEncoder.encodeWithSalt(password, account.getUserId()));
+        account.setUpdBy(updatedBy.substring(0, Math.min(updatedBy.length(), 30)));
         account.setUpdDt(new Date());
         appRegRepository.save(account);
         sessions.revokeAll(account.getUserId());

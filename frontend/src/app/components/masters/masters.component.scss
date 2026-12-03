@@ -1,8 +1,10 @@
 .masters-page {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: var(--section-gap);
   width: 100%;
+
+  > .page-header, > .card { margin-bottom: 0; }
 }
 
 .tabs-nav {
@@ -128,7 +130,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 1.25rem 1.5rem;
+    padding: 0.7rem 1rem;
     border-bottom: 1px solid #e2e8f0;
     flex-shrink: 0;
 
@@ -159,11 +161,11 @@
   }
 
   .modal-body {
-    padding: 1.5rem;
+    padding: var(--panel-padding);
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 1.25rem;
+    gap: 0.7rem;
     width: 100%;
     min-width: 0;
 
@@ -595,7 +597,7 @@
   .radio-toggle-group {
     display: flex;
     align-items: center;
-    gap: 1.25rem;
+    gap: 0.7rem;
     height: 38px;
 
     .radio-label {

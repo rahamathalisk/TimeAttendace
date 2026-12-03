@@ -1,0 +1,60 @@
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { finalize } from 'rxjs';
+import { AuthService } from '../../core/services/auth.service';
+
+@Component({
+  selector: 'app-change-password',
+  imports: [ReactiveFormsModule, RouterLink],
+  templateUrl: './change-password.component.html',
+  styles: [`
+    .password-page { max-width: 34rem; margin-inline: auto; }
+    .page-header { margin-bottom: 0.85rem; }
+    .password-form { display: grid; gap: 0.95rem; padding: 1.2rem; }
+    .password-form p { margin: 0; color: #485d73; font-size: 0.86rem; }
+    .password-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
+    .password-actions button:disabled { opacity: 0.65; cursor: default; }
+  `]
+})
+export class ChangePasswordComponent {
+  private readonly auth = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly form = inject(FormBuilder).nonNullable.group({
+    currentPassword: '',
+    newPassword: '',
+    confirmation: ''
+  });
+  readonly saving = signal(false);
+  readonly error = signal('');
+
+  save(): void {
+    if (this.saving()) return;
+    const { currentPassword, newPassword, confirmation } = this.form.getRawValue();
+    if (!currentPassword.trim()) {
+      this.error.set('Enter your current password.');
+      return;
+    }
+    if (newPassword.trim().length < 6) {
+      this.error.set('New password must be at least 6 characters.');
+      return;
+    }
+    if (newPassword !== confirmation) {
+      this.error.set('The new passwords do not match.');
+      return;
+    }
+    if (currentPassword.trim() === newPassword.trim()) {
+      this.error.set('Choose a different new password.');
+      return;
+    }
+    this.error.set('');
+    this.saving.set(true);
+    this.auth.changeOwnPassword(currentPassword, newPassword).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => this.saving.set(false))
+    ).subscribe({
+      error: response => this.error.set(response.error?.message || 'Could not change your password. Please try again.')
+    });
+  }
+}

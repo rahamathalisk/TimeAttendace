@@ -28,6 +28,7 @@ type LeaveTab = 'apply' | 'balance' | 'approve' | 'history';
   styleUrls: ['./leave.component.scss']
 })
 export class LeaveComponent implements OnInit {
+  readonly today = new Date();
   activeTab = signal<LeaveTab>('apply');
   isLoading = signal<boolean>(false);
   isAccruing = signal(false);

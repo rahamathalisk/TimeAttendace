@@ -262,13 +262,8 @@
         }
       </nav>
 
-      <!-- Right Section: Date & User Account Menu -->
+      <!-- User Account Menu -->
       <div class="topbar-right">
-        <div class="today-date-pill">
-          <i class="pi pi-calendar"></i>
-          <span>{{ todayDateFormatted }}</span>
-        </div>
-
         @if (authService.currentUser(); as user) {
           <div class="user-dropdown-container">
             <button
@@ -302,6 +297,10 @@
                 <button type="button" class="dropdown-item" (click)="openProfile()">
                   <i class="pi pi-user" aria-hidden="true"></i>
                   <span>My Profile</span>
+                </button>
+                <button type="button" class="dropdown-item" (click)="openProfile('/profile/password')">
+                  <i class="pi pi-key" aria-hidden="true"></i>
+                  <span>Change password</span>
                 </button>
                 <button type="button" class="dropdown-item logout-item" (click)="handleMenuLogout()">
                   <i class="pi pi-sign-out"></i>

@@ -1,0 +1,137 @@
+<section class="workflow-page" aria-labelledby="workflow-title">
+  <header class="workflow-header">
+    <h1 id="workflow-title" class="page-title">Leave Approval Hierarchy</h1>
+    <p>Set the approval order for new leave and return-to-duty requests.</p>
+  </header>
+
+  <div class="workflow-grid">
+    <section class="workflow-panel employee-panel" aria-labelledby="employee-title">
+      <h2 id="employee-title">Employee</h2>
+      <label for="workflow-search">Find an employee</label>
+      <div class="search-field">
+        <i class="pi pi-search" aria-hidden="true"></i>
+        <input id="workflow-search" type="search" placeholder="Name or employee no."
+          [ngModel]="employeeSearch()" (ngModelChange)="employeeSearch.set($event)"
+          [disabled]="!listsReady() || busy()" />
+      </div>
+      <label for="workflow-employee">Configure workflow for</label>
+      <select id="workflow-employee" [ngModel]="selectedEmployee()" (ngModelChange)="open($event)"
+        [disabled]="!listsReady() || busy()">
+        <option [ngValue]="null">Select an employee</option>
+        @for (employee of employeeOptions(); track employee.empSeq) {
+          <option [ngValue]="employee.empSeq">{{ employee.empName }} · #{{ employee.empNo }}</option>
+        }
+      </select>
+      @if (listsReady() && !matchingEmployees().length) {
+        <p class="helper" role="status">No employees match your search.</p>
+      }
+      @if (ready()) {
+        <div class="routing">
+          <i class="pi" [class.pi-sitemap]="levels().length > 0" [class.pi-inbox]="levels().length === 0" aria-hidden="true"></i>
+          <div>
+            <strong>{{ levels().length ? 'Sequential approval' : 'Shared approval inbox' }}</strong>
+            <p>{{ levels().length ? 'Each approver acts before the request moves to the next level.' : 'Requests go to the shared approval inbox.' }}</p>
+          </div>
+        </div>
+      }
+    </section>
+
+    <section class="workflow-panel" aria-labelledby="sequence-title">
+      <header class="sequence-header">
+        <div>
+          <h2 id="sequence-title">Approval order</h2>
+          @if (employee(); as person) {
+            <p>{{ person.empName }} · #{{ person.empNo }}</p>
+          }
+        </div>
+        @if (ready()) {
+          <span class="level-count">{{ levels().length }} {{ levels().length === 1 ? 'level' : 'levels' }}</span>
+        }
+      </header>
+
+      <div class="sequence-body">
+        @if (error()) { <p class="feedback feedback-error" role="alert">{{ error() }}</p> }
+        @if (success()) { <p class="feedback feedback-success" role="status">{{ success() }}</p> }
+
+        @if (loadingLists() || (busy() && !ready())) {
+          <p class="empty-state" role="status">Loading {{ loadingLists() ? 'employees and approvers' : 'approval order' }}…</p>
+        } @else if (!listsReady()) {
+          <button type="button" class="btn btn-secondary" (click)="loadOptions()">Try again</button>
+        } @else if (!employee()) {
+          <div class="empty-state">
+            <i class="pi pi-sitemap" aria-hidden="true"></i>
+            <p>Select an employee to configure their approval order.</p>
+          </div>
+        } @else if (!ready()) {
+          <button type="button" class="btn btn-secondary" (click)="open(selectedEmployee())">Retry loading hierarchy</button>
+        } @else {
+          @if (levels().length) {
+            <ol class="approval-levels">
+              @for (userId of levels(); track $index; let i = $index) {
+                <li class="approval-level">
+                  <span class="level-number" aria-hidden="true">{{ i + 1 }}</span>
+                  <div class="level-content">
+                    <div class="level-field">
+                      <label [for]="'workflow-level-' + i">Level {{ i + 1 }} approver</label>
+                      <select [id]="'workflow-level-' + i" [ngModel]="userId" (ngModelChange)="setLevel(i, $event)"
+                        [disabled]="busy()">
+                        <option value="">Select an approver</option>
+                        @if (userId && !eligibleIds().has(userId)) {
+                          <option [value]="userId" disabled>{{ userId }} (unavailable)</option>
+                        }
+                        @for (approver of eligibleApprovers(); track approver.userId) {
+                          <option [value]="approver.userId" [disabled]="userId !== approver.userId && levels().includes(approver.userId)">
+                            {{ approver.name }} · #{{ approver.empNo }}
+                          </option>
+                        }
+                      </select>
+                      @if (userId && !eligibleIds().has(userId)) {
+                        <p class="helper">Replace or remove this unavailable approver to save.</p>
+                      }
+                    </div>
+                    <div class="level-actions">
+                      <button type="button" class="icon-button" title="Move up" (click)="move(i, -1)"
+                        [disabled]="busy() || i === 0" [attr.aria-label]="'Move level ' + (i + 1) + ' up'">
+                        <i class="pi pi-arrow-up" aria-hidden="true"></i>
+                      </button>
+                      <button type="button" class="icon-button" title="Move down" (click)="move(i, 1)"
+                        [disabled]="busy() || i === levels().length - 1" [attr.aria-label]="'Move level ' + (i + 1) + ' down'">
+                        <i class="pi pi-arrow-down" aria-hidden="true"></i>
+                      </button>
+                      <button type="button" class="icon-button remove-level" title="Remove level" (click)="remove(i)"
+                        [disabled]="busy()" [attr.aria-label]="'Remove level ' + (i + 1)">
+                        <i class="pi pi-trash" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="empty-state">No approval levels. Add a level to assign a specific approver.</p>
+          }
+
+          <button type="button" class="btn btn-secondary add-level" (click)="add()" [disabled]="!canAdd()">
+            <i class="pi pi-plus" aria-hidden="true"></i> Add approval level
+          </button>
+        }
+      </div>
+
+      @if (ready()) {
+        <footer class="sequence-footer">
+          <span class="save-status" [class.unsaved]="dirty()" aria-live="polite">
+            {{ dirty() ? 'Unsaved changes' : 'Saved configuration' }}
+          </span>
+          <div class="save-actions">
+            @if (dirty()) {
+              <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="busy()">Discard changes</button>
+            }
+            <button type="button" class="btn btn-primary" (click)="save()" [disabled]="busy() || !dirty() || !canSave()">
+              {{ busy() ? 'Saving…' : 'Save hierarchy' }}
+            </button>
+          </div>
+        </footer>
+      }
+    </section>
+  </div>
+</section>
