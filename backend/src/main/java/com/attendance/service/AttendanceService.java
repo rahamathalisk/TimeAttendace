@@ -4,12 +4,8 @@ import com.attendance.dto.DepartmentAttendanceStatusDto;
 import com.attendance.dto.MissedPunchRequest;
 import com.attendance.entity.*;
 import com.attendance.repository.*;
-import com.attendance.security.LegacyPasswordEncoder;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.ParameterMode;
-import jakarta.persistence.StoredProcedureQuery;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,13 +20,6 @@ import java.util.*;
 @Service
 @Transactional
 public class AttendanceService {
-
-    @Value("${attendance.calculation.procedure:tap_attendsummry1}")
-    private String attendanceProcedure;
-
-    public String getAttendanceProcedure() {
-        return attendanceProcedure;
-    }
 
     @Autowired
     private TATimeAttendDataRepository attendDataRepository;
@@ -58,9 +47,6 @@ public class AttendanceService {
 
     @Autowired
     private TALeaveApplyRepository leaveApplyRepository;
-
-    @Autowired
-    private LegacyPasswordEncoder passwordEncoder;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -276,17 +262,6 @@ public class AttendanceService {
         return attendSummryRepository.findByEmpNoAndDateRange(empNo, startDate, endDate);
     }
 
-    public void executeAttendanceCalculation(Date runDate) {
-        try {
-            StoredProcedureQuery query = entityManager.createStoredProcedureQuery(attendanceProcedure);
-            query.registerStoredProcedureParameter("P_TRNT_DATE", Date.class, ParameterMode.IN);
-            query.setParameter("P_TRNT_DATE", runDate);
-            query.execute();
-        } catch (Exception ex) {
-            throw new RuntimeException("Attendance Calculation execution failed: " + ex.getMessage(), ex);
-        }
-    }
-
     // Department-wise Attendance Live Status
     public List<DepartmentAttendanceStatusDto> getDepartmentAttendanceMetrics(Date date) {
         List<TADepartment> depts = departmentRepository.findByStatus("A");
@@ -487,38 +462,16 @@ public class AttendanceService {
         return result;
     }
 
-    private TAAppReg findOrCreateAppReg(String empNoOrUserId) {
+    private TAAppReg findAppReg(String empNoOrUserId) {
         String key = empNoOrUserId != null ? empNoOrUserId.trim() : "";
-        Optional<TAAppReg> regOpt = appRegRepository.findByEmpNo(key)
-                .or(() -> appRegRepository.findByUserId(key));
-        if (regOpt.isPresent()) {
-            return regOpt.get();
-        }
-        // Check if employee exists in ta_employee and auto-provision ta_app_reg
-        Optional<TAEmployee> empOpt = employeeRepository.findByEmpNo(key);
-        if (empOpt.isPresent()) {
-            TAEmployee emp = empOpt.get();
-            TAAppReg newReg = new TAAppReg();
-            newReg.setUserId(emp.getEmpNo());
-            newReg.setEmpNo(emp.getEmpNo());
-            newReg.setName(emp.getEmpName() != null ? emp.getEmpName() : ("Employee " + emp.getEmpNo()));
-            newReg.setEmail(emp.getEmail());
-            newReg.setMobile(emp.getMobile());
-            newReg.setUserRole(1);
-            newReg.setStatus("A");
-            newReg.setCntryCd(emp.getCntryCd() != null ? emp.getCntryCd() : 1);
-            newReg.setCompCd(emp.getCompCode() != null ? emp.getCompCode() : 1);
-            newReg.setPassword(passwordEncoder.encodeWithSalt(emp.getEmpNo(), emp.getEmpNo()));
-            newReg.setCreBy("SYSTEM");
-            newReg.setCreDt(new Date());
-            return appRegRepository.save(newReg);
-        }
-        throw new RuntimeException("User account does not exist for Employee No: " + empNoOrUserId);
+        return appRegRepository.findByEmpNo(key)
+                .or(() -> appRegRepository.findByUserId(key))
+                .orElseThrow(() -> new IllegalArgumentException("User account does not exist. Register it in User Management."));
     }
 
     // Get single user role details by Employee No or User ID
     public Map<String, Object> getUserRoleDetails(String empNo) {
-        TAAppReg reg = findOrCreateAppReg(empNo);
+        TAAppReg reg = findAppReg(empNo);
 
         String effectiveEmpNo = reg.getEmpNo() != null ? reg.getEmpNo() : reg.getUserId();
         Optional<TAEmployee> empOpt = employeeRepository.findByEmpNo(effectiveEmpNo);
@@ -598,7 +551,7 @@ public class AttendanceService {
 
     // Assign Role to User
     public void assignUserRole(String empNo, Integer newRole, String adminUser) {
-        TAAppReg appReg = findOrCreateAppReg(empNo);
+        TAAppReg appReg = findAppReg(empNo);
         appReg.setUserRole(newRole);
         appReg.setUpdBy(adminUser);
         appReg.setUpdDt(new Date());

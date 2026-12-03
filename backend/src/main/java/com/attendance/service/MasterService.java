@@ -2,7 +2,6 @@ package com.attendance.service;
 
 import com.attendance.entity.*;
 import com.attendance.repository.*;
-import com.attendance.security.LegacyPasswordEncoder;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -46,32 +45,6 @@ public class MasterService {
 
     @Autowired
     private TAShiftRepository shiftRepository;
-
-    @Autowired
-    private TAAppRegRepository appRegRepository;
-
-    @Autowired
-    private LegacyPasswordEncoder passwordEncoder;
-
-    private void ensureAppRegForEmployee(TAEmployee emp) {
-        String empNo = emp.getEmpNo().trim();
-        if (appRegRepository.findByEmpNo(empNo).isEmpty() && appRegRepository.findByUserId(empNo).isEmpty()) {
-            TAAppReg reg = new TAAppReg();
-            reg.setUserId(empNo);
-            reg.setEmpNo(empNo);
-            reg.setName(emp.getEmpName() != null ? emp.getEmpName() : ("Employee " + empNo));
-            reg.setEmail(emp.getEmail());
-            reg.setMobile(emp.getMobile());
-            reg.setUserRole(1);
-            reg.setStatus("A");
-            reg.setCntryCd(emp.getCntryCd() != null ? emp.getCntryCd() : 1);
-            reg.setCompCd(emp.getCompCode() != null ? emp.getCompCode() : 1);
-            reg.setPassword(passwordEncoder.encodeWithSalt(UUID.randomUUID().toString(), empNo));
-            reg.setCreBy("SYSTEM");
-            reg.setCreDt(new Date());
-            appRegRepository.save(reg);
-        }
-    }
 
     // Companies
     public List<TACompany> getCompanies() {
@@ -415,6 +388,13 @@ public class MasterService {
         } else if (existingOpt.isPresent() && employee.getPhoto() == null && existingOpt.get().getPhoto() != null) {
             employee.setPhoto(existingOpt.get().getPhoto());
         }
+        if (employee.getPhoto() != null) {
+            if (employee.getPhoto().length == 0) {
+                employee.setPhoto(null);
+            } else if (employee.getPhoto().length > 65_535) {
+                throw new IllegalArgumentException("Photo size must not exceed 65,535 bytes.");
+            }
+        }
 
         if (employee.getCntryCd() == null) {
             employee.setCntryCd(1);
@@ -436,9 +416,6 @@ public class MasterService {
 
         Integer requestedShiftGrp = employee.getShiftGrp();
         TAEmployee saved = employeeRepository.save(employee);
-
-        // Ensure User Registration account (ta_app_reg) exists for Role Assignment & Self-Service Login
-        ensureAppRegForEmployee(saved);
 
         // Ensure Default Shift or requested Shift Group in ta_shift (Legacy AttendanceMasterBean.saveDefaultShift)
         try {

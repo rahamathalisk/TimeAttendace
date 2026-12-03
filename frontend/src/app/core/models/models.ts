@@ -147,6 +147,7 @@ export interface Employee {
   locName?: string;
   shiftCode?: string;
   shiftGrp?: number;
+  shiftGrpCd?: number;
   shiftGrpDesc?: string;
   empName: string;
   arEmpName?: string;
@@ -276,6 +277,8 @@ export interface LeaveApply {
   attachmentPath?: string;
   status?: string;
   approvalStatus?: string;
+  workflowStep?: number;
+  workflowStepCount?: number;
   approvedBy?: string;
   approvedDt?: string;
   approverRemarks?: string;
@@ -391,4 +394,38 @@ export interface UserRoleItem {
   status?: string;
   updBy?: string;
   updDt?: string;
+}
+export type AttendanceReportType = 'DETAIL' | 'SHORTAGE';
+
+export interface AttendanceReportTotals {
+  scheduled: number;
+  attended: number;
+  late: number;
+  authorized: number;
+  shortage: number;
+}
+
+export interface AttendanceReportDay extends AttendanceReportTotals {
+  date: string;
+  shift: string;
+  inTime: string;
+  outTime: string;
+  firstOut: string;
+  secondIn: string;
+  secondOut: string;
+  inLocation?: string;
+  outLocation?: string;
+  status: string;
+}
+
+export interface AttendanceReport {
+  type: AttendanceReportType;
+  from: string;
+  to: string;
+  totals: AttendanceReportTotals;
+  employees: {
+    employee: { id: number; number: string; name: string; company?: string; department?: string; jobTitle?: string; grade?: string };
+    days: AttendanceReportDay[];
+    totals: AttendanceReportTotals;
+  }[];
 }

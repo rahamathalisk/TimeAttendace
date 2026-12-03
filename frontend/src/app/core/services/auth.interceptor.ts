@@ -9,11 +9,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const router = inject(Router);
   const token = authService.getToken();
 
-  const isPublicAuthUrl =
-    req.url.includes('/api/auth/login') ||
-    req.url.includes('/api/auth/register') ||
-    req.url.includes('/api/auth/forgot-password') ||
-    req.url.includes('/api/auth/validate-emp');
+  const isPublicAuthUrl = req.url.endsWith('/api/auth/login');
 
   let authReq = req;
   if (token && req.url.startsWith('http://localhost:8080/api/') && !isPublicAuthUrl) {
@@ -26,7 +22,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 
   return next(authReq).pipe(
     catchError((error: HttpErrorResponse) => {
-      if (error.status === 401 && !isPublicAuthUrl && !req.url.includes('/api/auth/change-password')) {
+      if (error.status === 401 && !isPublicAuthUrl) {
         authService.logout();
         router.navigate(['/login']);
       }

@@ -44,7 +44,7 @@
               <button
                 type="button"
                 class="top-nav-link"
-                [class.active]="isRouteActive(['/masters', '/roles'])"
+                [class.active]="isRouteActive(['/masters', '/leave-workflow', '/holiday-master'])"
                 (click)="toggleDropdown('masters', $event)"
               >
                 <i class="pi pi-building"></i>
@@ -57,6 +57,14 @@
                   <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'employees' })">
                     <i class="pi pi-users"></i>
                     <span>Employee</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/leave-workflow')">
+                    <i class="pi pi-sitemap"></i>
+                    <span>Leave Approval Hierarchy</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/holiday-master')">
+                    <i class="pi pi-calendar-plus"></i>
+                    <span>Holiday Master</span>
                   </button>
                   <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'departments' })">
                     <i class="pi pi-sitemap"></i>
@@ -86,10 +94,30 @@
                     <i class="pi pi-compass"></i>
                     <span>GPS Pins</span>
                   </button>
-                  <div class="dropdown-sep"></div>
-                  <button type="button" class="dropdown-option" (click)="navigateTo('/roles')">
-                    <i class="pi pi-user-edit"></i>
-                    <span>Assign Role</span>
+                </div>
+              }
+            </div>
+          }
+
+          @if (authService.isFullAdmin()) {
+            <div class="nav-menu-group has-dropdown"
+              (mouseenter)="setDropdown('users')" (mouseleave)="setDropdown(null)">
+              <button type="button" class="top-nav-link" [class.active]="isRouteActive(['/users'])"
+                [attr.aria-expanded]="openDropdown() === 'users'" (click)="toggleDropdown('users', $event)">
+                <i class="pi pi-users"></i>
+                <span>User Management</span>
+                <i class="pi pi-chevron-down caret-icon" [class.rotated]="openDropdown() === 'users'"></i>
+              </button>
+              @if (openDropdown() === 'users') {
+                <div class="top-dropdown-panel">
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/users', { action: 'register' })">
+                    <i class="pi pi-user-plus"></i> <span>Register New User</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/users', { action: 'password' })">
+                    <i class="pi pi-key"></i> <span>Change / Reset Password</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/users', { action: 'role' })">
+                    <i class="pi pi-user-edit"></i> <span>Assign Role</span>
                   </button>
                 </div>
               }
@@ -129,10 +157,6 @@
                     <span>Registered Devices</span>
                   </button>
                 }
-                <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'process' })">
-                  <i class="pi pi-play"></i>
-                  <span>Run Daily Attendance</span>
-                </button>
               </div>
             }
           </div>
@@ -166,7 +190,7 @@
                 </button>
                 <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance' })">
                   <i class="pi pi-chart-pie"></i>
-                  <span>Leave Balance &amp; Leave Enquiry</span>
+                  <span>Leave Tracking &amp; Balances</span>
                 </button>
                 <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'approve' })">
                   <i class="pi pi-check-square"></i>
@@ -230,7 +254,7 @@
                 </button>
                 <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance' })">
                   <i class="pi pi-chart-pie"></i>
-                  <span>Leave Balance &amp; Leave Enquiry</span>
+                  <span>Leave Tracking &amp; Balances</span>
                 </button>
               </div>
             }
@@ -270,13 +294,6 @@
 
             @if (userMenuOpen()) {
               <div class="user-dropdown-menu" (click)="$event.stopPropagation()">
-                <button class="dropdown-item" (click)="handleMenuChangePassword()">
-                  <i class="pi pi-key"></i>
-                  <span>Change Password</span>
-                </button>
-
-                <div class="dropdown-divider"></div>
-
                 <button class="dropdown-item logout-item" (click)="handleMenuLogout()">
                   <i class="pi pi-sign-out"></i>
                   <span>Logout</span>
@@ -295,95 +312,4 @@
       <router-outlet></router-outlet>
     </main>
   </div>
-
-  <!-- Change Password Modal -->
-  @if (showPasswordModal()) {
-    <div class="modal-backdrop" (click)="closeChangePasswordModal()">
-      <div class="modal-card" (click)="$event.stopPropagation()">
-        <div class="modal-header">
-          <div class="modal-header-left">
-            <div class="modal-icon-badge">
-              <i class="pi pi-key"></i>
-            </div>
-            <div>
-              <h3 class="modal-title">Change Account Password</h3>
-              <p class="modal-subtitle">Update your password to secure your portal account</p>
-            </div>
-          </div>
-          <button class="modal-close-btn" (click)="closeChangePasswordModal()" title="Close">
-            <i class="pi pi-times"></i>
-          </button>
-        </div>
-
-        <div class="modal-body">
-          @if (pwdError()) {
-            <div class="modal-alert error">
-              <i class="pi pi-exclamation-triangle"></i>
-              <span>{{ pwdError() }}</span>
-            </div>
-          }
-          @if (pwdSuccess()) {
-            <div class="modal-alert success">
-              <i class="pi pi-check-circle"></i>
-              <span>{{ pwdSuccess() }}</span>
-            </div>
-          }
-
-          <div class="modal-form-group">
-            <label>Current Password <span class="required">*</span></label>
-            <div class="modal-input-wrapper">
-              <i class="pi pi-lock input-icon"></i>
-              <input
-                type="password"
-                [(ngModel)]="currentPassword"
-                placeholder="Enter current password"
-                [disabled]="pwdLoading()"
-              />
-            </div>
-          </div>
-
-          <div class="modal-form-group">
-            <label>New Password <span class="required">*</span></label>
-            <div class="modal-input-wrapper">
-              <i class="pi pi-lock-open input-icon"></i>
-              <input
-                type="password"
-                [(ngModel)]="newPassword"
-                placeholder="Minimum 6 characters"
-                [disabled]="pwdLoading()"
-              />
-            </div>
-          </div>
-
-          <div class="modal-form-group">
-            <label>Confirm New Password <span class="required">*</span></label>
-            <div class="modal-input-wrapper">
-              <i class="pi pi-check input-icon"></i>
-              <input
-                type="password"
-                [(ngModel)]="confirmNewPassword"
-                placeholder="Re-enter new password"
-                [disabled]="pwdLoading()"
-              />
-            </div>
-          </div>
-        </div>
-
-        <div class="modal-footer">
-          <button class="btn btn-secondary" (click)="closeChangePasswordModal()" [disabled]="pwdLoading()">
-            Cancel
-          </button>
-          <button class="btn btn-primary" (click)="submitChangePassword()" [disabled]="pwdLoading()">
-            @if (pwdLoading()) {
-              <i class="pi pi-spin pi-spinner"></i>
-              <span>Updating...</span>
-            } @else {
-              <i class="pi pi-check"></i>
-              <span>Update Password</span>
-            }
-          </button>
-        </div>
-      </div>
-    </div>
-  }
 </div>

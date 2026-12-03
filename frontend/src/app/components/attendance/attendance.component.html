@@ -6,7 +6,6 @@
         @switch (activeView()) {
           @case ('adjustments') { Time Attendance — Adjustments }
           @case ('devices') { Time Attendance — Registered Devices }
-          @case ('process') { Time Attendance — Run Daily Attendance }
         }
       </h1>
     </div>
@@ -217,15 +216,14 @@
   <!-- VIEW 2: REGISTERED DEVICES (Legacy user-deletion.xhtml) -->
   @if (activeView() === 'devices') {
     <div class="card">
-      <div class="card-header" style="flex-wrap: wrap; gap: 0.75rem;">
+      <div class="card-header device-header">
         <h3 class="card-title">Registered Mobile Devices</h3>
-        <div style="display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;">
+        <div class="device-controls">
           <input
             type="text"
             [(ngModel)]="deviceSearchEmpNo"
             (keyup.enter)="loadMobileRegistrations()"
             placeholder="Filter by Employee No..."
-            style="padding: 0.45rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.875rem;"
           />
           <button class="btn btn-primary btn-sm" (click)="loadMobileRegistrations()">
             <i class="pi pi-search"></i> Search
@@ -233,8 +231,8 @@
           <input
             type="text"
             [(ngModel)]="deviceResetReason"
+            class="device-reset-reason"
             placeholder="Reason for Reset / Deletion..."
-            style="padding: 0.45rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.875rem; min-width: 220px;"
           />
         </div>
       </div>
@@ -296,48 +294,6 @@
               }
             </tbody>
           </table>
-        </div>
-      </div>
-    </div>
-  }
-
-  <!-- VIEW 3: RUN DAILY ATTENDANCE -->
-  @if (activeView() === 'process') {
-    <div class="card process-card" style="max-width: 680px;">
-      <div class="card-header">
-        <h3 class="card-title">Run Daily Attendance Calculation</h3>
-        <div class="badge badge-info"><i class="pi pi-cog"></i> Engine</div>
-      </div>
-
-      <div class="card-body">
-        @if (calcMessage()) {
-          <div class="success-banner">
-            <i class="pi pi-check-circle"></i>
-            <span>{{ calcMessage() }}</span>
-          </div>
-        }
-        @if (calcError()) {
-          <div class="error-banner" role="alert">
-            <i class="pi pi-exclamation-triangle"></i>
-            <span>{{ calcError() }}</span>
-          </div>
-        }
-
-        <div class="process-controls">
-          <div class="form-group">
-            <label>Calculation Date</label>
-            <input type="date" [(ngModel)]="processDate" name="processDate" />
-          </div>
-
-          <button class="btn btn-primary" (click)="runDailyProcess()" [disabled]="isProcessing()">
-            @if (isProcessing()) {
-              <i class="pi pi-spin pi-spinner"></i>
-              <span>Processing...</span>
-            } @else {
-              <i class="pi pi-play"></i>
-              <span>Execute Batch Calculation</span>
-            }
-          </button>
         </div>
       </div>
     </div>

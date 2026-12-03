@@ -22,8 +22,26 @@ import {
   LeaveActionLog,
   AttendanceEntry,
   AttendanceEnquiryItem,
+  AttendanceReport,
+  AttendanceReportType,
   UserRoleItem
 } from '../models/models';
+
+export interface LeaveWorkflowApprover {
+  userId: string;
+  empNo: string;
+  name: string;
+}
+
+export interface Holiday {
+  date: string;
+  name: string;
+  notes: string;
+}
+
+interface LeaveWorkflowConfiguration {
+  approverUserIds: string[];
+}
 
 @Injectable({
   providedIn: 'root'
@@ -34,6 +52,24 @@ export class ApiService {
   constructor(private http: HttpClient) {}
 
   // --- MASTERS ---
+  getHolidays(): Observable<Holiday[]> {
+    return this.http.get<Holiday[]>(`${this.baseUrl}/masters/holidays`);
+  }
+
+  saveHoliday(holiday: Holiday, originalDate: string | null): Observable<Holiday> {
+    const url = `${this.baseUrl}/masters/holidays`;
+    return originalDate ? this.http.put<Holiday>(`${url}/${originalDate}`, holiday)
+      : this.http.post<Holiday>(url, holiday);
+  }
+
+  removeHoliday(date: string): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/masters/holidays/${date}`);
+  }
+
+  getLeaveHolidayDates(): Observable<string[]> {
+    return this.http.get<string[]>(`${this.baseUrl}/leave/holiday-dates`);
+  }
+
   getCompanies(): Observable<Company[]> {
     return this.http.get<Company[]>(`${this.baseUrl}/masters/companies`);
   }
@@ -181,10 +217,6 @@ export class ApiService {
     return this.http.delete<any>(`${this.baseUrl}/attendance/manual-entries/${docNo}`);
   }
 
-  processDailyAttendance(date: string): Observable<{ message: string }> {
-    return this.http.post<{ message: string }>(`${this.baseUrl}/attendance/process-daily?date=${date}`, {});
-  }
-
   getMobileRegistrations(empNo?: string): Observable<any[]> {
     let params = new HttpParams();
     if (empNo && empNo.trim()) params = params.set('empNo', empNo.trim());
@@ -221,6 +253,18 @@ export class ApiService {
 
   getPendingApprovals(): Observable<LeaveApply[]> {
     return this.http.get<LeaveApply[]>(`${this.baseUrl}/leave/pending-approvals`);
+  }
+
+  getLeaveWorkflowApprovers(): Observable<LeaveWorkflowApprover[]> {
+    return this.http.get<LeaveWorkflowApprover[]>(`${this.baseUrl}/leave/workflow/approvers`);
+  }
+
+  getLeaveWorkflow(empSeq: number): Observable<LeaveWorkflowConfiguration> {
+    return this.http.get<LeaveWorkflowConfiguration>(`${this.baseUrl}/leave/workflow/employees/${empSeq}`);
+  }
+
+  saveLeaveWorkflow(empSeq: number, approverUserIds: string[]): Observable<LeaveWorkflowConfiguration> {
+    return this.http.put<LeaveWorkflowConfiguration>(`${this.baseUrl}/leave/workflow/employees/${empSeq}`, { approverUserIds });
   }
 
   applyLeave(application: Partial<LeaveApply>): Observable<LeaveApply> {
@@ -321,26 +365,14 @@ export class ApiService {
     return this.http.get<Employee>(`${this.baseUrl}/masters/employees/${empNo}`);
   }
 
-  downloadSummaryPdf(deptCode?: number, fromDate?: string, toDate?: string, empNo?: string, locCode?: number, jrsrInd?: string): Observable<Blob> {
-    let params = new HttpParams();
-    if (empNo) params = params.set('empNo', empNo);
-    if (deptCode) params = params.set('deptCode', deptCode.toString());
-    if (locCode) params = params.set('locCode', locCode.toString());
-    if (jrsrInd && jrsrInd !== 'A') params = params.set('jrsrInd', jrsrInd);
-    if (fromDate) params = params.set('fromDate', fromDate);
-    if (toDate) params = params.set('toDate', toDate);
-    return this.http.get(`${this.baseUrl}/reports/summary/pdf`, { params, responseType: 'blob' });
+  getAttendanceReport(type: AttendanceReportType, filters: Record<string, string>): Observable<AttendanceReport> {
+    return this.http.get<AttendanceReport>(`${this.baseUrl}/reports/attendance`, { params: { ...filters, type } });
   }
 
-  downloadSummaryExcel(deptCode?: number, fromDate?: string, toDate?: string, empNo?: string, locCode?: number, jrsrInd?: string): Observable<Blob> {
-    let params = new HttpParams();
-    if (empNo) params = params.set('empNo', empNo);
-    if (deptCode) params = params.set('deptCode', deptCode.toString());
-    if (locCode) params = params.set('locCode', locCode.toString());
-    if (jrsrInd && jrsrInd !== 'A') params = params.set('jrsrInd', jrsrInd);
-    if (fromDate) params = params.set('fromDate', fromDate);
-    if (toDate) params = params.set('toDate', toDate);
-    return this.http.get(`${this.baseUrl}/reports/summary/excel`, { params, responseType: 'blob' });
+  downloadAttendanceReport(type: AttendanceReportType, filters: Record<string, string>, format: 'pdf' | 'excel'): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/reports/attendance/${format}`, {
+      params: { ...filters, type }, responseType: 'blob'
+    });
   }
 
   // --- ROLE MANAGEMENT ---

@@ -1,6 +1,7 @@
 package com.attendance.controller;
 
 import com.attendance.security.UserPrincipal;
+import com.attendance.service.LiveAttendanceReport;
 import com.attendance.service.ReportService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -24,11 +25,30 @@ public class ReportController {
 
     private String resolveEffectiveEmpNo(String requestedEmpNo, UserPrincipal user) {
         if (user != null && user.getRole() != null && user.getRole() == 1) {
+            if (user.getEmpNo() == null || user.getEmpNo().isBlank()) throw new AccessDeniedException("No employee is linked to this account.");
             return user.getEmpNo();
         }
         return (requestedEmpNo != null && !requestedEmpNo.trim().isEmpty() && !"ALL".equalsIgnoreCase(requestedEmpNo.trim()))
                 ? requestedEmpNo.trim()
                 : null;
+    }
+
+    @GetMapping("/reports/attendance")
+    public ResponseEntity<?> attendanceReport(
+            @RequestParam(defaultValue = "DETAIL") LiveAttendanceReport.Type type,
+            @RequestParam(required = false) String empNo,
+            @RequestParam(required = false) Integer deptCode,
+            @RequestParam(required = false) Integer locCode,
+            @RequestParam(required = false) String jrsrInd,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date fromDate,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date toDate,
+            @AuthenticationPrincipal UserPrincipal user) {
+        try {
+            return ResponseEntity.ok(reportService.attendanceReport(type, resolveEffectiveEmpNo(empNo, user),
+                    deptCode, locCode, jrsrInd, fromDate, toDate));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
     }
 
     // Leave Application Printout PDF
@@ -51,6 +71,7 @@ public class ReportController {
     // Attendance Landscape Report PDF
     @GetMapping({"/reports/attendance/pdf", "/reports/summary/pdf"})
     public ResponseEntity<byte[]> printAttendancePdf(
+            @RequestParam(defaultValue = "DETAIL") LiveAttendanceReport.Type type,
             @RequestParam(required = false) String empNo,
             @RequestParam(required = false) Integer deptCode,
             @RequestParam(required = false) Integer locCode,
@@ -62,14 +83,18 @@ public class ReportController {
             @AuthenticationPrincipal UserPrincipal user) {
         try {
             String targetEmpNo = resolveEffectiveEmpNo(empNo, user);
-            Date sDate = startDate != null ? startDate : (fromDate != null ? fromDate : new Date(System.currentTimeMillis() - 30L * 24 * 3600 * 1000));
-            Date eDate = endDate != null ? endDate : (toDate != null ? toDate : new Date());
-            byte[] pdf = reportService.generateAttendancePdf(targetEmpNo, deptCode, locCode, jrsrInd, sDate, eDate);
-            String fileLabel = targetEmpNo != null ? targetEmpNo : (deptCode != null ? ("Dept_" + deptCode) : "All_Staff");
+            var report = reportService.attendanceReport(type, targetEmpNo, deptCode, locCode, jrsrInd,
+                    startDate != null ? startDate : fromDate, endDate != null ? endDate : toDate);
+            byte[] pdf = reportService.generateAttendancePdf(report);
+            String fileLabel = type.name() + "_" + report.from() + "_" + report.to();
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"Attendance_" + fileLabel + ".pdf\"")
                     .contentType(MediaType.APPLICATION_PDF)
                     .body(pdf);
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().build();
+        } catch (AccessDeniedException ex) {
+            throw ex;
         } catch (Exception ex) {
             return ResponseEntity.internalServerError().build();
         }
@@ -78,6 +103,7 @@ public class ReportController {
     // Attendance Report Excel Export
     @GetMapping({"/reports/attendance/excel", "/reports/summary/excel"})
     public ResponseEntity<byte[]> exportAttendanceExcel(
+            @RequestParam(defaultValue = "DETAIL") LiveAttendanceReport.Type type,
             @RequestParam(required = false) String empNo,
             @RequestParam(required = false) Integer deptCode,
             @RequestParam(required = false) Integer locCode,
@@ -89,14 +115,18 @@ public class ReportController {
             @AuthenticationPrincipal UserPrincipal user) {
         try {
             String targetEmpNo = resolveEffectiveEmpNo(empNo, user);
-            Date sDate = startDate != null ? startDate : (fromDate != null ? fromDate : new Date(System.currentTimeMillis() - 30L * 24 * 3600 * 1000));
-            Date eDate = endDate != null ? endDate : (toDate != null ? toDate : new Date());
-            byte[] excel = reportService.exportAttendanceToExcel(targetEmpNo, deptCode, locCode, jrsrInd, sDate, eDate);
-            String fileLabel = targetEmpNo != null ? targetEmpNo : (deptCode != null ? ("Dept_" + deptCode) : "All_Staff");
+            var report = reportService.attendanceReport(type, targetEmpNo, deptCode, locCode, jrsrInd,
+                    startDate != null ? startDate : fromDate, endDate != null ? endDate : toDate);
+            byte[] excel = reportService.exportAttendanceToExcel(report);
+            String fileLabel = type.name() + "_" + report.from() + "_" + report.to();
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Attendance_" + fileLabel + ".xlsx\"")
                     .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                     .body(excel);
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().build();
+        } catch (AccessDeniedException ex) {
+            throw ex;
         } catch (Exception ex) {
             return ResponseEntity.internalServerError().build();
         }

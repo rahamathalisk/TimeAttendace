@@ -5,7 +5,7 @@
       <h1 class="page-title">
         @switch (activeTab()) {
           @case ('apply') { Leave Administration — Apply Leave }
-          @case ('balance') { Leave Balance &amp; Leave Enquiry }
+          @case ('balance') { Leave Tracking &amp; Balances }
           @case ('approve') { Approval Inbox (Leave and Resumptions) }
           @case ('history') { Apply Leave Resumption &amp; Leave Slip Print }
         }
@@ -71,7 +71,7 @@
             <div class="form-row">
               <div class="form-group">
                 <label>From Date *</label>
-                <input type="date" [(ngModel)]="fromDate" name="fromDate" required />
+                <input type="date" [(ngModel)]="fromDate" name="fromDate" (ngModelChange)="loadBalances()" required />
               </div>
 
               <div class="form-group">
@@ -90,7 +90,8 @@
               <input type="text" [(ngModel)]="contactPhone" name="contactPhone" placeholder="+9665..." />
             </div>
 
-            <button type="submit" class="btn btn-primary submit-btn" [disabled]="!leaveTypes().length">
+            <small class="text-muted">Fridays and registered holidays are excluded from the leave balance deduction.</small>
+            <button type="submit" class="btn btn-primary submit-btn" [disabled]="!leaveTypes().length || !holidayDates()">
               <i class="pi pi-send"></i>
               <span>Submit Application ({{ calculateDays() }} Days)</span>
             </button>
@@ -163,7 +164,7 @@
         @if (authService.isAdmin()) {
           <div class="employee-selector-box">
             <label>View Balances for:</label>
-            <select [(ngModel)]="selectedEmpNo" (ngModelChange)="loadBalances()">
+            <select [(ngModel)]="selectedEmpNo" (ngModelChange)="loadBalances(); loadApplications()">
               @for (emp of employees(); track emp.empNo) {
                 <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
               }
@@ -185,10 +186,15 @@
             <label>Employee Account:</label>
             <div class="badge badge-info">
               <i class="pi pi-user"></i>
-              <span>#{{ authService.currentUser()?.empNo }} - {{ authService.currentUser()?.name }} (Year {{ balanceForm.leaveYear }})</span>
+              <span>#{{ authService.currentUser()?.empNo }} - {{ authService.currentUser()?.name }}</span>
             </div>
           </div>
         }
+        <div class="employee-selector-box">
+          <label for="leave-balance-year">Balance year</label>
+          <input id="leave-balance-year" type="number" min="1900" max="9999" [ngModel]="selectedLeaveYear"
+            (change)="changeBalanceYear($event)" />
+        </div>
       </div>
 
       <div class="balance-grid">
@@ -348,7 +354,10 @@
               } @else {
                 @for (app of pendingApprovals(); track app.leaveAppId) {
                   <tr>
-                    <td><code>#{{ app.docNo }}</code></td>
+                    <td>
+                      <code>#{{ app.docNo }}</code>
+                      @if (app.workflowStep) { <small class="d-block">Level {{ app.workflowStep }} of {{ app.workflowStepCount }}</small> }
+                    </td>
                     <td class="font-medium text-main">
                       {{ getAppEmpName(app) }} <small class="text-muted">(#{{ app.empNo }})</small>
                     </td>
@@ -359,7 +368,7 @@
                     <td>{{ app.reason }}</td>
                     <td>
                       <div class="action-btn-group">
-                        <button class="btn btn-sm btn-success" (click)="onApprove(app.leaveAppId!, app.docNo)" title="Approve & Deduct Balance">
+                        <button class="btn btn-sm btn-success" (click)="onApprove(app.leaveAppId!, app.docNo)" title="Approve current level">
                           <i class="pi pi-check"></i> Approve
                         </button>
                         <button class="btn btn-sm btn-danger" (click)="openRejectModal(app.leaveAppId!, app.docNo)" title="Reject Leave">
@@ -407,7 +416,10 @@
               } @else {
                 @for (res of pendingResumptions(); track res.leaveAppId) {
                   <tr>
-                    <td><code>#{{ res.docNo }}</code></td>
+                    <td>
+                      <code>#{{ res.docNo }}</code>
+                      @if (res.workflowStep) { <small class="d-block">Level {{ res.workflowStep }} of {{ res.workflowStepCount }}</small> }
+                    </td>
                     <td class="font-medium text-main">
                       {{ getAppEmpName(res) }} (#{{ res.empNo }})
                     </td>
@@ -439,8 +451,8 @@
   @if (activeTab() === 'history' || activeTab() === 'balance') {
     <div class="card" [style.margin-top]="activeTab() === 'balance' ? '1.5rem' : '0'">
       <div class="card-header">
-        <h3 class="card-title">{{ activeTab() === 'balance' ? 'Leave Enquiry & Official Slip Printing' : 'Apply Leave Resumption & Slip Printing' }}</h3>
-        @if (authService.isAdmin()) {
+        <h3 class="card-title">{{ activeTab() === 'balance' ? 'Leave Application History' : 'Apply Leave Resumption & Slip Printing' }}</h3>
+        @if (activeTab() === 'history' && authService.isAdmin()) {
           <div class="employee-selector-box">
             <select [(ngModel)]="selectedEmpNo" (ngModelChange)="loadApplications()">
               @for (emp of employees(); track emp.empNo) {
@@ -448,7 +460,7 @@
               }
             </select>
           </div>
-        } @else {
+        } @else if (activeTab() === 'history') {
           <div class="badge badge-info">
             <i class="pi pi-user"></i>
             <span>#{{ authService.currentUser()?.empNo }} - {{ authService.currentUser()?.name }}</span>

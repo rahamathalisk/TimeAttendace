@@ -49,6 +49,10 @@ public class LeaveService {
 
     @Autowired
     private TADepartmentRepository departmentRepository;
+    @Autowired
+    private LeaveWorkflowService workflow;
+    @Autowired
+    private HolidayService holidays;
 
     @Scheduled(cron = "${leave.accrual.monthly-cron:-}", zone = "Asia/Kuwait")
     @Scheduled(cron = "${leave.accrual.daily-cron:-}", zone = "Asia/Kuwait")
@@ -321,21 +325,23 @@ public class LeaveService {
         }
 
         // Recalculate totalDays on server to prevent negative or tampered values
-        long diffDays = Math.round((toDate.getTime() - fromDate.getTime()) / (double) (1000 * 60 * 60 * 24)) + 1;
+        var from = HolidayService.calendarDate(fromDate);
+        var to = HolidayService.calendarDate(toDate);
         boolean halfDay = "Y".equalsIgnoreCase(req.getIsHalfDay());
-        if (halfDay && diffDays != 1) {
+        if (halfDay && !from.equals(to)) {
             throw new IllegalArgumentException("A half-day leave request must start and end on the same date.");
+        }
+        long chargeableDays = holidays.chargeableDays(from, to);
+        if (chargeableDays == 0) {
+            throw new IllegalArgumentException("The selected dates contain only Fridays or registered holidays.");
         }
         BigDecimal totalDays = halfDay
                 ? new BigDecimal("0.50")
-                : BigDecimal.valueOf(diffDays);
-
-        if (totalDays.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException("Requested leave days must be greater than zero.");
-        }
+                : BigDecimal.valueOf(chargeableDays);
 
         TAEmployee emp = employeeRepository.findByEmpNo(req.getEmpNo().trim())
                 .orElseThrow(() -> new RuntimeException("Employee not found: " + req.getEmpNo()));
+        workflow.lockEmployee(emp.getEmpSeq());
 
         TALeaveType leaveType = leaveTypeRepository.findById(req.getLeaveTypeId())
                 .orElseThrow(() -> new RuntimeException("Invalid Leave Type ID: " + req.getLeaveTypeId()));
@@ -396,7 +402,8 @@ public class LeaveService {
         app.setCreBy(username);
         app.setCreDt(new Date());
 
-        TALeaveApply savedApp = leaveApplyRepository.save(app);
+        TALeaveApply savedApp = leaveApplyRepository.saveAndFlush(app);
+        workflow.start(savedApp, LeaveWorkflowService.Type.LEAVE);
 
         // Update pending balance
         balance.setPendingDays(balance.getPendingDays().add(totalDays));
@@ -419,7 +426,7 @@ public class LeaveService {
 
     // Process Leave Approval or Rejection
     public TALeaveApply processApproval(Integer leaveAppId, LeaveActionRequest req, String approverId, String approverName) {
-        TALeaveApply app = leaveApplyRepository.findById(leaveAppId)
+        TALeaveApply app = leaveApplyRepository.findForDecision(leaveAppId)
                 .orElseThrow(() -> new RuntimeException("Leave application not found with ID: " + leaveAppId));
 
         if (!"PENDING".equalsIgnoreCase(app.getApprovalStatus())) {
@@ -427,6 +434,11 @@ public class LeaveService {
         }
 
         String action = req.getActionType() != null ? req.getActionType().toUpperCase() : "";
+        workflow.lockEmployee(app.getEmpSeq());
+        if (!workflow.decide(leaveAppId, LeaveWorkflowService.Type.LEAVE, approverId, action)) {
+            logWorkflowApproval(app, "STEP_APPROVE", approverId, approverName, req.getComments());
+            return enrichLeaveApplication(app);
+        }
         Calendar cal = Calendar.getInstance();
         cal.setTime(app.getFromDate());
         int leaveYear = cal.get(Calendar.YEAR);
@@ -571,7 +583,7 @@ public class LeaveService {
 
     // Submit Leave Resumption
     public TALeaveApply submitResumption(Integer leaveAppId, com.attendance.dto.LeaveResumptionRequest req, String username, String empName) {
-        TALeaveApply app = leaveApplyRepository.findById(leaveAppId)
+        TALeaveApply app = leaveApplyRepository.findForDecision(leaveAppId)
                 .orElseThrow(() -> new RuntimeException("Leave application not found: " + leaveAppId));
 
         if (!"APPROVED".equalsIgnoreCase(app.getApprovalStatus())) {
@@ -580,6 +592,7 @@ public class LeaveService {
         if ("PENDING".equalsIgnoreCase(app.getResumptionStatus()) || "APPROVED".equalsIgnoreCase(app.getResumptionStatus())) {
             throw new RuntimeException("A resumption request is already " + app.getResumptionStatus() + " for this leave application.");
         }
+        workflow.lockEmployee(app.getEmpSeq());
 
         Date resumeDate = req.getResumptionDate() != null ? normalizeToMidnight(req.getResumptionDate()) : normalizeToMidnight(new Date());
         Date fromDate = normalizeToMidnight(app.getFromDate());
@@ -596,6 +609,7 @@ public class LeaveService {
         app.setUpdDt(new Date());
 
         TALeaveApply saved = leaveApplyRepository.save(app);
+        workflow.start(saved, LeaveWorkflowService.Type.RESUMPTION);
 
         // Record action log
         TALeaveActionLog log = new TALeaveActionLog();
@@ -612,7 +626,7 @@ public class LeaveService {
 
     // Process Resumption Approval / Rejection
     public TALeaveApply processResumptionApproval(Integer leaveAppId, com.attendance.dto.LeaveResumptionRequest req, String approverId, String approverName) {
-        TALeaveApply app = leaveApplyRepository.findById(leaveAppId)
+        TALeaveApply app = leaveApplyRepository.findForDecision(leaveAppId)
                 .orElseThrow(() -> new RuntimeException("Leave application not found: " + leaveAppId));
 
         if (!"PENDING".equalsIgnoreCase(app.getResumptionStatus())) {
@@ -620,6 +634,11 @@ public class LeaveService {
         }
 
         String action = (req.getAction() != null) ? req.getAction().toUpperCase() : "APPROVE";
+        workflow.lockEmployee(app.getEmpSeq());
+        if (!workflow.decide(leaveAppId, LeaveWorkflowService.Type.RESUMPTION, approverId, action)) {
+            logWorkflowApproval(app, "RESUMPTION_STEP", approverId, approverName, req.getRemarks());
+            return enrichLeaveApplication(app);
+        }
 
         if ("APPROVE".equals(action)) {
             BigDecimal previouslyCharged = app.getActualDays() != null ? app.getActualDays() : app.getTotalDays();
@@ -629,23 +648,18 @@ public class LeaveService {
             app.setResumptionApprovedBy(approverId);
             app.setResumptionApprovedDt(new Date());
 
-            // Calculate actualDays accurately for early, on-time, or late return
+            // An on-time return keeps the charge recorded when the leave was approved.
             BigDecimal actualDays = req.getActualDays();
             if (actualDays == null && app.getResumptionDate() != null) {
-                Date fromDate = normalizeToMidnight(app.getFromDate());
-                Date toDate = normalizeToMidnight(app.getToDate());
-                Date resumeDate = normalizeToMidnight(app.getResumptionDate());
-
-                long daysDiff = Math.round((resumeDate.getTime() - fromDate.getTime()) / (double) (1000 * 60 * 60 * 24));
-                if (resumeDate.before(toDate)) {
-                    // Returned early before toDate: days actually on leave = days between fromDate and resumeDate
-                    actualDays = BigDecimal.valueOf(Math.max(0, daysDiff));
-                } else if (resumeDate.equals(toDate) || BigDecimal.valueOf(daysDiff).compareTo(app.getTotalDays()) == 0) {
-                    // Returned on schedule (on toDate or the day immediately after toDate)
-                    actualDays = app.getTotalDays();
+                var from = HolidayService.calendarDate(app.getFromDate());
+                var to = HolidayService.calendarDate(app.getToDate());
+                var resume = HolidayService.calendarDate(app.getResumptionDate());
+                if (resume.isBefore(to)) {
+                    actualDays = BigDecimal.valueOf(holidays.chargeableDays(from, resume.minusDays(1)))
+                            .min(app.getTotalDays());
                 } else {
-                    // Returned late after scheduled return date
-                    actualDays = BigDecimal.valueOf(Math.max(app.getTotalDays().longValue(), daysDiff));
+                    actualDays = app.getTotalDays().add(BigDecimal.valueOf(
+                            holidays.chargeableDays(to.plusDays(1), resume.minusDays(1))));
                 }
             } else if (actualDays == null) {
                 actualDays = app.getTotalDays();
@@ -695,6 +709,17 @@ public class LeaveService {
         return enrichLeaveApplication(saved);
     }
 
+    private void logWorkflowApproval(TALeaveApply app, String action, String userId, String name, String comments) {
+        TALeaveActionLog log = new TALeaveActionLog();
+        log.setLeaveApply(app);
+        log.setActionType(action);
+        log.setActionBy(userId);
+        log.setActionByName(name);
+        log.setActionDate(new Date());
+        log.setComments(comments == null || comments.isBlank() ? "Approved and forwarded to the next level." : comments);
+        leaveActionLogRepository.save(log);
+    }
+
     private TALeaveApply enrichLeaveApplication(TALeaveApply app) {
         if (app == null) return null;
         return enrichLeaveApplications(Collections.singletonList(app)).get(0);
@@ -722,13 +747,17 @@ public class LeaveService {
     }
 
     // Get Pending Approvals for Manager/Admin Inbox
-    public List<TALeaveApply> getPendingApprovals() {
-        return enrichLeaveApplications(leaveApplyRepository.findByApprovalStatusOrderByFromDateDesc("PENDING"));
+    public List<TALeaveApply> getPendingApprovals(String userId) {
+        return enrichLeaveApplications(workflow.assignedTo(
+                leaveApplyRepository.findByApprovalStatusOrderByFromDateDesc("PENDING"),
+                LeaveWorkflowService.Type.LEAVE, userId));
     }
 
     // Get Pending Resumptions for Manager/Admin Inbox
-    public List<TALeaveApply> getPendingResumptions() {
-        return enrichLeaveApplications(leaveApplyRepository.findByResumptionStatusOrderByResumptionDateDesc("PENDING"));
+    public List<TALeaveApply> getPendingResumptions(String userId) {
+        return enrichLeaveApplications(workflow.assignedTo(
+                leaveApplyRepository.findByResumptionStatusOrderByResumptionDateDesc("PENDING"),
+                LeaveWorkflowService.Type.RESUMPTION, userId));
     }
 
     // Get Applications for an Employee

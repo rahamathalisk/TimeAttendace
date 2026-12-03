@@ -15,7 +15,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
@@ -31,10 +30,6 @@ public class AttendanceController {
 
     private boolean isAdmin(UserPrincipal user) {
         return user != null && user.getRole() != null && user.getRole() == 2;
-    }
-
-    private boolean isAdminOrManager(UserPrincipal user) {
-        return user != null && user.getRole() != null && (user.getRole() == 2 || user.getRole() == 3);
     }
 
     private ResponseEntity<?> forbiddenResponse() {
@@ -174,31 +169,6 @@ public class AttendanceController {
             @AuthenticationPrincipal UserPrincipal user) {
         String effectiveEmpNo = (user != null && user.getRole() != null && user.getRole() == 1) ? user.getEmpNo() : empNo;
         return attendanceService.getAttendanceSummary(effectiveEmpNo, startDate, endDate);
-    }
-
-    // Run attendance calculation procedure (handles both /calculate and /process-daily)
-    @PostMapping({"/calculate", "/process-daily"})
-    public ResponseEntity<?> runAttendanceScheduler(
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date runDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date date,
-            @AuthenticationPrincipal UserPrincipal user) {
-        if (!isAdminOrManager(user)) {
-            return forbiddenResponse();
-        }
-        try {
-            Date targetDate = runDate != null ? runDate : (date != null ? date : new Date());
-            attendanceService.executeAttendanceCalculation(targetDate);
-            return ResponseEntity.ok(Map.of("message", "Attendance calculation completed successfully"));
-        } catch (Exception ex) {
-            for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
-                if (cause instanceof SQLException sql && sql.getErrorCode() == 1305) {
-                    return ResponseEntity.status(503).body(Map.of("message",
-                            "Daily attendance calculation requires the MySQL procedure "
-                                    + attendanceService.getAttendanceProcedure() + "."));
-                }
-            }
-            throw ex;
-        }
     }
 
     // Department-wise live headcount metrics

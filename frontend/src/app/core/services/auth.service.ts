@@ -132,10 +132,6 @@ export class AuthService {
     return !this.isAdmin();
   }
 
-  forgotPassword(payload: { userId: string; emailOrMobile: string; newPassword: string }): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/forgot-password`, payload);
-  }
-
   register(payload: { userId?: string; empNo: string; name: string; email?: string; mobile?: string; password: string; deptCode?: number; locCode?: number }): Observable<any> {
     return this.http.post<any>(`${this.baseUrl}/register`, payload);
   }
@@ -144,8 +140,8 @@ export class AuthService {
     return this.http.get<any>(`${this.baseUrl}/validate-emp/${encodeURIComponent(empNo.trim())}`);
   }
 
-  changePassword(payload: { userId?: string; currentPassword: string; newPassword: string }): Observable<any> {
-    return this.http.post<any>(`${this.baseUrl}/change-password`, payload);
+  resetPassword(userId: string, newPassword: string): Observable<{ message: string }> {
+    return this.http.put<{ message: string }>(`${this.baseUrl}/users/${encodeURIComponent(userId)}/password`, { newPassword });
   }
 
   private saveUser(user: User): void {

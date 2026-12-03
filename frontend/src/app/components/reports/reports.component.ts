@@ -3,7 +3,6 @@ import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
 import { Component, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import {
@@ -12,7 +11,8 @@ import {
   DeptLocation,
   Employee,
   Shift,
-  AttendanceEnquiryItem,
+  AttendanceReport,
+  AttendanceReportType,
   AttendanceTransactionItem
 } from '../../core/models/models';
 
@@ -29,7 +29,8 @@ export class ReportsComponent implements OnInit {
   deptLocations = signal<DeptLocation[]>([]);
   employees = signal<Employee[]>([]);
   shifts = signal<Shift[]>([]);
-  enquiryResults = signal<AttendanceEnquiryItem[]>([]);
+  report = signal<AttendanceReport | null>(null);
+  private queryVersion = 0;
   transactionResults = signal<AttendanceTransactionItem[]>([]);
   isLoading = signal<boolean>(false);
   isExporting = signal<boolean>(false);
@@ -40,21 +41,24 @@ export class ReportsComponent implements OnInit {
   selectedLocCode: number | null = null;
   selectedEmpNo = '';
   selectedJrsrInd = '';
-  filterType: 'AR' | 'IO' | 'O' | 'P' = 'AR';
-  fromDate = this.getLocalDateStr(new Date(Date.now() - 7 * 24 * 3600 * 1000));
-  toDate = this.getLocalDateStr(new Date());
+  filterType: AttendanceReportType | 'IO' | 'O' | 'P' = 'DETAIL';
+  fromDate: string;
+  toDate: string;
 
   constructor(
     private apiService: ApiService,
-    public authService: AuthService,
-    private route: ActivatedRoute
-  ) {}
-
-  private getLocalDateStr(d: Date = new Date()): string {
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
+    public authService: AuthService
+  ) {
+    const monthParts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kuwait',
+      year: 'numeric',
+      month: '2-digit'
+    }).formatToParts(new Date());
+    const year = monthParts.find(part => part.type === 'year')!.value;
+    const month = monthParts.find(part => part.type === 'month')!.value;
+    const lastDay = new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
+    this.fromDate = `${year}-${month}-01`;
+    this.toDate = `${year}-${month}-${lastDay}`;
   }
 
   isAdminOrManager(): boolean {
@@ -63,11 +67,9 @@ export class ReportsComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.authService.isEmployee()) {
-      this.selectedEmpNo = this.authService.currentUser()?.empNo || '101';
+      this.selectedEmpNo = this.authService.currentUser()?.empNo || '';
     }
-    this.route.queryParams.subscribe(() => {
-      this.runEnquiry();
-    });
+    this.runEnquiry();
     this.loadFilters();
   }
 
@@ -121,117 +123,108 @@ export class ReportsComponent implements OnInit {
     this.runEnquiry();
   }
 
-  runEnquiry(): void {
-    this.errorMessage.set('');
-    if (this.authService.isEmployee()) {
-      this.selectedEmpNo = this.authService.currentUser()?.empNo || '101';
-      this.selectedDeptCode = null;
-      this.selectedLocCode = null;
-    }
-    this.isLoading.set(true);
+  get reportType(): AttendanceReportType | null {
+    return this.filterType === 'DETAIL' || this.filterType === 'SHORTAGE' ? this.filterType : null;
+  }
 
-    if (this.filterType === 'AR') {
-      this.apiService.getAttendanceEnquiry(
-        this.selectedEmpNo || undefined,
-        this.selectedDeptCode || undefined,
-        this.fromDate,
-        this.toDate,
-        this.selectedLocCode || undefined,
-        this.selectedJrsrInd || undefined
-      ).subscribe({
-        next: (results: AttendanceEnquiryItem[]) => {
-          this.enquiryResults.set(results);
+  private filters(): Record<string, string> {
+    const values: Record<string, string> = { fromDate: this.fromDate, toDate: this.toDate };
+    if (this.selectedEmpNo) values['empNo'] = this.selectedEmpNo;
+    if (this.selectedDeptCode != null) values['deptCode'] = String(this.selectedDeptCode);
+    if (this.selectedLocCode != null) values['locCode'] = String(this.selectedLocCode);
+    if (this.selectedJrsrInd) values['jrsrInd'] = this.selectedJrsrInd;
+    return values;
+  }
+
+  private datesValid(): boolean {
+    if (!this.fromDate || !this.toDate || this.fromDate > this.toDate) {
+      this.errorMessage.set('Choose a valid start and end date.');
+      return false;
+    }
+    return true;
+  }
+
+  runEnquiry(): void {
+    const version = ++this.queryVersion;
+    this.errorMessage.set('');
+    this.report.set(null);
+    this.transactionResults.set([]);
+    this.isLoading.set(false);
+    if (!this.datesValid()) return;
+    this.isLoading.set(true);
+    const reportType = this.reportType;
+    const failed = (err: { error?: { message?: string } }) => {
+      if (version !== this.queryVersion) return;
+      this.isLoading.set(false);
+      this.errorMessage.set(err.error?.message || 'Could not load attendance records.');
+    };
+    if (reportType) {
+      this.apiService.getAttendanceReport(reportType, this.filters()).subscribe({
+        next: report => {
+          if (version !== this.queryVersion) return;
+          this.report.set(report);
           this.isLoading.set(false);
         },
-        error: (err: any) => {
-          this.isLoading.set(false);
-          this.errorMessage.set(err?.error?.message || 'Failed to load attendance enquiry records.');
-        }
+        error: failed
       });
     } else {
-      this.apiService.getTransactionEnquiry(
-        this.filterType,
-        this.selectedEmpNo || undefined,
-        this.selectedDeptCode || undefined,
-        this.fromDate,
-        this.toDate,
-        this.selectedLocCode || undefined,
-        this.selectedJrsrInd || undefined
-      ).subscribe({
-        next: (results: AttendanceTransactionItem[]) => {
+      this.apiService.getTransactionEnquiry(this.filterType, this.selectedEmpNo || undefined,
+        this.selectedDeptCode ?? undefined, this.fromDate, this.toDate, this.selectedLocCode ?? undefined,
+        this.selectedJrsrInd || undefined).subscribe({
+        next: results => {
+          if (version !== this.queryVersion) return;
           this.transactionResults.set(results);
           this.isLoading.set(false);
         },
-        error: (err: any) => {
-          this.isLoading.set(false);
-          this.errorMessage.set(err?.error?.message || 'Failed to load attendance transactions.');
-        }
+        error: failed
       });
     }
   }
 
-  downloadPdf(): void {
-    this.isExporting.set(true);
-    this.errorMessage.set('');
-    const empNo = this.authService.isEmployee() ? (this.authService.currentUser()?.empNo || '101') : (this.selectedEmpNo || undefined);
-    const deptCode = this.isAdminOrManager() ? (this.selectedDeptCode || undefined) : undefined;
-    const locCode = this.isAdminOrManager() ? (this.selectedLocCode || undefined) : undefined;
-    const jrsrInd = this.isAdminOrManager() ? (this.selectedJrsrInd || undefined) : undefined;
-    this.apiService.downloadSummaryPdf(
-      deptCode,
-      this.fromDate,
-      this.toDate,
-      empNo,
-      locCode,
-      jrsrInd
-    ).subscribe({
-      next: (blob) => {
-        this.isExporting.set(false);
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        const filename = empNo
-          ? `attendance_${empNo}_${this.fromDate}_${this.toDate}.pdf`
-          : `attendance_summary_${this.fromDate}_${this.toDate}.pdf`;
-        a.download = filename;
-        a.click();
-      },
-      error: () => {
-        this.isExporting.set(false);
-        this.errorMessage.set('Failed to generate PDF summary.');
-      }
-    });
+  employeeContext(employee: AttendanceReport['employees'][number]['employee']): string {
+    return [employee.company, employee.department, employee.jobTitle, employee.grade].filter(Boolean).join(' · ');
   }
 
-  downloadExcel(): void {
+  statusBadgeClass(status: string): string {
+    switch (status) {
+      case 'Absent': return 'badge-danger';
+      case 'Scheduled': return 'badge-info';
+      case 'Weekly holiday': return 'status-holiday';
+      case 'Rest day': return 'badge-secondary';
+      case 'Missing punch': return 'status-missing-punch';
+      case 'Shortage': return 'badge-warning';
+      case 'Complete': return 'badge-success';
+      case 'No shift': return 'status-no-shift';
+      default:
+        if (status.startsWith('Half-day leave')) return 'status-half-day-leave';
+        if (status.startsWith('Leave')) return 'status-leave';
+        return 'badge-secondary';
+    }
+  }
+
+  hours(minutes: number): string {
+    return Math.floor(minutes / 60) + ':' + String(minutes % 60).padStart(2, '0');
+  }
+
+  exportReport(format: 'pdf' | 'excel'): void {
+    const type = this.reportType;
+    if (!type || !this.datesValid()) return;
+    const filename = `attendance_${type.toLowerCase()}_${this.fromDate}_${this.toDate}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
     this.isExporting.set(true);
     this.errorMessage.set('');
-    const empNo = this.authService.isEmployee() ? (this.authService.currentUser()?.empNo || '101') : (this.selectedEmpNo || undefined);
-    const deptCode = this.isAdminOrManager() ? (this.selectedDeptCode || undefined) : undefined;
-    const locCode = this.isAdminOrManager() ? (this.selectedLocCode || undefined) : undefined;
-    const jrsrInd = this.isAdminOrManager() ? (this.selectedJrsrInd || undefined) : undefined;
-    this.apiService.downloadSummaryExcel(
-      deptCode,
-      this.fromDate,
-      this.toDate,
-      empNo,
-      locCode,
-      jrsrInd
-    ).subscribe({
-      next: (blob) => {
+    this.apiService.downloadAttendanceReport(type, this.filters(), format).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         this.isExporting.set(false);
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        const filename = empNo
-          ? `attendance_${empNo}_${this.fromDate}_${this.toDate}.xlsx`
-          : `attendance_ledger_${this.fromDate}_${this.toDate}.xlsx`;
-        a.download = filename;
-        a.click();
       },
       error: () => {
         this.isExporting.set(false);
-        this.errorMessage.set('Failed to export Excel spreadsheet.');
+        this.errorMessage.set('Could not download the attendance report.');
       }
     });
   }

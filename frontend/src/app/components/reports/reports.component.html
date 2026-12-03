@@ -8,19 +8,6 @@
         <h1 class="page-title">My Attendance Enquiry</h1>
       }
     </div>
-    <div class="header-actions">
-      @if (isAdminOrManager()) {
-        <button class="btn btn-secondary" (click)="downloadExcel()" [disabled]="isExporting()">
-          <i class="pi pi-file-excel text-success"></i>
-          <span>Export Excel</span>
-        </button>
-      }
-
-      <button class="btn btn-primary" (click)="downloadPdf()" [disabled]="isExporting()">
-        <i class="pi pi-file-pdf"></i>
-        <span>Print Attendance PDF</span>
-      </button>
-    </div>
   </div>
 
   @if (errorMessage()) {
@@ -89,9 +76,10 @@
         }
 
         <div class="form-group">
-          <label>Enquiry View Type</label>
+          <label>Report / Enquiry Type</label>
           <select [(ngModel)]="filterType" (ngModelChange)="runEnquiry()">
-            <option value="AR">Attendance Report (Summary)</option>
+            <option value="DETAIL">Detail Report</option>
+            <option value="SHORTAGE">Shortage Report</option>
             <option value="IO">IN / OUT Biometric & GPS Punches</option>
             <option value="O">Official / Outside Duties</option>
             <option value="P">Permissions</option>
@@ -142,18 +130,35 @@
 
   <!-- Results Table Card -->
   <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">
-        @switch (filterType) {
-          @case ('AR') { Time Attendance Summary Records }
-          @case ('IO') { IN / OUT Biometric & GPS Punch Transactions }
-          @case ('O') { Official / Outside Duty Records }
-          @case ('P') { Permission Records }
-        }
-      </h3>
-      <div class="badge badge-info">
-        {{ filterType === 'AR' ? enquiryResults().length : transactionResults().length }} Records Found
+    <div class="card-header report-results-header">
+      <div class="report-heading">
+        <h3 class="card-title">
+          @switch (filterType) {
+            @case ('DETAIL') { Attendance Detail Report }
+            @case ('SHORTAGE') { Attendance Shortage Report }
+            @case ('IO') { IN / OUT Biometric & GPS Punch Transactions }
+            @case ('O') { Official / Outside Duty Records }
+            @case ('P') { Permission Records }
+          }
+        </h3>
+        <div class="badge badge-info">
+          @if (reportType) { {{ report()?.employees?.length || 0 }} employees } @else { {{ transactionResults().length }} records }
+        </div>
       </div>
+      @if (reportType) {
+        <div class="report-export-actions">
+          @if (isAdminOrManager()) {
+            <button type="button" class="btn btn-secondary" (click)="exportReport('excel')" [disabled]="isExporting()">
+              <i class="pi pi-file-excel text-success"></i>
+              <span>Export Excel</span>
+            </button>
+          }
+          <button type="button" class="btn btn-primary" (click)="exportReport('pdf')" [disabled]="isExporting()">
+            <i class="pi pi-file-pdf"></i>
+            <span>Download PDF</span>
+          </button>
+        </div>
+      }
     </div>
 
     <div class="card-body p-0">
@@ -162,104 +167,59 @@
           <i class="pi pi-spin pi-spinner"></i>
           <span>Searching attendance data...</span>
         </div>
-      } @else if (filterType === 'AR') {
-        <!-- MODE 1: ATTENDANCE SUMMARY REPORT (AR) -->
-        <div class="table-container">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Emp No</th>
-                <th>Employee Name</th>
-                <th>Day & Date</th>
-                <th>IN Time</th>
-                <th>OUT Time</th>
-                <th>Work Hours</th>
-                <th>Late (Mins)</th>
-                <th>Early Departure</th>
-                <th>Perm / Duty</th>
-                <th>Overtime</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (enquiryResults().length === 0) {
-                <tr>
-                  <td colspan="11" class="text-center text-muted" style="padding: 2.5rem;">
-                    No records matched the selected filter criteria.
-                  </td>
-                </tr>
-              } @else {
-                @for (item of enquiryResults(); track item.empNo + item.attendDate + $index) {
-                  <tr>
-                    <td><code>{{ item.empNo }}</code></td>
-                    <td class="font-medium text-main">{{ item.empName }}</td>
-                    <td>
-                      <span class="font-medium">{{ item.dayName || '' }}</span>
-                      <small class="text-muted d-block">{{ item.attendDate | ddmmyyyy }}</small>
-                    </td>
-                    <td>
-                      <span class="font-mono font-medium">{{ item.inTime && item.inTime !== '-' ? item.inTime : '--:--' }}</span>
-                    </td>
-                    <td>
-                      <span class="font-mono font-medium">{{ item.outTime && item.outTime !== '-' ? item.outTime : '--:--' }}</span>
-                    </td>
-                    <td>
-                      @if (item.workHours && item.workHours !== '-') {
-                        <strong>{{ item.workHours }}</strong>
-                      } @else {
-                        <span class="text-muted">-</span>
-                      }
-                    </td>
-                    <td>
-                      @if (item.lateStr && item.lateStr !== '-') {
-                        <span class="badge badge-warning">{{ item.lateStr }}</span>
-                      } @else if (item.lateMinutes && item.lateMinutes > 0) {
-                        <span class="badge badge-warning">+{{ item.lateMinutes }}m</span>
-                      } @else {
-                        <span class="text-muted">-</span>
-                      }
-                    </td>
-                    <td>
-                      @if (item.earlyStr && item.earlyStr !== '-') {
-                        <span class="badge badge-warning">{{ item.earlyStr }}</span>
-                      } @else if (item.earlyMinutes && item.earlyMinutes > 0) {
-                        <span class="badge badge-warning">{{ item.earlyMinutes }}m</span>
-                      } @else {
-                        <span class="text-muted">-</span>
-                      }
-                    </td>
-                    <td>
-                      @if (item.permHours && item.permHours !== '-') {
-                        <span class="badge badge-info">P: {{ item.permHours }}</span>
-                      } @else if (item.dutyHours && item.dutyHours !== '-') {
-                        <span class="badge badge-info">D: {{ item.dutyHours }}</span>
-                      } @else {
-                        <span class="text-muted">-</span>
-                      }
-                    </td>
-                    <td>
-                      @if (item.overtime && item.overtime !== '-') {
-                        <span class="badge badge-success">+{{ item.overtime }}</span>
-                      } @else {
-                        <span class="text-muted">-</span>
-                      }
-                    </td>
-                    <td>
-                      <span class="badge" [ngClass]="{
-                        'badge-success': item.status === 'PRESENT' || item.status === 'P' || item.status === 'Present',
-                        'badge-warning': item.status === 'LATE' || item.status === 'Late',
-                        'badge-info': item.status.includes('LEAVE') || item.status === 'On Leave' || item.leaveCode || item.status === 'PERMISSION' || item.status === 'OUT_DUTY',
-                        'badge-danger': item.status === 'ABSENT' || item.status === 'A' || item.status === 'Absent'
-                      }">
-                        {{ item.status }}
-                      </span>
-                    </td>
-                  </tr>
+      } @else if (reportType) {
+        @if (report(); as data) {
+          <div class="report-totals">
+            <span>Scheduled <strong>{{ hours(data.totals.scheduled) }}</strong></span>
+            <span>Attended <strong>{{ hours(data.totals.attended) }}</strong></span>
+            <span>Late <strong>{{ hours(data.totals.late) }}</strong></span>
+            <span>Authorized <strong>{{ hours(data.totals.authorized) }}</strong></span>
+            <span class="shortage">Shortage <strong>{{ hours(data.totals.shortage) }}</strong></span>
+          </div>
+          @for (group of data.employees; track group.employee.id) {
+            <section class="report-employee">
+              <header class="employee-details">
+                <h4>{{ group.employee.name }} <small>#{{ group.employee.number }}</small></h4>
+                @if (employeeContext(group.employee); as details) {
+                  <span>{{ details }}</span>
                 }
-              }
-            </tbody>
-          </table>
-        </div>
+              </header>
+              <div class="table-container">
+                <table class="table">
+                  <thead><tr>
+                    <th>Date</th><th>Shift</th><th>In</th><th>Out</th><th>In location</th><th>Out location</th>
+                    <th>Scheduled</th><th>Attended</th><th>Late</th><th>Authorized</th><th>Shortage</th><th>Status</th>
+                  </tr></thead>
+                  <tbody>
+                    @for (day of group.days; track day.date) {
+                      <tr>
+                        <td>{{ day.date | ddmmyyyy }}</td><td>{{ day.shift }}</td>
+                        <td>{{ day.inTime }}@if (day.secondIn && day.secondIn !== day.inTime) {
+                          @if (day.inTime) { / } {{ day.secondIn }}
+                        }</td>
+                        <td>@if (day.secondOut && day.firstOut && day.firstOut !== day.outTime) {
+                          {{ day.firstOut }} @if (day.outTime) { / }
+                        } {{ day.outTime }}</td>
+                        <td>{{ day.inLocation }}</td><td>{{ day.outLocation }}</td>
+                        <td>{{ hours(day.scheduled) }}</td><td>{{ hours(day.attended) }}</td>
+                        <td>{{ hours(day.late) }}</td><td>{{ hours(day.authorized) }}</td>
+                        <td [class.shortage]="day.shortage > 0">{{ hours(day.shortage) }}</td>
+                        <td><span class="badge report-status" [class]="statusBadgeClass(day.status)">{{ day.status }}</span></td>
+                      </tr>
+                    }
+                  </tbody>
+                  <tfoot><tr>
+                    <th colspan="6" scope="row">Employee total</th><td>{{ hours(group.totals.scheduled) }}</td>
+                    <td>{{ hours(group.totals.attended) }}</td><td>{{ hours(group.totals.late) }}</td>
+                    <td>{{ hours(group.totals.authorized) }}</td><td>{{ hours(group.totals.shortage) }}</td><td></td>
+                  </tr></tfoot>
+                </table>
+              </div>
+            </section>
+          } @empty {
+            <p class="text-muted text-center" style="padding: 1rem;">{{ data.type === 'SHORTAGE' ? 'No shortages match the selected filters.' : 'No attendance records match the selected filters.' }}</p>
+          }
+        }
       } @else if (filterType === 'IO') {
         <!-- MODE 2: RAW IN/OUT BIOMETRIC & GPS PUNCHES (IO) -->
         <div class="table-container">

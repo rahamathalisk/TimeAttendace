@@ -36,6 +36,7 @@ export class LeaveComponent implements OnInit {
 
   leaveTypes = signal<LeaveType[]>([]);
   leaveTypeCatalogLoaded = signal(false);
+  holidayDates = signal<ReadonlySet<string> | null>(null);
   balances = signal<LeaveBalance[]>([]);
   accrualLogs = signal<LeaveAccrualLog[]>([]);
   applications = signal<LeaveApply[]>([]);
@@ -46,6 +47,7 @@ export class LeaveComponent implements OnInit {
   // Apply Form Model
   selectedEmpNo = '';
   selectedLeaveTypeId: number | null = null;
+  selectedLeaveYear = new Date().getFullYear();
   fromDate = toLocalIso(new Date());
   toDate = toLocalIso(new Date());
   reason = '';
@@ -153,11 +155,16 @@ export class LeaveComponent implements OnInit {
       this.loadApplications();
     } else if (tab === 'balance') {
       this.loadBalances();
+      this.loadApplications();
+    } else if (tab === 'apply') {
+      this.loadHolidayDates();
+      this.loadBalances();
     }
   }
 
   loadAllData(): void {
     this.isLoading.set(true);
+    this.loadHolidayDates();
     this.apiService.getLeaveTypes().subscribe({
       next: (types) => {
         this.leaveTypes.set(types);
@@ -189,7 +196,9 @@ export class LeaveComponent implements OnInit {
 
   loadBalances(): void {
     const empNo = this.getEffectiveEmpNo();
-    this.apiService.getLeaveBalances(empNo, new Date().getFullYear()).subscribe({
+    const year = this.activeTab() === 'balance' ? this.selectedLeaveYear : Number(this.fromDate.slice(0, 4));
+    if (!year) return;
+    this.apiService.getLeaveBalances(empNo, year).subscribe({
       next: (bals) => {
         this.balances.set(bals);
         this.isLoading.set(false);
@@ -204,6 +213,24 @@ export class LeaveComponent implements OnInit {
       }
     });
     this.loadAccrualLogs();
+  }
+
+  changeBalanceYear(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const year = input.valueAsNumber;
+    if (!Number.isInteger(year) || year < 1900 || year > 9999) {
+      input.value = String(this.selectedLeaveYear);
+      return;
+    }
+    this.selectedLeaveYear = year;
+    this.loadBalances();
+  }
+
+  private loadHolidayDates(): void {
+    this.apiService.getLeaveHolidayDates().subscribe({
+      next: dates => this.holidayDates.set(new Set(dates)),
+      error: () => this.errorMsg.set('Could not load the holiday calendar.')
+    });
   }
 
   loadAccrualLogs(): void {
@@ -236,14 +263,22 @@ export class LeaveComponent implements OnInit {
   }
 
   calculateDays(): number {
-    if (!this.fromDate || !this.toDate) return 0;
+    const holidays = this.holidayDates();
+    if (!this.fromDate || !this.toDate || !holidays) return 0;
     const [sy, sm, sd] = this.fromDate.split('-').map(Number);
     const [ey, em, ed] = this.toDate.split('-').map(Number);
     const start = Date.UTC(sy, sm - 1, sd);
     const end = Date.UTC(ey, em - 1, ed);
     const diff = end - start;
     if (diff < 0) return 0;
-    return Math.round(diff / (1000 * 3600 * 24)) + 1;
+    const dayMillis = 86_400_000;
+    const days = Math.round(diff / dayMillis) + 1;
+    const offsetToFriday = (5 - new Date(start).getUTCDay() + 7) % 7;
+    const fridays = Math.floor((days + 6 - offsetToFriday) / 7);
+    const otherHolidays = [...holidays].filter(date =>
+      date >= this.fromDate && date <= this.toDate && new Date(date).getUTCDay() !== 5
+    ).length;
+    return days - fridays - otherHolidays;
   }
 
   getLeaveName(bal: any): string {
@@ -286,9 +321,13 @@ export class LeaveComponent implements OnInit {
       return;
     }
 
+    if (this.toDate < this.fromDate) {
+      this.errorMsg.set('To Date must be on or after From Date.');
+      return;
+    }
     const days = this.calculateDays();
     if (days <= 0) {
-      this.errorMsg.set('To Date must be on or after From Date.');
+      this.errorMsg.set('Choose at least one day that is not a Friday or registered holiday.');
       return;
     }
 
@@ -329,8 +368,10 @@ export class LeaveComponent implements OnInit {
   onApprove(appId: number, docNo?: number): void {
     const label = docNo || appId;
     this.apiService.approveLeave(appId, 'Approved by manager').subscribe({
-      next: () => {
-        this.successMsg.set(`Leave #${label} approved! Days deducted from employee balance.`);
+      next: app => {
+        this.successMsg.set(app.approvalStatus === 'PENDING'
+          ? `Leave #${label} forwarded to the next approver.`
+          : `Leave #${label} approved.`);
         this.errorMsg.set('');
         this.loadPendingApprovals();
         this.loadBalances();
@@ -392,7 +433,7 @@ export class LeaveComponent implements OnInit {
     this.balanceForm = {
       empNo: currentEmp,
       leaveTypeId: existingAnnual?.leaveTypeId || (this.leaveTypes()[0]?.leaveTypeId || 1),
-      leaveYear: new Date().getFullYear(),
+      leaveYear: this.selectedLeaveYear,
       openingBalance: existingAnnual ? existingAnnual.openingBalance : 0,
       entitledDays: existingAnnual ? existingAnnual.entitledDays : 30,
       accruedDays: existingAnnual ? existingAnnual.accruedDays : 2.5,
@@ -537,8 +578,10 @@ export class LeaveComponent implements OnInit {
   onApproveResumption(appId: number, docNo?: number): void {
     const label = docNo || appId;
     this.apiService.approveResumption(appId, 'Resumption approved by supervisor').subscribe({
-      next: () => {
-        this.successMsg.set(`Duty resumption approved for Leave #${label}! Status changed to RESUMED.`);
+      next: app => {
+        this.successMsg.set(app.resumptionStatus === 'PENDING'
+          ? `Resumption for leave #${label} forwarded to the next approver.`
+          : `Duty resumption approved for leave #${label}.`);
         this.errorMsg.set('');
         this.loadPendingResumptions();
         this.loadBalances();

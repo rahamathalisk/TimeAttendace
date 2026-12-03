@@ -1,13 +1,12 @@
 import { Component, signal, HostListener, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterOutlet],
+  imports: [CommonModule, RouterOutlet],
   templateUrl: './layout.component.html',
   styleUrls: ['./layout.component.scss']
 })
@@ -22,15 +21,6 @@ export class LayoutComponent {
     month: '2-digit',
     year: 'numeric'
   }); // e.g. "Tue, 10/11/2026" — en-GB numeric is DD/MM/YYYY
-
-  // Change Password Modal State
-  showPasswordModal = signal<boolean>(false);
-  pwdLoading = signal<boolean>(false);
-  pwdError = signal<string>('');
-  pwdSuccess = signal<string>('');
-  currentPassword = '';
-  newPassword = '';
-  confirmNewPassword = '';
 
   constructor(
     public authService: AuthService,
@@ -96,11 +86,6 @@ export class LayoutComponent {
     }
   }
 
-  handleMenuChangePassword(): void {
-    this.closeUserMenu();
-    this.openChangePasswordModal();
-  }
-
   handleMenuLogout(): void {
     this.closeUserMenu();
     this.onLogout();
@@ -108,58 +93,5 @@ export class LayoutComponent {
 
   onLogout(): void {
     this.authService.logout();
-  }
-
-  openChangePasswordModal(): void {
-    this.currentPassword = '';
-    this.newPassword = '';
-    this.confirmNewPassword = '';
-    this.pwdError.set('');
-    this.pwdSuccess.set('');
-    this.pwdLoading.set(false);
-    this.showPasswordModal.set(true);
-  }
-
-  closeChangePasswordModal(): void {
-    this.showPasswordModal.set(false);
-  }
-
-  submitChangePassword(): void {
-    if (!this.currentPassword || !this.newPassword) {
-      this.pwdError.set('Please enter both your current and new password.');
-      return;
-    }
-    if (this.newPassword.length < 6) {
-      this.pwdError.set('New password must be at least 6 characters.');
-      return;
-    }
-    if (this.newPassword !== this.confirmNewPassword) {
-      this.pwdError.set('New password and confirmation do not match.');
-      return;
-    }
-
-    this.pwdLoading.set(true);
-    this.pwdError.set('');
-    this.pwdSuccess.set('');
-
-    this.authService.changePassword({
-      currentPassword: this.currentPassword,
-      newPassword: this.newPassword
-    }).subscribe({
-      next: (res) => {
-        this.pwdLoading.set(false);
-        this.pwdSuccess.set(res.message || 'Password changed successfully!');
-        this.currentPassword = '';
-        this.newPassword = '';
-        this.confirmNewPassword = '';
-        setTimeout(() => {
-          this.closeChangePasswordModal();
-        }, 1800);
-      },
-      error: (err) => {
-        this.pwdLoading.set(false);
-        this.pwdError.set(err.error?.message || 'Failed to update password.');
-      }
-    });
   }
 }

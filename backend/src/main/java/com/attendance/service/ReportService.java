@@ -41,8 +41,9 @@ public class ReportService {
     @Autowired
     private MasterService masterService;
 
+
     @Autowired
-    private AttendanceService attendanceService;
+    private LiveAttendanceReport liveAttendance;
 
     @Autowired
     private TAEmployeeRepository employeeRepository;
@@ -56,17 +57,11 @@ public class ReportService {
     @Autowired
     private TATimeAttendDataRepository attendDataRepository;
 
-    @Autowired
-    private TATimeAttendSummryRepository attendSummryRepository;
 
     @Autowired
     private TATimeAttendEntryRepository attendEntryRepository;
 
-    @Autowired
-    private TAShiftRepository shiftRepository;
 
-    @Autowired
-    private TALeaveApplyRepository leaveApplyRepository;
 
     // Generate Leave Application PDF
     public byte[] generateLeavePrintPdf(Integer leaveAppId, UserPrincipal user) throws Exception {
@@ -168,686 +163,148 @@ public class ReportService {
         return out.toByteArray();
     }
 
-    public static class AttendanceRecordItem {
-        private String empNo;
-        private String empName;
-        private String deptName;
-        private Date attendDate;
-        private String formattedDate;
-        private String dayName;
-        private String inTime;
-        private String outTime;
-        private String workHours;
-        private Double totalHours;
-        private String lateStr;
-        private String earlyStr;
-        private String permHours;
-        private String dutyHours;
-        private String overtime;
-        private String status;
-        private String leaveCode;
-        private Integer lateMinutes;
-        private Integer earlyMinutes;
-        private Integer overtimeMinutes;
+    private static final String[] ATTENDANCE_COLUMNS = {
+        "Date", "Shift", "In", "Out", "In location", "Out location",
+        "Scheduled", "Attended", "Late", "Authorized", "Shortage", "Status"
+    };
 
-        public AttendanceRecordItem() {}
-
-        public String getEmpNo() { return empNo; }
-        public void setEmpNo(String empNo) { this.empNo = empNo; }
-
-        public String getEmpName() { return empName; }
-        public void setEmpName(String empName) { this.empName = empName; }
-
-        public String getDeptName() { return deptName; }
-        public void setDeptName(String deptName) { this.deptName = deptName; }
-
-        public Date getAttendDate() { return attendDate; }
-        public void setAttendDate(Date attendDate) { this.attendDate = attendDate; }
-
-        public String getFormattedDate() { return formattedDate; }
-        public void setFormattedDate(String formattedDate) { this.formattedDate = formattedDate; }
-
-        public String getDayName() { return dayName; }
-        public void setDayName(String dayName) { this.dayName = dayName; }
-
-        public String getInTime() { return (inTime != null && !inTime.isEmpty()) ? inTime : "-"; }
-        public void setInTime(String inTime) { this.inTime = inTime; }
-
-        public String getOutTime() { return (outTime != null && !outTime.isEmpty()) ? outTime : "-"; }
-        public void setOutTime(String outTime) { this.outTime = outTime; }
-
-        // Backwards compatibility aliases
-        public String getShift1In() { return getInTime(); }
-        public void setShift1In(String s) { setInTime(s); }
-        public String getShift1Out() { return getOutTime(); }
-        public void setShift1Out(String s) { setOutTime(s); }
-        public String getShift2In() { return "-"; }
-        public void setShift2In(String s) {}
-        public String getShift2Out() { return "-"; }
-        public void setShift2Out(String s) {}
-
-        public String getWorkHours() { return (workHours != null && !workHours.isEmpty()) ? workHours : "-"; }
-        public void setWorkHours(String workHours) { this.workHours = workHours; }
-
-        public Double getTotalHours() { return totalHours != null ? totalHours : 0.0; }
-        public void setTotalHours(Double totalHours) { this.totalHours = totalHours; }
-
-        public String getLateStr() { return (lateStr != null && !lateStr.isEmpty()) ? lateStr : "-"; }
-        public void setLateStr(String lateStr) { this.lateStr = lateStr; }
-
-        public String getEarlyStr() { return (earlyStr != null && !earlyStr.isEmpty()) ? earlyStr : "-"; }
-        public void setEarlyStr(String earlyStr) { this.earlyStr = earlyStr; }
-
-        public String getPermHours() { return (permHours != null && !permHours.isEmpty()) ? permHours : "-"; }
-        public void setPermHours(String permHours) { this.permHours = permHours; }
-
-        public String getDutyHours() { return (dutyHours != null && !dutyHours.isEmpty()) ? dutyHours : "-"; }
-        public void setDutyHours(String dutyHours) { this.dutyHours = dutyHours; }
-
-        public String getOvertime() { return (overtime != null && !overtime.isEmpty()) ? overtime : "-"; }
-        public void setOvertime(String overtime) { this.overtime = overtime; }
-
-        public String getStatus() { return status != null ? status : "PRESENT"; }
-        public void setStatus(String status) { this.status = status; }
-
-        public String getLeaveCode() { return leaveCode; }
-        public void setLeaveCode(String leaveCode) { this.leaveCode = leaveCode; }
-
-        public Integer getLateMinutes() { return lateMinutes != null ? lateMinutes : 0; }
-        public void setLateMinutes(Integer lateMinutes) { this.lateMinutes = lateMinutes; }
-
-        public Integer getEarlyMinutes() { return earlyMinutes != null ? earlyMinutes : 0; }
-        public void setEarlyMinutes(Integer earlyMinutes) { this.earlyMinutes = earlyMinutes; }
-
-        public Integer getOvertimeMinutes() { return overtimeMinutes != null ? overtimeMinutes : 0; }
-        public void setOvertimeMinutes(Integer overtimeMinutes) { this.overtimeMinutes = overtimeMinutes; }
+    public LiveAttendanceReport.Report attendanceReport(LiveAttendanceReport.Type type, String empNo,
+            Integer deptCode, Integer locCode, String grade, Date from, Date to) {
+        return liveAttendance.generate(type, empNo, deptCode, locCode, grade, from, to);
     }
 
-    public List<AttendanceRecordItem> getUnifiedAttendanceRecords(String empNo, Date startDate, Date endDate) {
-        return getUnifiedAttendanceRecords(empNo, null, null, null, startDate, endDate);
-    }
-
-    public List<AttendanceRecordItem> getUnifiedAttendanceRecords(String empNo, Integer deptCode, Integer locCode, String jrsrInd, Date startDate, Date endDate) {
-        Date sDate = startDate != null ? startDate : new Date(System.currentTimeMillis() - 30L * 24 * 3600 * 1000);
-        Date eDate = endDate != null ? endDate : new Date();
-
-        Calendar cal = Calendar.getInstance();
-        cal.setTime(sDate);
-        cal.set(Calendar.HOUR_OF_DAY, 0);
-        cal.set(Calendar.MINUTE, 0);
-        cal.set(Calendar.SECOND, 0);
-        cal.set(Calendar.MILLISECOND, 0);
-        Date normalizedStart = cal.getTime();
-
-        cal.setTime(eDate);
-        cal.set(Calendar.HOUR_OF_DAY, 23);
-        cal.set(Calendar.MINUTE, 59);
-        cal.set(Calendar.SECOND, 59);
-        cal.set(Calendar.MILLISECOND, 999);
-        Date normalizedEnd = cal.getTime();
-
-        String targetEmpNo = (empNo != null && !empNo.trim().isEmpty() && !"ALL".equalsIgnoreCase(empNo)) ? empNo.trim() : null;
-        String cleanJrSr = (jrsrInd != null && !jrsrInd.trim().isEmpty() && !"A".equalsIgnoreCase(jrsrInd.trim())) ? jrsrInd.trim() : null;
-
-        Map<String, TAEmployee> empMap = new HashMap<>();
-        employeeRepository.findAll().forEach(e -> {
-            if (e.getEmpNo() != null) empMap.put(e.getEmpNo(), e);
-        });
-
-        SimpleDateFormat dateKeyFmt = new SimpleDateFormat("yyyy-MM-dd");
-        SimpleDateFormat df = new SimpleDateFormat("dd/MM/yyyy");
-        SimpleDateFormat tf = new SimpleDateFormat("HH:mm");
-        SimpleDateFormat dayFormat = new SimpleDateFormat("EEE");
-
-        Map<String, AttendanceRecordItem> recordMap = new TreeMap<>();
-
-        // 1. Populate from summaries if present
-        if (targetEmpNo != null) {
-            List<TATimeAttendSummry> summaries = attendSummryRepository.findByEmpNoAndDateRange(targetEmpNo, normalizedStart, normalizedEnd);
-            TAEmployee emp = empMap.get(targetEmpNo);
-            String empName = emp != null && emp.getEmpName() != null ? emp.getEmpName() : ("Employee #" + targetEmpNo);
-            String deptName = (emp != null && emp.getDeptCode() != null) ? resolveDepartmentName(emp.getDeptCode()) : "Operations";
-
-            for (TATimeAttendSummry s : summaries) {
-                if (s.getTrntDate() == null) continue;
-                if (s.getTime01InTime() != null || s.getTime01OutTime() != null
-                        || s.getTime02InTime() != null || s.getTime02OutTime() != null || s.getLeaveCode() != null) {
-                    String dateKey = dateKeyFmt.format(s.getTrntDate());
-                    String key = targetEmpNo + "_" + dateKey;
-                    AttendanceRecordItem item = new AttendanceRecordItem();
-                    item.setEmpNo(targetEmpNo);
-                    item.setEmpName(empName);
-                    item.setDeptName(deptName);
-                    item.setAttendDate(s.getTrntDate());
-                    item.setFormattedDate(df.format(s.getTrntDate()));
-                    item.setDayName(dayFormat.format(s.getTrntDate()));
-
-                    Date firstIn = s.getTime01InTime() != null ? s.getTime01InTime() : s.getTime02InTime();
-                    Date lastOut = s.getTime02OutTime() != null ? s.getTime02OutTime() : s.getTime01OutTime();
-                    String inStr = firstIn != null ? tf.format(firstIn) : "-";
-                    String outStr = lastOut != null ? tf.format(lastOut) : "-";
-                    item.setInTime(inStr);
-                    item.setOutTime(outStr);
-
-                    int workedMinutes = punchedMinutes(s.getTime01InTime(), s.getTime01OutTime())
-                            + punchedMinutes(s.getTime02InTime(), s.getTime02OutTime());
-                    item.setWorkHours(workedMinutes > 0 ? formatMinutes(workedMinutes) : "-");
-                    item.setTotalHours(Math.round(workedMinutes / 6.0) / 10.0);
-                    item.setPermHours((s.getPermissionHours() != null && s.getPermissionHours() > 0) ? formatMinutes(s.getPermissionHours()) : "-");
-                    item.setDutyHours((s.getOutDutyHours() != null && s.getOutDutyHours() > 0) ? formatMinutes(s.getOutDutyHours()) : "-");
-                    
-                    int lateM = s.getGraceInTime() != null ? s.getGraceInTime() : 0;
-                    item.setLateMinutes(lateM);
-                    item.setLateStr(lateM > 0 ? (lateM + "m") : "-");
-
-                    int earlyM = s.getGraceOutTime() != null ? s.getGraceOutTime() : 0;
-                    item.setEarlyMinutes(earlyM);
-                    item.setEarlyStr(earlyM > 0 ? (earlyM + "m") : "-");
-
-                    if (workedMinutes > 480) {
-                        int otM = workedMinutes - 480;
-                        item.setOvertime(formatMinutes(otM));
-                        item.setOvertimeMinutes(otM);
-                    } else {
-                        item.setOvertime("-");
-                        item.setOvertimeMinutes(0);
-                    }
-
-                    item.setLeaveCode(s.getLeaveCode());
-                    item.setStatus(s.getLeaveCode() != null ? ("LEAVE (" + s.getLeaveCode() + ")") : (lateM > 0 ? "LATE" : (firstIn != null ? "PRESENT" : "ABSENT")));
-                    recordMap.put(key, item);
-                }
-            }
-        }
-
-        // 2. Fallback / supplement from raw punches in ta_time_attend_data AND manual IN/OUT punches in ta_time_attend_entry
-        List<TATimeAttendData> punches = attendDataRepository.searchPunchedDetails(targetEmpNo, deptCode, locCode, normalizedStart, normalizedEnd, null);
-        Map<String, List<TATimeAttendData>> groupedPunches = new LinkedHashMap<>();
-        for (TATimeAttendData p : punches) {
-            if (p.getId() != null && p.getId().getTransactionDate() != null) {
-                String pEmpNo = p.getEmpNo() != null ? p.getEmpNo() : (targetEmpNo != null ? targetEmpNo : "101");
-                String dateKey = dateKeyFmt.format(p.getId().getTransactionDate());
-                String key = pEmpNo + "_" + dateKey;
-                groupedPunches.computeIfAbsent(key, k -> new ArrayList<>()).add(p);
-            }
-        }
-
-        // Also synthesize punch entries from manual IN ('1') and OUT ('2') entries in ta_time_attend_entry
-        List<TATimeAttendEntry> allManualEntries = attendEntryRepository.searchEntries(targetEmpNo, null, normalizedStart, normalizedEnd);
-        Map<String, List<TATimeAttendEntry>> permDutyByKey = new LinkedHashMap<>();
-        for (TATimeAttendEntry me : allManualEntries) {
-            if (me.getEmpNo() == null || me.getTransactionDate() == null) continue;
-            String dateKey = dateKeyFmt.format(me.getTransactionDate());
-            String key = me.getEmpNo() + "_" + dateKey;
-            if ("1".equals(me.getTransactionType()) || "2".equals(me.getTransactionType())) {
-                TATimeAttendData synthetic = new TATimeAttendData();
-                int pType = "1".equals(me.getTransactionType()) ? 1 : 2;
-                Date pTime = me.getTransactionTime() != null ? me.getTransactionTime() : me.getTransactionDate();
-                synthetic.setId(new TATimeAttendDataId(me.getEmpSeq() != null ? me.getEmpSeq() : 1, me.getTransactionDate(), pTime, pType));
-                synthetic.setEmpNo(me.getEmpNo());
-                synthetic.setTaStatus("A");
-                synthetic.setAuthType("MISINOUT");
-                groupedPunches.computeIfAbsent(key, k -> new ArrayList<>()).add(synthetic);
-            } else if ("P".equalsIgnoreCase(me.getTransactionType()) || "C".equalsIgnoreCase(me.getTransactionType()) || "O".equalsIgnoreCase(me.getTransactionType())) {
-                permDutyByKey.computeIfAbsent(key, k -> new ArrayList<>()).add(me);
-            }
-        }
-
-        Map<String, TAShift> shiftCache = new HashMap<>();
-
-        for (Map.Entry<String, List<TATimeAttendData>> entry : groupedPunches.entrySet()) {
-            String key = entry.getKey();
-            if (!recordMap.containsKey(key)) {
-                List<TATimeAttendData> dayPunches = entry.getValue();
-                dayPunches.sort(Comparator.comparing(a -> a.getId().getTransactionTime()));
-
-                TATimeAttendData first = dayPunches.get(0);
-                String currentEmpNo = first.getEmpNo() != null ? first.getEmpNo() : targetEmpNo;
-                TAEmployee emp = empMap.get(currentEmpNo);
-                String currentEmpName = emp != null && emp.getEmpName() != null ? emp.getEmpName() : ("Employee #" + currentEmpNo);
-                String currentDeptName = (emp != null && emp.getDeptCode() != null) ? resolveDepartmentName(emp.getDeptCode()) : "Operations";
-
-                // Shift & Grace lookup
-                TAShift empShift = shiftCache.computeIfAbsent(currentEmpNo, k -> masterService.getShiftByEmpNo(k).orElse(null));
-                int shiftStartMin = 7 * 60 + 30; // 07:30 default
-                int shiftEndMin = 16 * 60 + 30;  // 16:30 default
-                int graceInMin = 30;             // 30 mins grace default
-                if (empShift != null) {
-                    if (empShift.getShift1From() != null) {
-                        Calendar sc = Calendar.getInstance();
-                        sc.setTime(empShift.getShift1From());
-                        shiftStartMin = sc.get(Calendar.HOUR_OF_DAY) * 60 + sc.get(Calendar.MINUTE);
-                    }
-                    if (empShift.getShift1To() != null) {
-                        Calendar sc = Calendar.getInstance();
-                        sc.setTime(empShift.getShift1To());
-                        shiftEndMin = sc.get(Calendar.HOUR_OF_DAY) * 60 + sc.get(Calendar.MINUTE);
-                    }
-                    if (empShift.getGraceInTime() != null && empShift.getGraceInTime() > 0) {
-                        graceInMin = empShift.getGraceInTime();
-                    }
-                }
-
-                Date inPunch = null;
-                Date outPunch = null;
-                boolean hasLate = false;
-
-                for (TATimeAttendData p : dayPunches) {
-                    int type = p.getId().getTransactionType() != null ? p.getId().getTransactionType() : 1;
-                    Date time = p.getId().getTransactionTime();
-                    if ("L".equalsIgnoreCase(p.getTaStatus())) {
-                        hasLate = true;
-                    }
-
-                    if (type == 1 && inPunch == null) {
-                        inPunch = time;
-                    } else if (type == 2) {
-                        outPunch = time;
-                    }
-                }
-
-                if (inPunch == null && (dayPunches.get(0).getId().getTransactionType() == null || dayPunches.get(0).getId().getTransactionType() == 1)) {
-                    inPunch = dayPunches.get(0).getId().getTransactionTime();
-                }
-                if (outPunch == null && dayPunches.size() > 1) {
-                    outPunch = dayPunches.get(dayPunches.size() - 1).getId().getTransactionTime();
-                }
-
-                AttendanceRecordItem item = new AttendanceRecordItem();
-                item.setEmpNo(currentEmpNo);
-                item.setEmpName(currentEmpName);
-                item.setDeptName(currentDeptName);
-                item.setAttendDate(first.getId().getTransactionDate());
-                item.setFormattedDate(df.format(first.getId().getTransactionDate()));
-                item.setDayName(dayFormat.format(first.getId().getTransactionDate()));
-
-                item.setInTime(inPunch != null ? tf.format(inPunch) : "-");
-                item.setOutTime((outPunch != null && !outPunch.equals(inPunch)) ? tf.format(outPunch) : "-");
-
-                int totalMinutes = 0;
-                if (inPunch != null && outPunch != null && outPunch.after(inPunch)) {
-                    long diff = outPunch.getTime() - inPunch.getTime();
-                    if (diff > 0) totalMinutes = (int) (diff / (1000 * 60));
-                }
-
-                if (totalMinutes > 0) {
-                    item.setWorkHours(formatMinutes(totalMinutes));
-                    item.setTotalHours(Math.round((totalMinutes / 60.0) * 10.0) / 10.0);
-                } else {
-                    item.setWorkHours("-");
-                    item.setTotalHours(0.0);
-                }
-
-                // Late Calculation
-                int lateM = 0;
-                if (inPunch != null) {
-                    Calendar ic = Calendar.getInstance();
-                    ic.setTime(inPunch);
-                    int inMinOfDay = ic.get(Calendar.HOUR_OF_DAY) * 60 + ic.get(Calendar.MINUTE);
-                    if (inMinOfDay > shiftStartMin) {
-                        lateM = inMinOfDay - shiftStartMin;
-                    }
-                }
-                item.setLateMinutes(lateM);
-                item.setLateStr(lateM > 0 ? (lateM + "m") : "-");
-
-                // Early Departure Calculation
-                int earlyM = 0;
-                if (outPunch != null && !outPunch.equals(inPunch)) {
-                    Calendar oc = Calendar.getInstance();
-                    oc.setTime(outPunch);
-                    int outMinOfDay = oc.get(Calendar.HOUR_OF_DAY) * 60 + oc.get(Calendar.MINUTE);
-                    if (outMinOfDay < shiftEndMin) {
-                        earlyM = shiftEndMin - outMinOfDay;
-                    }
-                }
-                item.setEarlyMinutes(earlyM);
-                item.setEarlyStr(earlyM > 0 ? (earlyM + "m") : "-");
-
-                // Overtime Calculation
-                int otMinutes = 0;
-                if (totalMinutes > 480) { // worked over 8 hours
-                    otMinutes = totalMinutes - 480;
-                } else if (outPunch != null && !outPunch.equals(inPunch)) {
-                    Calendar oc = Calendar.getInstance();
-                    oc.setTime(outPunch);
-                    int outMinOfDay = oc.get(Calendar.HOUR_OF_DAY) * 60 + oc.get(Calendar.MINUTE);
-                    if (outMinOfDay > shiftEndMin) {
-                        otMinutes = outMinOfDay - shiftEndMin;
-                    }
-                }
-                item.setOvertimeMinutes(otMinutes);
-                item.setOvertime(otMinutes > 0 ? formatMinutes(otMinutes) : "-");
-
-                // Check Permissions & Duty from permDutyByKey
-                String permStr = "-";
-                String dutyStr = "-";
-                List<TATimeAttendEntry> entries = permDutyByKey.get(key);
-                if (entries != null) {
-                    for (TATimeAttendEntry e : entries) {
-                        if ("P".equalsIgnoreCase(e.getTransactionType())) {
-                            permStr = (e.getNoOfHrs() != null && !e.getNoOfHrs().trim().isEmpty()) ? (e.getNoOfHrs() + "h") : "Granted";
-                        } else if ("D".equalsIgnoreCase(e.getTransactionType()) || "C".equalsIgnoreCase(e.getTransactionType()) || "O".equalsIgnoreCase(e.getTransactionType())) {
-                            dutyStr = (e.getNoOfHrs() != null && !e.getNoOfHrs().trim().isEmpty()) ? (e.getNoOfHrs() + "h") : "Duty";
-                        }
-                    }
-                }
-
-                item.setPermHours(permStr);
-                item.setDutyHours(dutyStr);
-
-                // Status: LATE if flagged L or late exceeds grace period
-                if (hasLate || (lateM > graceInMin)) {
-                    item.setStatus("LATE");
-                } else {
-                    item.setStatus("PRESENT");
-                }
-
-                recordMap.put(key, item);
-            }
-        }
-
-        // 2b. Also include standalone Permission / Out Duty days where no biometric punch occurred (QA-APP-09)
-        for (Map.Entry<String, List<TATimeAttendEntry>> pdEntry : permDutyByKey.entrySet()) {
-            String key = pdEntry.getKey();
-            if (!recordMap.containsKey(key)) {
-                List<TATimeAttendEntry> entries = pdEntry.getValue();
-                TATimeAttendEntry first = entries.get(0);
-                String currentEmpNo = first.getEmpNo();
-                TAEmployee emp = empMap.get(currentEmpNo);
-                String currentEmpName = emp != null && emp.getEmpName() != null ? emp.getEmpName() : ("Employee #" + currentEmpNo);
-                String currentDeptName = (emp != null && emp.getDeptCode() != null) ? resolveDepartmentName(emp.getDeptCode()) : "Operations";
-
-                String permStr = "-";
-                String dutyStr = "-";
-                boolean isDuty = false;
-                for (TATimeAttendEntry e : entries) {
-                    if ("P".equalsIgnoreCase(e.getTransactionType())) {
-                        permStr = (e.getNoOfHrs() != null && !e.getNoOfHrs().trim().isEmpty()) ? (e.getNoOfHrs() + "h") : "Granted";
-                    } else if ("C".equalsIgnoreCase(e.getTransactionType()) || "O".equalsIgnoreCase(e.getTransactionType())) {
-                        dutyStr = (e.getNoOfHrs() != null && !e.getNoOfHrs().trim().isEmpty()) ? (e.getNoOfHrs() + "h") : "Out Duty";
-                        isDuty = true;
-                    }
-                }
-
-                AttendanceRecordItem item = new AttendanceRecordItem();
-                item.setEmpNo(currentEmpNo);
-                item.setEmpName(currentEmpName);
-                item.setDeptName(currentDeptName);
-                item.setAttendDate(first.getTransactionDate());
-                item.setFormattedDate(df.format(first.getTransactionDate()));
-                item.setDayName(dayFormat.format(first.getTransactionDate()));
-                item.setInTime(first.getTransactionTime() != null ? tf.format(first.getTransactionTime()) : "-");
-                item.setOutTime(first.getTransactionTimeTo() != null ? tf.format(first.getTransactionTimeTo()) : "-");
-                item.setWorkHours("-");
-                item.setTotalHours(0.0);
-                item.setLateStr("-");
-                item.setEarlyStr("-");
-                item.setPermHours(permStr);
-                item.setDutyHours(dutyStr);
-                item.setOvertime("-");
-                item.setStatus(isDuty ? "OUT DUTY" : "PERMISSION");
-                recordMap.put(key, item);
-            }
-        }
-
-        // 3. Supplement with approved & resumed leaves
-        List<TALeaveApply> approvedLeaves = (targetEmpNo != null)
-                ? leaveApplyRepository.findApprovedLeavesForPeriod(targetEmpNo, normalizedStart, normalizedEnd)
-                : leaveApplyRepository.findAllApprovedLeavesForPeriod(normalizedStart, normalizedEnd);
-
-        for (TALeaveApply leave : approvedLeaves) {
-            String lEmpNo = leave.getEmpNo();
-            if (lEmpNo == null) continue;
-            TAEmployee emp = empMap.get(lEmpNo);
-            String empName = emp != null && emp.getEmpName() != null ? emp.getEmpName() : ("Employee #" + lEmpNo);
-            String deptName = (emp != null && emp.getDeptCode() != null)
-                    ? resolveDepartmentName(emp.getDeptCode())
-                    : "Operations";
-
-            Date effectiveEnd = leave.getToDate();
-            if ("APPROVED".equalsIgnoreCase(leave.getResumptionStatus())
-                    && leave.getResumptionDate() != null
-                    && leave.getResumptionDate().before(leave.getToDate())) {
-                Calendar rCal = Calendar.getInstance();
-                rCal.setTime(leave.getResumptionDate());
-                rCal.add(Calendar.DAY_OF_MONTH, -1);
-                effectiveEnd = rCal.getTime();
-            }
-
-            if (effectiveEnd.before(leave.getFromDate())) continue;
-
-            Calendar lCal = Calendar.getInstance();
-            lCal.setTime(leave.getFromDate().before(normalizedStart) ? normalizedStart : leave.getFromDate());
-            Date lEnd = effectiveEnd.after(normalizedEnd) ? normalizedEnd : effectiveEnd;
-
-            while (!lCal.getTime().after(lEnd)) {
-                String dateKey = dateKeyFmt.format(lCal.getTime());
-                String key = lEmpNo + "_" + dateKey;
-                if (!recordMap.containsKey(key)) {
-                    AttendanceRecordItem item = new AttendanceRecordItem();
-                    item.setEmpNo(lEmpNo);
-                    item.setEmpName(empName);
-                    item.setDeptName(deptName);
-                    item.setAttendDate(lCal.getTime());
-                    item.setFormattedDate(df.format(lCal.getTime()));
-                    item.setDayName(dayFormat.format(lCal.getTime()));
-                    item.setInTime("-");
-                    item.setOutTime("-");
-                    item.setWorkHours("LEAVE");
-                    item.setTotalHours(0.0);
-                    item.setLateStr("-");
-                    item.setEarlyStr("-");
-                    item.setPermHours("-");
-                    item.setDutyHours("-");
-                    item.setOvertime("-");
-                    item.setStatus("LEAVE (" + (leave.getLeaveType() != null && leave.getLeaveType().getLeaveCode() != null ? leave.getLeaveType().getLeaveCode() : "L") + ")");
-                    item.setLeaveCode(leave.getLeaveType() != null ? leave.getLeaveType().getLeaveCode() : "LEAVE");
-                    recordMap.put(key, item);
-                }
-                lCal.add(Calendar.DAY_OF_MONTH, 1);
-            }
-        }
-
-        // 4. Filter by deptCode, locCode, jrsrInd if specified (QA-APP-03)
-        List<AttendanceRecordItem> list = new ArrayList<>();
-        for (AttendanceRecordItem item : recordMap.values()) {
-            TAEmployee emp = empMap.get(item.getEmpNo());
-            if (deptCode != null && (emp == null || !deptCode.equals(emp.getDeptCode()))) {
-                continue;
-            }
-            if (locCode != null && (emp == null || !locCode.equals(emp.getLocCode()))) {
-                continue;
-            }
-            if (cleanJrSr != null && (emp == null || !cleanJrSr.equalsIgnoreCase(emp.getJrsrInd()))) {
-                continue;
-            }
-            list.add(item);
-        }
-
-        list.sort(Comparator.comparing(AttendanceRecordItem::getAttendDate).thenComparing(AttendanceRecordItem::getEmpNo));
-        return list;
-    }
-
-    // Generate Employee Attendance Landscape PDF
-    public byte[] generateAttendancePdf(String empNo, Date startDate, Date endDate) throws Exception {
-        return generateAttendancePdf(empNo, null, null, null, startDate, endDate);
-    }
-
-    public byte[] generateAttendancePdf(String empNo, Integer deptCode, Integer locCode, String jrsrInd, Date startDate, Date endDate) throws Exception {
-        String targetEmpNo = (empNo != null && !empNo.trim().isEmpty() && !"ALL".equalsIgnoreCase(empNo.trim())) ? empNo.trim() : null;
-        Optional<TAEmployee> empOpt = targetEmpNo != null ? masterService.getEmployeeByEmpNo(targetEmpNo) : Optional.empty();
-        TAEmployee emp = empOpt.orElse(null);
-        List<AttendanceRecordItem> records = getUnifiedAttendanceRecords(targetEmpNo, deptCode, locCode, jrsrInd, startDate, endDate);
-
+    public byte[] generateAttendancePdf(LiveAttendanceReport.Report report) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Document document = new Document(PageSize.A4.rotate(), 20, 20, 20, 20); // Landscape
+        Document document = new Document(PageSize.A4.rotate(), 28, 28, 30, 30);
         PdfWriter.getInstance(document, out);
-
         document.open();
-
-        // Header with Company Logo & Title
-        SimpleDateFormat df = new SimpleDateFormat("dd/MM/yyyy");
-        String periodSubTitle = "Period: " + df.format(startDate) + " to " + df.format(endDate);
-        addReportHeaderWithLogo(document, "EMPLOYEE TIME & ATTENDANCE REPORT", periodSubTitle);
-
-        // Employee Info
-        PdfPTable info = new PdfPTable(4);
-        info.setWidthPercentage(100);
-        info.setWidths(new float[]{2.0f, 3.0f, 3.2f, 1.8f});
-        info.setSpacingAfter(10);
-        addTableCell(info, "Employee No: " + (targetEmpNo != null ? targetEmpNo : "ALL STAFF"), true);
-        addTableCell(info, "Name: " + (emp != null ? emp.getEmpName() : "All Selected Employees"), true);
-        String deptName = (emp != null && emp.getDeptCode() != null)
-                ? resolveDepartmentName(emp.getDeptCode())
-                : (deptCode != null ? resolveDepartmentName(deptCode) : "All Departments");
-        addTableCell(info, "Dept: " + deptName, true);
-        addTableCell(info, "Generated: " + df.format(new Date()), true);
-        document.add(info);
-
-        boolean showEmpCol = (targetEmpNo == null);
-        int colCount = showEmpCol ? 12 : 11;
-        PdfPTable table = new PdfPTable(colCount);
-        table.setWidthPercentage(100);
-        if (showEmpCol) {
-            table.setWidths(new float[]{2.8f, 1.6f, 2.1f, 1.8f, 1.8f, 2.0f, 1.8f, 2.0f, 1.8f, 1.8f, 1.8f, 2.1f});
-            addHeaderCell(table, "Employee");
-        } else {
-            table.setWidths(new float[]{1.8f, 2.3f, 2.0f, 2.0f, 2.2f, 2.0f, 2.4f, 2.0f, 1.9f, 1.9f, 2.3f});
+        addReportHeaderWithLogo(document, reportTitle(report.type()),
+                report.from() + " to " + report.to());
+        reportParagraph(document, totalsLine(report.totals()), 10, false);
+        if (report.employees().isEmpty()) {
+            reportParagraph(document, "No records match the selected period and filters.", 11, false);
         }
-
-        addHeaderCell(table, "Day");
-        addHeaderCell(table, "Date");
-        addHeaderCell(table, "IN Time");
-        addHeaderCell(table, "OUT Time");
-        addHeaderCell(table, "Work Hours");
-        addHeaderCell(table, "Late (Mins)");
-        addHeaderCell(table, "Early Departure");
-        addHeaderCell(table, "Permission");
-        addHeaderCell(table, "Out Duty");
-        addHeaderCell(table, "Overtime");
-        addHeaderCell(table, "Status");
-
-        if (records.isEmpty()) {
-            PdfPCell emptyCell = new PdfPCell(new Phrase("No attendance or punch records found for this period.", FontFactory.getFont(FontFactory.HELVETICA_OBLIQUE, 10, Color.DARK_GRAY)));
-            emptyCell.setColspan(colCount);
-            emptyCell.setHorizontalAlignment(Element.ALIGN_CENTER);
-            emptyCell.setPadding(15);
-            table.addCell(emptyCell);
-        } else {
-            for (AttendanceRecordItem r : records) {
-                if (showEmpCol) {
-                    addTableCell(table, r.getEmpNo() + " - " + r.getEmpName(), false);
-                }
-                addTableCell(table, r.getDayName(), false);
-                addTableCell(table, r.getFormattedDate(), false);
-                addTableCell(table, r.getInTime(), false);
-                addTableCell(table, r.getOutTime(), false);
-                addTableCell(table, r.getWorkHours(), true);
-                addTableCell(table, r.getLateStr(), false);
-                addTableCell(table, r.getEarlyStr(), false);
-                addTableCell(table, r.getPermHours(), false);
-                addTableCell(table, r.getDutyHours(), false);
-                addTableCell(table, r.getOvertime(), false);
-                addTableCell(table, r.getStatus(), false);
+        for (LiveAttendanceReport.EmployeeReport group : report.employees()) {
+            var employee = group.employee();
+            Paragraph heading = new Paragraph(employee.number() + "  " + value(employee.name()),
+                    FontFactory.getFont(FontFactory.HELVETICA_BOLD, 12, new Color(10, 68, 81)));
+            heading.setSpacingBefore(12);
+            heading.setSpacingAfter(4);
+            heading.setKeepTogether(true);
+            document.add(heading);
+            reportParagraph(document, employeeContext(employee), 9, false);
+            reportParagraph(document, totalsLine(group.totals()), 9, true);
+            PdfPTable table = new PdfPTable(new float[]{2.2f, 2.6f, 1.6f, 1.6f, 2.4f, 2.4f, 1.55f, 1.55f, .8f, 1.55f, 1.45f, 2.1f});
+            table.setWidthPercentage(100);
+            table.setHeaderRows(1);
+            for (String column : ATTENDANCE_COLUMNS) {
+                PdfPCell cell = new PdfPCell(new Phrase(column,
+                        FontFactory.getFont(FontFactory.HELVETICA_BOLD, 8, Color.WHITE)));
+                cell.setBackgroundColor(new Color(24, 91, 112));
+                cell.setBorderColor(new Color(211, 224, 228));
+                cell.setPadding(4);
+                cell.setNoWrap(true);
+                table.addCell(cell);
             }
+            for (LiveAttendanceReport.Day day : group.days()) {
+                String[] values = attendanceCells(day);
+                for (int col = 0; col < values.length; col++) {
+                    boolean emphasis = col == 10 && day.shortage() > 0;
+                    Color ink = emphasis ? new Color(146, 55, 12) : new Color(31, 48, 62);
+                    PdfPCell cell = new PdfPCell(new Phrase(values[col],
+                            FontFactory.getFont(emphasis ? FontFactory.HELVETICA_BOLD : FontFactory.HELVETICA, 8, ink)));
+                    cell.setPadding(4);
+                    cell.setBorderColor(new Color(211, 224, 228));
+                    if (col >= 6 && col <= 10) cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
+                    table.addCell(cell);
+                }
+            }
+            document.add(table);
         }
-
-        document.add(table);
-
-        // Summary Statistics Box
-        if (!records.isEmpty()) {
-            long presentCount = records.stream().filter(r -> "PRESENT".equalsIgnoreCase(r.getStatus()) || "LATE".equalsIgnoreCase(r.getStatus())).count();
-            long lateCount = records.stream().filter(r -> "LATE".equalsIgnoreCase(r.getStatus()) || (r.getLateMinutes() != null && r.getLateMinutes() > 0)).count();
-            double totalHours = records.stream().mapToDouble(r -> r.getTotalHours() != null ? r.getTotalHours() : 0.0).sum();
-            int totalOtMinutes = records.stream().mapToInt(r -> r.getOvertimeMinutes() != null ? r.getOvertimeMinutes() : 0).sum();
-
-            PdfPTable statsTable = new PdfPTable(4);
-            statsTable.setWidthPercentage(100);
-            statsTable.setSpacingBefore(12);
-            statsTable.setSpacingAfter(15);
-            addTableCell(statsTable, "Days Present: " + presentCount, true);
-            addTableCell(statsTable, "Late Occurrences: " + lateCount, true);
-            addTableCell(statsTable, String.format("Total Work Hours: %.1f hrs", totalHours), true);
-            addTableCell(statsTable, "Total Overtime: " + (totalOtMinutes > 0 ? formatMinutes(totalOtMinutes) : "-"), true);
-            document.add(statsTable);
-        }
-
         document.close();
         return out.toByteArray();
     }
 
-    // Export Attendance Summary to Excel
-    public byte[] exportAttendanceToExcel(String empNo, Date startDate, Date endDate) throws Exception {
-        return exportAttendanceToExcel(empNo, null, null, null, startDate, endDate);
-    }
-
-    public byte[] exportAttendanceToExcel(String empNo, Integer deptCode, Integer locCode, String jrsrInd, Date startDate, Date endDate) throws Exception {
-        String targetEmpNo = (empNo != null && !empNo.trim().isEmpty() && !"ALL".equalsIgnoreCase(empNo.trim())) ? empNo.trim() : null;
-        List<AttendanceRecordItem> records = getUnifiedAttendanceRecords(targetEmpNo, deptCode, locCode, jrsrInd, startDate, endDate);
-        Optional<TAEmployee> empOpt = targetEmpNo != null ? masterService.getEmployeeByEmpNo(targetEmpNo) : Optional.empty();
-        TAEmployee emp = empOpt.orElse(null);
-
+    public byte[] exportAttendanceToExcel(LiveAttendanceReport.Report report) throws Exception {
         try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
-            Sheet sheet = workbook.createSheet("Attendance Report");
-
-            // Header Style
-            org.apache.poi.ss.usermodel.Font headerFont = workbook.createFont();
+            Sheet sheet = workbook.createSheet(report.type() == LiveAttendanceReport.Type.SHORTAGE ? "Shortage" : "Detail");
+            var headerFont = workbook.createFont();
             headerFont.setBold(true);
             headerFont.setColor(IndexedColors.WHITE.getIndex());
-            CellStyle headerCellStyle = workbook.createCellStyle();
-            headerCellStyle.setFont(headerFont);
-            headerCellStyle.setFillForegroundColor(IndexedColors.DARK_BLUE.getIndex());
-            headerCellStyle.setFillPattern(FillPatternType.SOLID_FOREGROUND);
-
-            // Title Row
-            Row titleRow = sheet.createRow(0);
-            org.apache.poi.ss.usermodel.Cell titleCell = titleRow.createCell(0);
-            String excelDept = (emp != null && emp.getDeptCode() != null)
-                    ? resolveDepartmentName(emp.getDeptCode())
-                    : (deptCode != null ? resolveDepartmentName(deptCode) : "All Departments");
-            titleCell.setCellValue("Time & Attendance Report - " + (emp != null ? emp.getEmpName() : (targetEmpNo != null ? targetEmpNo : "All Staff")) + " | Dept: " + excelDept);
-
-            // Columns Header
-            String[] columns = {"Emp No", "Employee Name", "Department", "Date", "Day", "IN Time", "OUT Time", "Work Hours", "Late (Mins)", "Early Departure", "Permission", "Out Duty", "Overtime", "Status"};
-            Row headerRow = sheet.createRow(2);
-            for (int i = 0; i < columns.length; i++) {
-                org.apache.poi.ss.usermodel.Cell cell = headerRow.createCell(i);
-                cell.setCellValue(columns[i]);
-                cell.setCellStyle(headerCellStyle);
+            CellStyle header = workbook.createCellStyle();
+            header.setFont(headerFont);
+            header.setFillForegroundColor(IndexedColors.DARK_TEAL.getIndex());
+            header.setFillPattern(FillPatternType.SOLID_FOREGROUND);
+            sheet.createRow(0).createCell(0).setCellValue(reportTitle(report.type()));
+            sheet.createRow(1).createCell(0).setCellValue(report.from() + " to " + report.to());
+            sheet.createRow(2).createCell(0).setCellValue(totalsLine(report.totals()));
+            String[] identity = {"Employee No", "Employee", "Company", "Department", "Job title", "Grade"};
+            Row columns = sheet.createRow(4);
+            int col = 0;
+            for (String name : identity) {
+                columns.createCell(col).setCellValue(name);
+                columns.getCell(col++).setCellStyle(header);
             }
-
-            int rowIdx = 3;
-            if (records.isEmpty()) {
-                Row row = sheet.createRow(rowIdx++);
-                row.createCell(0).setCellValue("No attendance or punch records found for this period.");
-            } else {
-                for (AttendanceRecordItem r : records) {
-                    Row row = sheet.createRow(rowIdx++);
-                    row.createCell(0).setCellValue(r.getEmpNo());
-                    row.createCell(1).setCellValue(r.getEmpName());
-                    row.createCell(2).setCellValue(r.getDeptName());
-                    row.createCell(3).setCellValue(r.getFormattedDate());
-                    row.createCell(4).setCellValue(r.getDayName());
-                    row.createCell(5).setCellValue(r.getInTime());
-                    row.createCell(6).setCellValue(r.getOutTime());
-                    row.createCell(7).setCellValue(r.getWorkHours());
-                    row.createCell(8).setCellValue(r.getLateStr());
-                    row.createCell(9).setCellValue(r.getEarlyStr());
-                    row.createCell(10).setCellValue(r.getPermHours());
-                    row.createCell(11).setCellValue(r.getDutyHours());
-                    row.createCell(12).setCellValue(r.getOvertime());
-                    row.createCell(13).setCellValue(r.getStatus());
+            for (String name : ATTENDANCE_COLUMNS) {
+                columns.createCell(col).setCellValue(name);
+                columns.getCell(col++).setCellStyle(header);
+            }
+            int index = 5;
+            for (var group : report.employees()) {
+                var e = group.employee();
+                String[] profile = {e.number(), e.name(), e.company(), e.department(), e.jobTitle(), e.grade()};
+                for (var day : group.days()) {
+                    Row row = sheet.createRow(index++);
+                    col = 0;
+                    for (String text : profile) row.createCell(col++).setCellValue(value(text));
+                    for (String text : attendanceCells(day)) row.createCell(col++).setCellValue(text);
                 }
             }
-
-            for (int i = 0; i < columns.length; i++) {
-                sheet.autoSizeColumn(i);
+            sheet.createFreezePane(0, 5);
+            for (int i = 0; i < identity.length + ATTENDANCE_COLUMNS.length; i++) {
+                sheet.setColumnWidth(i, ((i >= 6 && i <= 9) || (i >= 12 && i <= 16) ? 15 : 24) * 256);
             }
-
             workbook.write(out);
             return out.toByteArray();
         }
+    }
+
+    private static void reportParagraph(Document doc, String text, int size, boolean bold) throws Exception {
+        Paragraph paragraph = new Paragraph(text, FontFactory.getFont(
+                bold ? FontFactory.HELVETICA_BOLD : FontFactory.HELVETICA, size, new Color(31, 48, 62)));
+        paragraph.setSpacingAfter(6);
+        doc.add(paragraph);
+    }
+
+    private static String reportTitle(LiveAttendanceReport.Type type) {
+        return type == LiveAttendanceReport.Type.SHORTAGE ? "Time & Attendance | Shortage Report" : "Time & Attendance | Detail Report";
+    }
+
+    private static String[] attendanceCells(LiveAttendanceReport.Day day) {
+        return new String[]{day.date() + " " + day.date().getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH),
+                day.shift(), combinePunches(day.inTime(), day.secondIn()),
+                day.secondOut().isBlank() ? day.outTime() : combinePunches(day.firstOut(), day.secondOut()),
+                value(day.inLocation()), value(day.outLocation()), LiveAttendanceReport.hours(day.scheduled()),
+                LiveAttendanceReport.hours(day.attended()), LiveAttendanceReport.hours(day.late()),
+                LiveAttendanceReport.hours(day.authorized()), LiveAttendanceReport.hours(day.shortage()), day.status()};
+    }
+
+    private static String combinePunches(String first, String second) {
+        return first.equals(second) || second.isBlank() ? first : first.isBlank() ? second : first + " / " + second;
+    }
+
+    private static String employeeContext(LiveAttendanceReport.Employee employee) {
+        return java.util.stream.Stream.of(employee.company(), employee.department(), employee.jobTitle(), employee.grade())
+                .filter(item -> item != null && !item.isBlank()).collect(java.util.stream.Collectors.joining("  |  "));
+    }
+
+    private static String value(String text) { return text == null ? "" : text; }
+
+    private static String totalsLine(LiveAttendanceReport.Totals totals) {
+        return "Scheduled " + LiveAttendanceReport.hours(totals.scheduled()) + "  |  Attended "
+                + LiveAttendanceReport.hours(totals.attended()) + "  |  Late " + LiveAttendanceReport.hours(totals.late())
+                + "  |  Authorized " + LiveAttendanceReport.hours(totals.authorized())
+                + "  |  Shortage " + LiveAttendanceReport.hours(totals.shortage());
     }
 
     private void addReportHeaderWithLogo(Document document, String reportTitle, String subTitle) throws Exception {
@@ -953,49 +410,29 @@ public class ReportService {
         table.addCell(cell);
     }
 
-    private String formatMinutes(Integer minutes) {
-        if (minutes == null || minutes <= 0) return "0:00";
-        int h = minutes / 60;
-        int m = minutes % 60;
-        return String.format("%d:%02d", h, m);
-    }
-
-    private int punchedMinutes(Date in, Date out) {
-        return in == null || out == null || !out.after(in) ? 0 : (int) ((out.getTime() - in.getTime()) / 60_000);
-    }
-
-    public List<Map<String, Object>> getAttendanceEnquiryList(String empNo, Integer deptCode, Date fromDate, Date toDate) {
-        return getAttendanceEnquiryList(empNo, deptCode, null, null, fromDate, toDate);
-    }
-
-    public List<Map<String, Object>> getAttendanceEnquiryList(String empNo, Integer deptCode, Integer locCode, String jrsrInd, Date fromDate, Date toDate) {
-        List<AttendanceRecordItem> records = getUnifiedAttendanceRecords(empNo, deptCode, locCode, jrsrInd, fromDate, toDate);
-        List<Map<String, Object>> result = new ArrayList<>();
-        SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd");
-
-        for (AttendanceRecordItem r : records) {
-            Map<String, Object> map = new LinkedHashMap<>();
-            map.put("empNo", r.getEmpNo());
-            map.put("empName", r.getEmpName());
-            map.put("deptName", r.getDeptName());
-            map.put("attendDate", r.getAttendDate() != null ? df.format(r.getAttendDate()) : r.getFormattedDate());
-            map.put("dayName", r.getDayName());
-            map.put("inTime", r.getInTime());
-            map.put("outTime", r.getOutTime());
-            map.put("workHours", r.getWorkHours());
-            map.put("totalHours", r.getTotalHours());
-            map.put("lateMinutes", r.getLateMinutes());
-            map.put("lateStr", r.getLateStr());
-            map.put("earlyMinutes", r.getEarlyMinutes());
-            map.put("earlyStr", r.getEarlyStr());
-            map.put("permHours", r.getPermHours());
-            map.put("dutyHours", r.getDutyHours());
-            map.put("overtime", r.getOvertime());
-            map.put("status", r.getStatus());
-            map.put("leaveCode", r.getLeaveCode());
-            result.add(map);
+    public List<Map<String, Object>> getAttendanceEnquiryList(String empNo, Integer deptCode,
+            Integer locCode, String grade, Date from, Date to) {
+        var report = attendanceReport(LiveAttendanceReport.Type.DETAIL, empNo, deptCode, locCode, grade, from, to);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (var group : report.employees()) {
+            for (var day : group.days()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("empNo", group.employee().number());
+                row.put("empName", group.employee().name());
+                row.put("deptName", group.employee().department());
+                row.put("attendDate", day.date());
+                row.put("dayName", day.date().getDayOfWeek().getDisplayName(java.time.format.TextStyle.SHORT, Locale.ENGLISH));
+                row.put("inTime", day.inTime());
+                row.put("outTime", day.outTime());
+                row.put("workHours", LiveAttendanceReport.hours(day.attended()));
+                row.put("totalHours", day.attended() / 60.0);
+                row.put("lateMinutes", day.late());
+                row.put("shortageMinutes", day.shortage());
+                row.put("status", day.status());
+                rows.add(row);
+            }
         }
-        return result;
+        return rows;
     }
 
     // Legacy AttendanceAdmin Enquiry Modes: IO / IN / OUT (Raw Biometric & GPS Punches), O (Official Duties), P (Permissions)

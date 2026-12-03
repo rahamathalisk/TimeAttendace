@@ -1,0 +1,145 @@
+import { Component, OnInit, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
+import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
+import { ApiService, Holiday } from '../../core/services/api.service';
+import { DialogService } from '../../core/services/dialog.service';
+
+@Component({
+  selector: 'app-holiday-master',
+  standalone: true,
+  imports: [FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe],
+  template: `
+    <div class="page-header"><h1 class="page-title">Holiday Master</h1></div>
+    @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
+    @if (success()) { <p class="alert alert-success" role="status">{{ success() }}</p> }
+    <section class="card">
+      <div class="card-header"><h2 class="card-title">{{ editing() ? 'Edit Holiday' : 'Add Holiday' }}</h2></div>
+      <form class="card-body holiday-form" (ngSubmit)="save()">
+        <div>
+          <label for="holiday-date">Date</label>
+          <input id="holiday-date" name="date" type="date" [(ngModel)]="draft.date" [disabled]="busy()" required />
+        </div>
+        <div>
+          <label for="holiday-name">Holiday Name</label>
+          <input id="holiday-name" name="name" [(ngModel)]="draft.name" [disabled]="busy()" maxlength="120" required />
+        </div>
+        <div class="wide-field">
+          <label for="holiday-notes">Notes (optional)</label>
+          <textarea id="holiday-notes" name="notes" [(ngModel)]="draft.notes" [disabled]="busy()" maxlength="500" rows="2"></textarea>
+        </div>
+        <div class="wide-field holiday-actions">
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">Save Holiday</button>
+          @if (editing()) {
+            <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="clearForm()">Cancel</button>
+          }
+        </div>
+      </form>
+    </section>
+    <section class="card holiday-list">
+      <div class="card-header"><h2 class="card-title">Registered Holidays</h2></div>
+      <div class="table-container">
+        <table class="table">
+          <thead><tr><th>Date</th><th>Holiday Name</th><th>Notes</th><th>Actions</th></tr></thead>
+          <tbody>
+            @for (holiday of holidays(); track holiday.date) {
+              <tr>
+                <td>{{ holiday.date | ddmmyyyy }}</td><td>{{ holiday.name }}</td><td>{{ holiday.notes }}</td>
+                <td>
+                  <div class="holiday-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="edit(holiday)">Edit</button>
+                    <button type="button" class="btn btn-danger btn-sm" [disabled]="busy()" (click)="remove(holiday)">Remove</button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr><td colspan="4">{{ busy() ? 'Loading holidays…' : 'No holidays registered.' }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  `,
+  styles: [`
+    .holiday-form { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 1rem; }
+    label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
+    .wide-field { grid-column: 1 / -1; }
+    .holiday-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .holiday-list { margin-top: 1.25rem; }
+    @media (max-width: 560px) { .holiday-form { grid-template-columns: minmax(0, 1fr); } }
+  `]
+})
+export class HolidayMasterComponent implements OnInit {
+  readonly holidays = signal<Holiday[]>([]);
+  readonly editing = signal<string | null>(null);
+  readonly busy = signal(false);
+  readonly error = signal('');
+  readonly success = signal('');
+  draft: Holiday = { date: '', name: '', notes: '' };
+
+  constructor(private api: ApiService, private dialog: DialogService) {}
+
+  ngOnInit(): void {
+    this.load();
+  }
+
+  private load(): void {
+    this.busy.set(true);
+    this.api.getHolidays().subscribe({
+      next: holidays => { this.holidays.set(holidays); this.busy.set(false); },
+      error: () => this.fail('Could not load holidays.')
+    });
+  }
+
+  edit(holiday: Holiday): void {
+    this.editing.set(holiday.date);
+    this.draft = { ...holiday };
+    this.error.set('');
+    this.success.set('');
+  }
+
+  clearForm(): void {
+    this.editing.set(null);
+    this.draft = { date: '', name: '', notes: '' };
+    this.error.set('');
+  }
+
+  save(): void {
+    if (this.busy()) return;
+    this.success.set('');
+    this.error.set('');
+    if (!this.draft.date || !this.draft.name.trim()) {
+      this.fail('Enter the holiday date and name.');
+      return;
+    }
+    this.busy.set(true);
+    this.api.saveHoliday(this.draft, this.editing()).subscribe({
+      next: () => { this.clearForm(); this.success.set('Holiday saved.'); this.load(); },
+      error: err => this.fail(err.error?.message || 'Could not save the holiday.')
+    });
+  }
+
+  async remove(holiday: Holiday): Promise<void> {
+    if (this.busy()) return;
+    const confirmed = await this.dialog.confirm({
+      title: 'Remove Holiday', message: `Remove ${holiday.name} (${holiday.date})?`, confirmText: 'Remove'
+    });
+    if (!confirmed) return;
+    this.busy.set(true);
+    this.error.set('');
+    this.success.set('');
+    this.api.removeHoliday(holiday.date).subscribe({
+      next: () => {
+        if (this.editing() === holiday.date) this.clearForm();
+        this.success.set('Holiday removed.');
+        this.load();
+      },
+      error: () => this.fail('Could not remove the holiday.')
+    });
+  }
+
+  private fail(message: string): void {
+    this.error.set(message);
+    this.busy.set(false);
+  }
+}

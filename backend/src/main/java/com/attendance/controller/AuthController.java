@@ -27,39 +27,25 @@ public class AuthController {
         }
     }
 
-    @PostMapping("/forgot-password")
-    public ResponseEntity<?> forgotPassword(@RequestBody ForgotPasswordRequest request) {
-        try {
-            authService.forgotPassword(request);
-            return ResponseEntity.ok(Map.of("message", "Password reset successfully! You can now sign in with your new password."));
-        } catch (Exception ex) {
-            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
-        }
-    }
-
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
+    public ResponseEntity<?> register(@RequestBody RegisterRequest request,
+                                      @AuthenticationPrincipal UserPrincipal admin) {
         try {
-            authService.register(request);
-            return ResponseEntity.ok(Map.of("message", "Account registered successfully! You can now sign in with your Employee No and password."));
+            authService.register(request, admin.getUsername());
+            return ResponseEntity.ok(Map.of("message", "User account created."));
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }
     }
 
-    @PostMapping("/change-password")
-    public ResponseEntity<?> changePassword(
-            @AuthenticationPrincipal UserPrincipal userPrincipal,
-            @RequestBody ChangePasswordRequest request) {
-        String targetUserId = (userPrincipal != null && userPrincipal.getUserId() != null)
-                ? userPrincipal.getUserId()
-                : request.getUserId();
-        if (targetUserId == null || targetUserId.trim().isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("message", "User ID / Employee No is required"));
-        }
+    public record PasswordReset(String newPassword) {}
+
+    @PutMapping("/users/{userId}/password")
+    public ResponseEntity<?> resetPassword(@PathVariable String userId, @RequestBody PasswordReset request,
+                                           @AuthenticationPrincipal UserPrincipal admin) {
         try {
-            authService.changePassword(targetUserId, request);
-            return ResponseEntity.ok(Map.of("message", "Password changed successfully!"));
+            authService.resetPassword(userId, request.newPassword(), admin.getUsername());
+            return ResponseEntity.ok(Map.of("message", "Password reset."));
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }

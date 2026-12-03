@@ -14,6 +14,7 @@ import com.attendance.service.LeaveService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -140,7 +141,7 @@ public class LeaveController {
         if (!isManagerOrAdmin(userPrincipal)) {
             return Collections.emptyList();
         }
-        return leaveService.getPendingApprovals();
+        return leaveService.getPendingApprovals(userPrincipal.getUsername());
     }
 
     // Pending Resumptions Inbox (for Manager / Admin)
@@ -149,7 +150,7 @@ public class LeaveController {
         if (!isManagerOrAdmin(userPrincipal)) {
             return Collections.emptyList();
         }
-        return leaveService.getPendingResumptions();
+        return leaveService.getPendingResumptions(userPrincipal.getUsername());
     }
 
     // Submit Leave Resumption
@@ -188,6 +189,8 @@ public class LeaveController {
             String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
             TALeaveApply app = leaveService.processResumptionApproval(leaveAppId, req, approverId, approverName);
             return ResponseEntity.ok(app);
+        } catch (AccessDeniedException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }
@@ -212,6 +215,8 @@ public class LeaveController {
             String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
             TALeaveApply app = leaveService.processResumptionApproval(leaveAppId, req, approverId, approverName);
             return ResponseEntity.ok(app);
+        } catch (AccessDeniedException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }
@@ -281,6 +286,8 @@ public class LeaveController {
             String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
             TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);
             return ResponseEntity.ok(app);
+        } catch (AccessDeniedException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }
@@ -304,6 +311,8 @@ public class LeaveController {
             String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
             TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);
             return ResponseEntity.ok(app);
+        } catch (AccessDeniedException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }
@@ -324,6 +333,8 @@ public class LeaveController {
             String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
             TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);
             return ResponseEntity.ok(app);
+        } catch (AccessDeniedException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }

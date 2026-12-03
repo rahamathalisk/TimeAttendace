@@ -126,42 +126,25 @@
   width: 100%;
 }
 
-.process-controls {
-  display: flex;
-  align-items: flex-end;
-  gap: 1rem;
-  flex-wrap: wrap;
+.device-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 42rem);
 
-  .form-group {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    flex: 1 1 200px;
-    min-width: 0;
-
-    label {
-      font-size: 0.825rem;
-      color: #334155;
-      font-weight: 500;
-    }
-
-    input {
-      width: 100%;
-      padding: 0.65rem 0.85rem;
-      background: #ffffff;
-      border: 1px solid #cbd5e1;
-      border-radius: 0.5rem;
-      color: #0f172a;
-      font-size: 0.875rem;
-    }
+  @media (max-width: 760px) {
+    grid-template-columns: minmax(0, 1fr);
   }
+}
 
-  @media (max-width: 640px) {
-    flex-direction: column;
-    align-items: stretch;
+.device-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.25fr);
+  gap: 0.6rem;
 
-    .btn {
-      width: 100%;
+  @media (max-width: 520px) {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    .device-reset-reason {
+      grid-column: 1 / -1;
     }
   }
 }

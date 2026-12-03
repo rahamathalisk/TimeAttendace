@@ -1,7 +1,8 @@
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { UserRoleItem } from '../../core/models/models';
@@ -38,6 +39,8 @@ export class RolesComponent implements OnInit {
   errorMessage = signal<string>('');
   successMessage = signal<string>('');
   modalError = signal<string>('');
+  accountDialog = signal<'register' | 'password' | null>(null);
+  accountForm = { empNo: '', userId: '', name: '', email: '', mobile: '', password: '', confirmPassword: '' };
 
   // Distinct departments from loaded users for filter dropdown
   departmentsList = computed(() => {
@@ -77,11 +80,82 @@ export class RolesComponent implements OnInit {
 
   constructor(
     private apiService: ApiService,
-    public authService: AuthService
+    public authService: AuthService,
+    private route: ActivatedRoute,
+    private router: Router,
+    private changeDetector: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
     this.loadAllRoles();
+    this.route.queryParamMap.subscribe(params => {
+      const action = params.get('action');
+      if (action === 'register' || action === 'password') this.openAccountDialog(action);
+      else if (action === 'role') this.openAssignModal();
+      else return;
+      void this.router.navigate([], {
+        relativeTo: this.route, queryParams: { action: null }, queryParamsHandling: 'merge', replaceUrl: true
+      });
+    });
+  }
+
+  openAccountDialog(action: 'register' | 'password', userId = ''): void {
+    this.closeModal();
+    this.accountForm = { empNo: '', userId, name: '', email: '', mobile: '', password: '', confirmPassword: '' };
+    this.successMessage.set('');
+    this.accountDialog.set(action);
+  }
+
+  closeAccountDialog(): void {
+    if (this.isSaving()) return;
+    this.accountDialog.set(null);
+    this.accountForm.password = '';
+    this.accountForm.confirmPassword = '';
+    this.modalError.set('');
+  }
+
+  prefillEmployee(): void {
+    const empNo = this.accountForm.empNo.trim();
+    if (!empNo) return;
+    this.authService.validateEmpForRegistration(empNo).subscribe(result => {
+      if (this.accountDialog() !== 'register' || this.accountForm.empNo.trim() !== empNo) return;
+      if (!this.accountForm.name) this.accountForm.name = result.empName || '';
+      if (!this.accountForm.email) this.accountForm.email = result.email || '';
+      if (!this.accountForm.mobile) this.accountForm.mobile = result.mobile || '';
+      this.modalError.set(result.alreadyRegistered ? 'An account already exists. Use Change / Reset Password.' : '');
+      this.changeDetector.markForCheck();
+    });
+  }
+
+  saveAccount(): void {
+    const mode = this.accountDialog();
+    const { empNo, userId, name, email, mobile, password, confirmPassword } = this.accountForm;
+    if (!mode || this.isSaving()) return;
+    if (mode === 'register' ? !empNo.trim() || !name.trim() : !userId) {
+      this.modalError.set(mode === 'register' ? 'Enter the employee number and full name.' : 'Select a user.');
+      return;
+    }
+    if (password.trim().length < 6 || password !== confirmPassword) {
+      this.modalError.set('Enter matching passwords of at least 6 characters.');
+      return;
+    }
+    this.isSaving.set(true);
+    this.modalError.set('');
+    const operation = mode === 'register'
+      ? this.authService.register({ empNo, userId, name, email: email || undefined, mobile: mobile || undefined, password })
+      : this.authService.resetPassword(userId, password);
+    operation.subscribe({
+      next: result => {
+        this.isSaving.set(false);
+        this.closeAccountDialog();
+        this.successMessage.set(result.message);
+        this.loadAllRoles();
+      },
+      error: err => {
+        this.isSaving.set(false);
+        this.modalError.set(err.error?.message || 'Could not save the user account.');
+      }
+    });
   }
 
   loadAllRoles(): void {

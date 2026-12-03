@@ -4,8 +4,10 @@ import { LoginComponent } from './components/login/login.component';
 import { LayoutComponent } from './components/layout/layout.component';
 import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { MastersComponent } from './components/masters/masters.component';
+import { HolidayMasterComponent } from './components/masters/holiday-master.component';
 import { AttendanceComponent } from './components/attendance/attendance.component';
 import { LeaveComponent } from './components/leave/leave.component';
+import { LeaveWorkflowComponent } from './components/leave/leave-workflow.component';
 import { ReportsComponent } from './components/reports/reports.component';
 import { RolesComponent } from './components/roles/roles.component';
 import { authGuard, adminGuard, adminOrManagerGuard } from './core/guards/auth.guard';
@@ -43,14 +45,25 @@ export const routes: Routes = [
         title: 'Master Setup — Union of Automobile Agents'
       },
       {
-        path: 'roles',
+        path: 'holiday-master',
+        component: HolidayMasterComponent,
+        canActivate: [adminGuard],
+        title: 'Holiday Master'
+      },
+      {
+        path: 'users',
         component: RolesComponent,
         canActivate: [adminGuard],
-        title: 'Master Setup — Assign Role'
+        title: 'User Management'
+      },
+      {
+        path: 'roles',
+        redirectTo: 'users',
+        pathMatch: 'full'
       },
       {
         path: 'assign-role',
-        redirectTo: 'roles',
+        redirectTo: 'users',
         pathMatch: 'full'
       },
       {
@@ -63,6 +76,12 @@ export const routes: Routes = [
         path: 'leave',
         component: LeaveComponent,
         title: 'Leave Administration — Union of Automobile Agents'
+      },
+      {
+        path: 'leave-workflow',
+        component: LeaveWorkflowComponent,
+        canActivate: [adminGuard],
+        title: 'Leave Approval Hierarchy'
       },
       {
         path: 'reports',

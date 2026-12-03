@@ -366,10 +366,14 @@ public class TAEmployee implements Serializable {
     }
 
     public void setPhotoBase64(String base64) {
-        if (base64 == null || base64.trim().isEmpty()) {
+        if (base64 == null) {
             return;
         }
         String clean = base64.trim();
+        if (clean.isEmpty()) {
+            this.photo = new byte[0];
+            return;
+        }
         int commaIdx = clean.indexOf(',');
         if (commaIdx >= 0) {
             clean = clean.substring(commaIdx + 1);

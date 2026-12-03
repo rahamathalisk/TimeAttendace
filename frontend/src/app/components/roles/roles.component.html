@@ -2,10 +2,16 @@
   <!-- Header -->
   <div class="page-header">
     <div>
-      <h1 class="page-title">Master Setup — Assign Role</h1>
+      <h1 class="page-title">User Management</h1>
     </div>
     <div class="header-actions">
-      <button class="btn btn-primary" (click)="openAssignModal()" id="btn-assign-role">
+      <button class="btn btn-primary" type="button" (click)="openAccountDialog('register')">
+        <i class="pi pi-user-plus"></i> Register New User
+      </button>
+      <button class="btn btn-secondary" type="button" (click)="openAccountDialog('password')">
+        <i class="pi pi-key"></i> Change / Reset Password
+      </button>
+      <button class="btn btn-secondary" (click)="openAssignModal()" id="btn-assign-role">
         <i class="pi pi-plus"></i>
         <span>Assign Role</span>
       </button>
@@ -147,6 +153,11 @@
                 </td>
                 <td style="text-align: center;">
                   <div class="action-buttons">
+                    <button class="btn-icon" type="button" title="Reset Password"
+                      [attr.aria-label]="'Reset password for ' + user.userId"
+                      (click)="openAccountDialog('password', user.userId)">
+                      <i class="pi pi-key"></i>
+                    </button>
                     <button
                       class="btn-icon btn-edit"
                       title="Edit Role"
@@ -163,6 +174,80 @@
       </table>
     </div>
   </div>
+
+  @if (accountDialog(); as mode) {
+    <div class="modal-backdrop" (click)="closeAccountDialog()">
+      <form class="modal-card" (ngSubmit)="saveAccount()" (click)="$event.stopPropagation()">
+        <div class="modal-header">
+          <h3>{{ mode === 'register' ? 'Register New User' : 'Change / Reset Password' }}</h3>
+          <button class="close-btn" type="button" aria-label="Close" (click)="closeAccountDialog()">
+            <i class="pi pi-times"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          @if (modalError()) { <p class="modal-alert error" role="alert">{{ modalError() }}</p> }
+          <div class="modal-emp-form">
+            @if (mode === 'register') {
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="account-emp-no">Employee Number</label>
+                  <input id="account-emp-no" name="empNo" [(ngModel)]="accountForm.empNo" maxlength="10"
+                    (blur)="prefillEmployee()" required />
+                </div>
+                <div class="form-group">
+                  <label for="account-user-id">User ID</label>
+                  <input id="account-user-id" name="userId" [(ngModel)]="accountForm.userId" maxlength="50"
+                    placeholder="Defaults to employee number" autocomplete="off" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="account-name">Full Name</label>
+                <input id="account-name" name="name" [(ngModel)]="accountForm.name" maxlength="100" required />
+              </div>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="account-email">Email</label>
+                  <input id="account-email" name="email" type="email" [(ngModel)]="accountForm.email" maxlength="60" />
+                </div>
+                <div class="form-group">
+                  <label for="account-mobile">Mobile</label>
+                  <input id="account-mobile" name="mobile" type="tel" [(ngModel)]="accountForm.mobile" />
+                </div>
+              </div>
+            } @else {
+              <div class="form-group">
+                <label for="password-user">User</label>
+                <select id="password-user" name="target" [(ngModel)]="accountForm.userId" required>
+                  <option value="">Select a user</option>
+                  @for (user of allUsers(); track user.userId) {
+                    <option [value]="user.userId">{{ user.empName }} ({{ user.userId }})</option>
+                  }
+                </select>
+              </div>
+            }
+            <div class="form-row">
+              <div class="form-group">
+                <label for="account-password">New Password</label>
+                <input id="account-password" name="password" type="password" [(ngModel)]="accountForm.password"
+                  minlength="6" autocomplete="new-password" required />
+              </div>
+              <div class="form-group">
+                <label for="account-confirm-password">Confirm Password</label>
+                <input id="account-confirm-password" name="confirmPassword" type="password"
+                  [(ngModel)]="accountForm.confirmPassword" minlength="6" autocomplete="new-password" required />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" type="button" [disabled]="isSaving()" (click)="closeAccountDialog()">Cancel</button>
+          <button class="btn btn-primary" type="submit" [disabled]="isSaving()">
+            {{ mode === 'register' ? 'Create User' : 'Reset Password' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  }
 
   <!-- ASSIGN / EDIT ROLE MODAL (Matching Employee Master Modal) -->
   @if (showModal()) {
@@ -197,6 +282,7 @@
                   (ngModelChange)="onModalEmployeeSelect($event)"
                   [disabled]="isEditFromRow()"
                 >
+                  <option value="">Select a user</option>
                   @for (u of allUsers(); track u.empNo) {
                     <option [value]="u.empNo">{{ u.empNo }} - {{ u.empName }}</option>
                   }

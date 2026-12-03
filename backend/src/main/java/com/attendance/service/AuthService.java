@@ -9,6 +9,7 @@ import com.attendance.security.JwtTokenProvider;
 import com.attendance.security.LegacyPasswordEncoder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
 import java.util.Optional;
@@ -101,60 +102,8 @@ public class AuthService {
         );
     }
 
-    public void forgotPassword(ForgotPasswordRequest req) {
-        if (req.getUserId() == null || req.getUserId().trim().isEmpty()) {
-            throw new RuntimeException("User ID / Employee No is required");
-        }
-        if (req.getEmailOrMobile() == null || req.getEmailOrMobile().trim().isEmpty()) {
-            throw new RuntimeException("Registered Email or Mobile number is required for verification");
-        }
-        if (req.getNewPassword() == null || req.getNewPassword().trim().length() < 6) {
-            throw new RuntimeException("New password must be at least 6 characters");
-        }
-
-        String uid = req.getUserId().trim();
-        TAAppReg appReg = appRegRepository.findByUserId(uid)
-                .or(() -> appRegRepository.findByEmpNo(uid))
-                .orElseThrow(() -> new RuntimeException("No account found for User ID / Employee #" + uid));
-
-        String inputVerification = req.getEmailOrMobile().trim().toLowerCase();
-        String cleanInputDigits = inputVerification.replaceAll("[^0-9]", "");
-        boolean verified = false;
-
-        // Check appReg email & mobile
-        if (appReg.getEmail() != null && appReg.getEmail().trim().equalsIgnoreCase(inputVerification)) {
-            verified = true;
-        }
-        if (!cleanInputDigits.isEmpty() && appReg.getMobile() != null && String.valueOf(appReg.getMobile()).contains(cleanInputDigits)) {
-            verified = true;
-        }
-
-        // Also check linked employee record
-        if (!verified && appReg.getEmpNo() != null) {
-            Optional<TAEmployee> empOpt = employeeRepository.findByEmpNo(appReg.getEmpNo());
-            if (empOpt.isPresent()) {
-                TAEmployee emp = empOpt.get();
-                if (emp.getEmail() != null && emp.getEmail().trim().equalsIgnoreCase(inputVerification)) {
-                    verified = true;
-                }
-                if (!cleanInputDigits.isEmpty() && emp.getMobile() != null && String.valueOf(emp.getMobile()).contains(cleanInputDigits)) {
-                    verified = true;
-                }
-            }
-        }
-
-        if (!verified) {
-            throw new RuntimeException("Verification failed: The provided email or mobile does not match our records.");
-        }
-
-        String encoded = passwordEncoder.encodeWithSalt(req.getNewPassword().trim(), appReg.getUserId());
-        appReg.setPassword(encoded);
-        appReg.setUpdBy("FORGOT_PASSWORD");
-        appReg.setUpdDt(new Date());
-        appRegRepository.save(appReg);
-    }
-
-    public void register(RegisterRequest req) {
+    @Transactional
+    public void register(RegisterRequest req, String adminUser) {
         if (req.getEmpNo() == null || req.getEmpNo().trim().isEmpty()) {
             throw new RuntimeException("Employee Number is required");
         }
@@ -169,15 +118,14 @@ public class AuthService {
         String chosenUserId = (req.getUserId() != null && !req.getUserId().trim().isEmpty()) ? req.getUserId().trim() : empNo;
         String name = req.getName().trim();
 
-        // Check if an account already exists and whether it was only system-provisioned
-        Optional<TAAppReg> existingByEmp = appRegRepository.findByEmpNo(empNo);
-        Optional<TAAppReg> existingByUid = appRegRepository.findByUserId(chosenUserId);
-
-        if (existingByUid.isPresent() && !"SYSTEM".equalsIgnoreCase(existingByUid.get().getCreBy())) {
-            throw new RuntimeException("User ID '" + chosenUserId + "' is already registered. Please sign in or use Forgot Password.");
+        if (empNo.length() > 10 || chosenUserId.length() > 50 || chosenUserId.contains("/")) {
+            throw new IllegalArgumentException("Enter an employee number up to 10 characters and a user ID up to 50 characters without slashes.");
         }
-        if (existingByEmp.isPresent() && !"SYSTEM".equalsIgnoreCase(existingByEmp.get().getCreBy())) {
-            throw new RuntimeException("An account already exists for Employee #" + empNo + ". Please sign in or use Forgot Password.");
+        if (appRegRepository.findByUserId(chosenUserId).isPresent()) {
+            throw new IllegalArgumentException("That user ID already exists.");
+        }
+        if (appRegRepository.findByEmpNo(empNo).isPresent()) {
+            throw new IllegalArgumentException("An account already exists for this employee. Use Reset Password to update it.");
         }
 
         // Check or create employee in ta_employee
@@ -205,17 +153,12 @@ public class AuthService {
             emp.setStatus("A");
             emp.setCntryCd(1);
             emp.setCompCode(1);
-            emp.setCreBy("SELF_REGISTER");
+            emp.setCreBy(adminUser);
             emp.setCreDate(new Date());
             employeeRepository.save(emp);
         }
 
-        // Create or update TAAppReg
-        TAAppReg appReg = existingByEmp.orElseGet(() -> existingByUid.orElse(new TAAppReg()));
-        if (appReg.getUserId() != null && !appReg.getUserId().equalsIgnoreCase(chosenUserId)) {
-            appRegRepository.delete(appReg);
-            appReg = new TAAppReg();
-        }
+        TAAppReg appReg = new TAAppReg();
         appReg.setUserId(chosenUserId);
         appReg.setEmpNo(empNo);
         appReg.setName(name);
@@ -228,7 +171,7 @@ public class AuthService {
         appReg.setCntryCd(1);
         appReg.setCompCd(1);
         appReg.setPassword(passwordEncoder.encodeWithSalt(req.getPassword().trim(), chosenUserId));
-        appReg.setCreBy("SELF_REGISTER");
+        appReg.setCreBy(adminUser);
         appReg.setCreDt(new Date());
         appRegRepository.save(appReg);
     }
@@ -242,7 +185,7 @@ public class AuthService {
         String key = empNo.trim();
         Optional<TAEmployee> empOpt = employeeRepository.findByEmpNo(key);
         Optional<TAAppReg> regOpt = appRegRepository.findByEmpNo(key);
-        boolean alreadyRegistered = regOpt.isPresent() && !"SYSTEM".equalsIgnoreCase(regOpt.get().getCreBy());
+        boolean alreadyRegistered = regOpt.isPresent();
         res.put("alreadyRegistered", alreadyRegistered);
         if (empOpt.isPresent()) {
             TAEmployee emp = empOpt.get();
@@ -259,34 +202,17 @@ public class AuthService {
         return res;
     }
 
-    public void changePassword(String userId, ChangePasswordRequest req) {
-        if (userId == null || userId.trim().isEmpty()) {
-            throw new RuntimeException("User ID / Employee No is required.");
+    @Transactional
+    public void resetPassword(String userId, String newPassword, String adminUser) {
+        if (newPassword == null || newPassword.trim().length() < 6) {
+            throw new IllegalArgumentException("New password must be at least 6 characters.");
         }
-        if (req.getCurrentPassword() == null || req.getCurrentPassword().trim().isEmpty()) {
-            throw new RuntimeException("Current password is required");
-        }
-        if (req.getNewPassword() == null || req.getNewPassword().trim().length() < 6) {
-            throw new RuntimeException("New password must be at least 6 characters");
-        }
-        if (req.getCurrentPassword().trim().equals(req.getNewPassword().trim())) {
-            throw new RuntimeException("New password cannot be the same as your current password");
-        }
-
-        String uid = userId.trim();
-        TAAppReg appReg = appRegRepository.findByUserId(uid)
-                .or(() -> appRegRepository.findByEmpNo(uid))
-                .orElseThrow(() -> new RuntimeException("User account not found for: " + uid));
-
-        if (!passwordEncoder.matchesWithSalt(req.getCurrentPassword().trim(), appReg.getPassword(), appReg.getUserId())) {
-            throw new RuntimeException("Current password does not match");
-        }
-
-        String encoded = passwordEncoder.encodeWithSalt(req.getNewPassword().trim(), appReg.getUserId());
-        appReg.setPassword(encoded);
-        appReg.setUpdBy(appReg.getUserId());
-        appReg.setUpdDt(new Date());
-        appRegRepository.save(appReg);
+        TAAppReg account = appRegRepository.findByUserId(userId)
+                .orElseThrow(() -> new IllegalArgumentException("User account not found."));
+        account.setPassword(passwordEncoder.encodeWithSalt(newPassword.trim(), account.getUserId()));
+        account.setUpdBy(adminUser);
+        account.setUpdDt(new Date());
+        appRegRepository.save(account);
     }
 
     private Integer parseInteger(String s) {

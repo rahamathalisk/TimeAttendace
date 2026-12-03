@@ -30,6 +30,10 @@
     </div>
   }
 
+  @if (saveSuccess() && !showModal()) {
+    <div class="modal-alert success" role="status">{{ saveSuccess() }}</div>
+  }
+
   <!-- Tab Content Card -->
   <div class="card">
 
@@ -101,6 +105,7 @@
             <tr>
               <th style="width: 50px;">Sr.No</th>
               <th>Emp No</th>
+              <th>Update</th>
               <th>Employee Name</th>
               <th>Designation</th>
               <th>Nationality</th>
@@ -118,7 +123,7 @@
           <tbody>
             @if (filteredEmployees().length === 0) {
               <tr>
-                <td colspan="14" class="text-center text-muted empty-table-cell">
+                <td colspan="15" class="text-center text-muted empty-table-cell">
                   No employee records found matching current filters.
                 </td>
               </tr>
@@ -137,6 +142,13 @@
                       }
                       <code>{{ emp.empNo }}</code>
                     </div>
+                  </td>
+                  <td>
+                    <button type="button" class="btn btn-secondary btn-sm btn-edit" title="Edit Employee"
+                      [attr.aria-label]="'Update employee ' + emp.empNo" (click)="openEditModal(emp)">
+                      <i class="pi pi-pencil" aria-hidden="true"></i>
+                      Update
+                    </button>
                   </td>
                   <td>
                     <div class="emp-names-cell">
@@ -200,9 +212,6 @@
                   </td>
                   <td style="text-align: center;">
                     <div class="action-buttons">
-                      <button class="btn-icon btn-edit" title="Edit Employee" (click)="openEditModal(emp)">
-                        <i class="pi pi-pencil"></i>
-                      </button>
                       <button class="btn-icon btn-delete" title="Delete Employee" (click)="deleteItem('employees', emp)">
                         <i class="pi pi-trash"></i>
                       </button>
@@ -755,7 +764,7 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Department <span class="required">*</span></label>
+                  <label>Department <span class="required" [hidden]="isEditMode()">*</span></label>
                   <select [(ngModel)]="newEmp.deptCode" (ngModelChange)="onDeptChangedInModal()">
                     @for (d of departments(); track d.deptCode) {
                       <option [ngValue]="d.deptCode">{{ d.deptName }}</option>
@@ -763,7 +772,7 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Location <span class="required">*</span></label>
+                  <label>Location <span class="required" [hidden]="isEditMode()">*</span></label>
                   <select [(ngModel)]="newEmp.locCode">
                     @for (l of getDeptLocationsFor(newEmp.deptCode); track l.locCode) {
                       <option [ngValue]="l.locCode">{{ l.locDesc || l.locName }}</option>
@@ -774,7 +783,7 @@
 
               <div class="form-row">
                 <div class="form-group">
-                  <label>Designation <span class="required">*</span></label>
+                  <label>Designation <span class="required" [hidden]="isEditMode()">*</span></label>
                   <select [(ngModel)]="newEmp.desigCode">
                     <option value="">-- Select Designation --</option>
                     @for (desig of designations(); track desig.desgCode) {
@@ -786,7 +795,7 @@
                   <label>Shift Group</label>
                   <select [(ngModel)]="newEmp.shiftGrp">
                     @for (sg of shiftGroups(); track sg.parmCd) {
-                      <option [ngValue]="sg.parmCd">{{ sg.lngDesc || sg.paraDesc }}</option>
+                      <option [value]="sg.parmCd">{{ sg.lngDesc || sg.paraDesc }}</option>
                     }
                   </select>
                 </div>
@@ -799,7 +808,7 @@
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label>Nationality <span class="required">*</span></label>
+                  <label>Nationality <span class="required" [hidden]="isEditMode()">*</span></label>
                   <select [(ngModel)]="newEmp.nationality">
                     <option value="">-- Select Nationality --</option>
                     @for (nat of nationalities(); track nat.natCode) {
@@ -808,8 +817,8 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Joining Date <span class="required">*</span></label>
-                  <input type="date" [(ngModel)]="newEmp.doj" required />
+                  <label>Joining Date <span class="required" [hidden]="isEditMode()">*</span></label>
+                  <input type="date" [(ngModel)]="newEmp.doj" [required]="!isEditMode()" />
                 </div>
                 <div class="form-group">
                   <label>Date of Birth</label>
@@ -851,7 +860,7 @@
                 <div class="photo-preview-box">
                   @if (newEmp.photo) {
                     <img [src]="newEmp.photo" alt="Employee Photo" class="modal-photo-preview" />
-                    <button type="button" class="btn btn-xs btn-danger remove-photo-btn" (click)="removePhoto()">
+                    <button type="button" class="btn btn-xs btn-danger remove-photo-btn" (click)="removePhoto(photoInput)">
                       <i class="pi pi-trash"></i> Remove
                     </button>
                   } @else {
@@ -862,8 +871,8 @@
                   }
                 </div>
                 <div class="photo-input-group">
-                  <input type="file" (change)="onPhotoSelected($event)" accept="image/png, image/jpeg" id="photo-upload-input" />
-                  <small class="text-muted">Allowed types: PNG, JPG (Max 2MB)</small>
+                  <input #photoInput type="file" (change)="onPhotoSelected(photoInput)" accept="image/png, image/jpeg" id="photo-upload-input" />
+                  <small class="text-muted">PNG or JPG, up to {{ maxEmployeePhotoBytes | number }} bytes</small>
                 </div>
               </div>
             </div>

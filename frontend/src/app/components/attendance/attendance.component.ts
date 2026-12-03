@@ -3,13 +3,13 @@ import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
 import { Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DialogService } from '../../core/services/dialog.service';
 import { AttendanceEntry, Department, Employee } from '../../core/models/models';
 
-export type AttendanceView = 'adjustments' | 'devices' | 'process';
+export type AttendanceView = 'adjustments' | 'devices';
 
 @Component({
   selector: 'app-attendance',
@@ -28,8 +28,6 @@ export class AttendanceComponent implements OnInit {
   isSubmitting = signal<boolean>(false);
   successMessage = signal<string>('');
   errorMessage = signal<string>('');
-  calcMessage = signal<string>('');
-  calcError = signal<string>('');
 
   // Form Model (matching legacy emp-in-out.xhtml)
   selectedEmpNo = '';
@@ -45,13 +43,10 @@ export class AttendanceComponent implements OnInit {
   deviceSearchEmpNo = '';
   deviceResetReason = '';
 
-  // Process Daily date
-  processDate = this.getLocalDateStr();
-  isProcessing = signal<boolean>(false);
-
   constructor(
     private apiService: ApiService,
     private route: ActivatedRoute,
+    private router: Router,
     private dialogService: DialogService,
     private authService: AuthService
   ) {}
@@ -65,9 +60,12 @@ export class AttendanceComponent implements OnInit {
 
   ngOnInit(): void {
     this.route.queryParams.subscribe(params => {
-      const v = params['view'] as AttendanceView | undefined;
-      const admin = this.authService.isFullAdmin();
-      this.activeView.set(v === 'process' || !admin ? 'process' : v === 'devices' ? 'devices' : 'adjustments');
+      const view = params['view'];
+      if (view === 'process' || !this.authService.isFullAdmin()) {
+        void this.router.navigateByUrl('/reports', { replaceUrl: true });
+        return;
+      }
+      this.activeView.set(view === 'devices' ? 'devices' : 'adjustments');
     });
     if (this.authService.isFullAdmin()) {
       this.loadData();
@@ -197,27 +195,6 @@ export class AttendanceComponent implements OnInit {
       },
       error: (err) => {
         this.errorMessage.set(err?.error?.message || 'Failed to delete adjustment entry.');
-      }
-    });
-  }
-
-  runDailyProcess(): void {
-    this.calcMessage.set('');
-    this.calcError.set('');
-    if (!this.processDate) {
-      this.calcError.set('Select the attendance calculation date.');
-      return;
-    }
-    this.isProcessing.set(true);
-    this.apiService.processDailyAttendance(this.processDate).subscribe({
-      next: (res) => {
-        this.isProcessing.set(false);
-        this.calcMessage.set(res.message || 'Daily attendance calculation completed successfully!');
-        setTimeout(() => this.calcMessage.set(''), 5000);
-      },
-      error: (err) => {
-        this.isProcessing.set(false);
-        this.calcError.set(err.error?.message || 'Daily attendance calculation failed.');
       }
     });
   }

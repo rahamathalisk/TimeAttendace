@@ -68,7 +68,10 @@ public class SecurityConfig {
                 })
             )
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/**").permitAll()
+                .requestMatchers("/api/auth/login").permitAll()
+                .requestMatchers("/api/auth/register", "/api/auth/validate-emp/**",
+                        "/api/auth/users/*/password").hasRole("ADMIN")
+                .requestMatchers("/api/auth/forgot-password", "/api/auth/change-password").denyAll()
                 .requestMatchers("/api/public/**").permitAll()
                 .requestMatchers("/favicon.ico", "/favicon.png", "/app-icon.png").permitAll()
                 .requestMatchers("/error").permitAll()

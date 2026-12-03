@@ -8,6 +8,15 @@ import java.util.Date;
 @Entity
 @Table(name = "ta_leave_apply")
 public class TALeaveApply implements Serializable {
+    @Transient
+    private Integer workflowStep;
+    @Transient
+    private Integer workflowStepCount;
+
+    public Integer getWorkflowStep() { return workflowStep; }
+    public void setWorkflowStep(Integer workflowStep) { this.workflowStep = workflowStep; }
+    public Integer getWorkflowStepCount() { return workflowStepCount; }
+    public void setWorkflowStepCount(Integer workflowStepCount) { this.workflowStepCount = workflowStepCount; }
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

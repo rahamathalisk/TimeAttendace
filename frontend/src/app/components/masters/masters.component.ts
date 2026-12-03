@@ -1,6 +1,6 @@
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { anyToIso, toLocalIso } from '../../core/date/date-format';
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -29,6 +29,7 @@ type MasterTab = 'employees' | 'departments' | 'companies' | 'locations' | 'dept
   styleUrls: ['./masters.component.scss']
 })
 export class MastersComponent implements OnInit {
+  readonly maxEmployeePhotoBytes = 65_535;
   activeTab = signal<MasterTab>('employees');
   isLoading = signal<boolean>(false);
   filterSearch = signal<string>('');
@@ -117,7 +118,8 @@ export class MastersComponent implements OnInit {
   constructor(
     private apiService: ApiService,
     private route: ActivatedRoute,
-    private dialogService: DialogService
+    private dialogService: DialogService,
+    private changeDetector: ChangeDetectorRef
   ) { }
 
   ngOnInit(): void {
@@ -249,22 +251,27 @@ export class MastersComponent implements OnInit {
   }
 
   // Photo handling
-  onPhotoSelected(event: any): void {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        this.saveError.set('Photo size must not exceed 2MB.');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = () => {
-        this.newEmp.photo = reader.result as string;
-      };
-      reader.readAsDataURL(file);
+  onPhotoSelected(input: HTMLInputElement): void {
+    const file = input.files?.[0];
+    if (!file) return;
+    if (file.size > this.maxEmployeePhotoBytes) {
+      this.saveError.set('Photo size must not exceed 65,535 bytes.');
+      input.value = '';
+      return;
     }
+    const employee = this.newEmp;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (!this.showModal() || this.newEmp !== employee || input.files?.[0] !== file) return;
+      employee.photo = String(reader.result);
+      this.saveError.set('');
+      this.changeDetector.markForCheck();
+    };
+    reader.readAsDataURL(file);
   }
 
-  removePhoto(): void {
+  removePhoto(input: HTMLInputElement): void {
+    input.value = '';
     this.newEmp.photo = '';
     this.newEmp.photoBase64 = '';
   }
@@ -390,17 +397,15 @@ export class MastersComponent implements OnInit {
       this.modalTitle.set('Edit Employee ' + item.empNo);
       this.newEmp = {
         ...item,
-        compCode: item.compCode || item.compCd || 1,
+        compCode: item.compCode ?? item.compCd ?? 1,
         doj: this.formatDateForInput(item.doj || item.joiningDate),
         dob: this.formatDateForInput(item.dob),
         terminateDate: this.formatDateForInput(item.terminateDate),
-        mobile: item.mobile || (item.mobileNo ? parseInt(item.mobileNo, 10) : undefined),
-        email: item.email || item.emailId || '',
-        jrsrInd: item.jrsrInd || 'J',
-        shiftGrp: item.shiftGrp || item.shiftGrpCd || 1,
+        mobile: item.mobile ?? (item.mobileNo ? parseInt(item.mobileNo, 10) : undefined),
+        email: item.email ?? item.emailId,
+        shiftGrp: item.shiftGrp ?? item.shiftGrpCd,
         photo: item.photoBase64 || item.photo || '',
-        status: item.status || 'A',
-        gender: item.gender || 'M'
+        status: item.status || 'A'
       };
     } else if (tab === 'companies') {
       this.modalTitle.set('Edit Company #' + item.compCd);
@@ -459,7 +464,6 @@ export class MastersComponent implements OnInit {
       // TypeError, which silently aborted Save with no message at all.
       this.newEmp.empNo = String(this.newEmp.empNo ?? '');
       this.newEmp.empName = String(this.newEmp.empName ?? '');
-      // Mandatory field validation matching JSF checkEmployeeMandatory
       if (!this.newEmp.empNo || !this.newEmp.empNo.trim()) {
         this.saveError.set('Employee Number is required.');
         return;
@@ -468,42 +472,42 @@ export class MastersComponent implements OnInit {
         this.saveError.set('Employee Name is required.');
         return;
       }
-      if (!this.newEmp.deptCode) {
-        this.saveError.set('Please select a Department.');
-        return;
-      }
-      if (!this.newEmp.locCode) {
-        this.saveError.set('Please select a Location.');
-        return;
-      }
-      if (!this.newEmp.desigCode) {
-        this.saveError.set('Please select a Designation.');
-        return;
-      }
-      if (!this.newEmp.nationality) {
-        this.saveError.set('Please select a Nationality.');
-        return;
-      }
-      if (!this.newEmp.doj) {
-        this.saveError.set('Please enter Joining Date.');
-        return;
+      const isUpdate = this.isEditMode();
+      // Legacy records can have missing values that are required for new employees.
+      if (!isUpdate) {
+        const requiredFields: [unknown, string][] = [
+          [this.newEmp.deptCode, 'Please select a Department.'],
+          [this.newEmp.locCode, 'Please select a Location.'],
+          [this.newEmp.desigCode, 'Please select a Designation.'],
+          [this.newEmp.nationality, 'Please select a Nationality.'],
+          [this.newEmp.doj, 'Please enter Joining Date.']
+        ];
+        const missingField = requiredFields.find(([value]) => !value);
+        if (missingField) {
+          this.saveError.set(missingField[1]);
+          return;
+        }
       }
 
-      const photoVal = this.newEmp.photo || this.newEmp.photoBase64 || '';
+      const photoVal = this.newEmp.photo || this.newEmp.photoBase64;
       const payload: Partial<Employee> = {
         ...this.newEmp,
         empNo: this.newEmp.empNo.trim(),
         empName: this.newEmp.empName.trim(),
-        compCode: this.newEmp.compCode || 1,
-        shiftGrp: this.newEmp.shiftGrp ? Number(this.newEmp.shiftGrp) : 1,
+        compCode: this.newEmp.compCode ?? 1,
+        shiftGrp: this.newEmp.shiftGrp == null ? undefined : Number(this.newEmp.shiftGrp),
+        shiftGrpCd: undefined,
         photo: undefined,
-        photoBase64: photoVal || undefined,
-        cntryCd: 1
+        photoBase64: photoVal ?? undefined,
+        cntryCd: this.newEmp.cntryCd ?? 1
       };
 
       this.apiService.saveEmployee(payload).subscribe({
-        next: () => {
+        next: (saved) => {
           this.closeModal();
+          if (isUpdate) {
+            this.saveSuccess.set(`Employee ${saved.empNo} updated.`);
+          }
           this.apiService.getEmployees().subscribe(d => this.employees.set(d));
           this.apiService.getShifts().subscribe(d => this.shifts.set(d));
         },
