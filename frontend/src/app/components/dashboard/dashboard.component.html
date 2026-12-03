@@ -116,11 +116,12 @@
                   <td class="font-medium text-main">{{ dept.deptName }}</td>
                   <td><span class="badge badge-secondary">{{ dept.totalEmployees }}</span></td>
                   <td><span class="badge badge-success">{{ dept.presentCount }}</span></td>
-                  <td><span class="badge badge-warning">{{ dept.leaveCount }}</span></td>
+                  <td><span class="badge badge-warning">{{ dept.onLeaveCount }}</span></td>
                   <td><span class="badge badge-danger">{{ dept.absentCount }}</span></td>
                   <td class="progress-col">
                     <div class="progress-wrapper">
-                      <div class="progress-bar-bg">
+                      <div class="progress-bar-bg" role="progressbar" [attr.aria-label]="dept.deptName + ' attendance'"
+                        [attr.aria-valuenow]="dept.presentPercent" aria-valuemin="0" aria-valuemax="100">
                         <div
                           class="progress-bar-fill"
                           [style.width.%]="dept.presentPercent"

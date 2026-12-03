@@ -225,9 +225,8 @@ export interface LiveDeptStatus {
   deptName: string;
   totalEmployees: number;
   presentCount: number;
-  leaveCount: number;
+  onLeaveCount: number;
   absentCount: number;
-  presentPercent: number;
 }
 
 export interface LeaveType {

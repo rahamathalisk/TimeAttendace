@@ -15,7 +15,7 @@ import { LiveDeptStatus } from '../../core/models/models';
   styleUrls: ['./dashboard.component.scss']
 })
 export class DashboardComponent implements OnInit {
-  deptStatuses = signal<LiveDeptStatus[]>([]);
+  deptStatuses = signal<(LiveDeptStatus & { presentPercent: number })[]>([]);
   isLoading = signal<boolean>(true);
 
   // Active Date Filter (Defaults to today in local YYYY-MM-DD)
@@ -73,7 +73,10 @@ export class DashboardComponent implements OnInit {
     this.isLoading.set(true);
     this.apiService.getLiveDeptStatus(this.selectedDate()).subscribe({
       next: (data) => {
-        this.deptStatuses.set(data);
+        this.deptStatuses.set(data.map(department => ({
+          ...department,
+          presentPercent: this.attendancePercent(department.presentCount, department.totalEmployees)
+        })));
 
         let empTotal = 0;
         let presentTotal = 0;
@@ -83,7 +86,7 @@ export class DashboardComponent implements OnInit {
         for (const item of data) {
           empTotal += item.totalEmployees || 0;
           presentTotal += item.presentCount || 0;
-          leaveTotal += item.leaveCount || 0;
+          leaveTotal += item.onLeaveCount || 0;
           absentTotal += item.absentCount || 0;
         }
 
@@ -92,8 +95,7 @@ export class DashboardComponent implements OnInit {
         this.totalLeave.set(leaveTotal);
         this.totalAbsent.set(absentTotal);
 
-        const pct = empTotal > 0 ? Math.round((presentTotal / empTotal) * 100) : 0;
-        this.overallPresentPercent.set(pct);
+        this.overallPresentPercent.set(this.attendancePercent(presentTotal, empTotal));
 
         this.isLoading.set(false);
       },
@@ -101,5 +103,9 @@ export class DashboardComponent implements OnInit {
         this.isLoading.set(false);
       }
     });
+  }
+
+  private attendancePercent(present: number, headcount: number): number {
+    return headcount > 0 ? Math.round((present / headcount) * 100) : 0;
   }
 }
