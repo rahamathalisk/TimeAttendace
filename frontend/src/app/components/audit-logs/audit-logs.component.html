@@ -1,0 +1,124 @@
+<section class="audit-page" aria-labelledby="audit-title">
+  <header class="page-header">
+    <div>
+      <h1 id="audit-title" class="page-title">Audit Logs</h1>
+      <p class="page-subtitle">Review who changed a record, when it changed, and the values saved before and after.</p>
+    </div>
+  </header>
+
+  <form class="card card-body audit-filters" (ngSubmit)="apply()">
+    <div class="form-group">
+      <label for="audit-employee">Employee number</label>
+      <input id="audit-employee" name="employee" [(ngModel)]="filters.employee" maxlength="45" placeholder="All employees" />
+    </div>
+    <div class="form-group">
+      <label for="audit-from">From date</label>
+      <input id="audit-from" name="from" type="date" [(ngModel)]="filters.from" />
+    </div>
+    <div class="form-group">
+      <label for="audit-to">To date</label>
+      <input id="audit-to" name="to" type="date" [(ngModel)]="filters.to" />
+    </div>
+    <div class="form-group">
+      <label for="audit-type">Change type</label>
+      <select id="audit-type" name="type" [(ngModel)]="filters.type">
+        <option value="">All change types</option>
+        @for (type of types; track type[0]) { <option [value]="type[0]">{{ type[1] }}</option> }
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="audit-action">Action</label>
+      <select id="audit-action" name="action" [(ngModel)]="filters.action">
+        <option value="">All actions</option>
+        @for (action of actions; track action[0]) { <option [value]="action[0]">{{ action[1] }}</option> }
+      </select>
+    </div>
+    <div class="filter-actions">
+      <button type="submit" class="btn btn-primary" [disabled]="loading()">Apply filters</button>
+      <button type="button" class="btn btn-secondary" (click)="clear()" [disabled]="loading()">Clear</button>
+    </div>
+  </form>
+
+  @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
+  @if (loading()) { <p class="audit-message" role="status">Loading audit logs…</p> }
+
+  @if (page(); as results) {
+    <section class="card" aria-labelledby="audit-results-title" [attr.aria-busy]="loading()">
+      <div class="card-header">
+        <h2 id="audit-results-title" class="card-title">Changes</h2>
+        <span class="audit-zone">Times shown in Kuwait time</span>
+      </div>
+      @if (results.entries.length) {
+        <div class="table-container" tabindex="0" role="region" aria-labelledby="audit-results-title">
+          <table class="table audit-table">
+            <thead><tr>
+              <th scope="col">Date and time</th>
+              <th scope="col">Changed by</th>
+              <th scope="col">Employee</th>
+              <th scope="col">Change type</th>
+              <th scope="col">Action</th>
+              <th scope="col">Record key</th>
+              <th scope="col">Details</th>
+            </tr></thead>
+            <tbody>
+              @for (entry of results.entries; track entry.id) {
+                <tr>
+                  <td>{{ entry.occurredAt | date:'dd/MM/yyyy HH:mm:ss':'+0300' }}</td>
+                  <td>{{ entry.actor }}</td>
+                  <td>{{ entry.employeeNo ?? '—' }}</td>
+                  <td>{{ typeLabel(entry.type) }}</td>
+                  <td>{{ actionLabel(entry.action) }}</td>
+                  <td>{{ entry.recordKey }}</td>
+                  <td>
+                    <button type="button" class="btn btn-secondary btn-sm" [attr.aria-expanded]="selected()?.id === entry.id"
+                      [attr.aria-controls]="selected()?.id === entry.id ? 'audit-detail-' + entry.id : null"
+                      [attr.aria-label]="'Details for audit entry ' + entry.id"
+                      (click)="selected.set(selected()?.id === entry.id ? null : entry)">
+                      {{ selected()?.id === entry.id ? 'Hide' : 'View' }}
+                    </button>
+                  </td>
+                </tr>
+                @if (selected()?.id === entry.id) {
+                  <tr>
+                    <td colspan="7" class="detail-cell">
+                      <section [id]="'audit-detail-' + entry.id" class="audit-detail"
+                        [attr.aria-label]="'Audit entry ' + entry.id + ' details'">
+                        <h3>Audit entry #{{ entry.id }}</h3>
+                        @if (entry.reason) { <p><strong>Reason</strong> {{ entry.reason }}</p> }
+                        @if (!entry.before && entry.after) { <p>No previous record was captured.</p> }
+                        @if (entry.before && !entry.after) { <p>No record remained after this change.</p> }
+                        @if (fields().length) {
+                          <table class="comparison-table">
+                            <thead><tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+                            <tbody>
+                              @for (field of fields(); track field.key) {
+                                <tr>
+                                  <th scope="row">{{ field.label }} @if (field.changed) { <span class="field-changed">Changed</span> }</th>
+                                  <td>{{ field.before }}</td>
+                                  <td>{{ field.after }}</td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        } @else {
+                          <p>No before or after values were stored for this action.</p>
+                        }
+                      </section>
+                    </td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+        <footer class="audit-pagination">
+          <span aria-live="polite">Page {{ pageNumber() }}</span>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="previous()" [disabled]="loading() || pageNumber() === 1">Previous</button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="next()" [disabled]="loading() || !results.nextBeforeId">Next</button>
+        </footer>
+      } @else {
+        <p class="audit-message">No audit logs match the selected filters.</p>
+      }
+    </section>
+  }
+</section>

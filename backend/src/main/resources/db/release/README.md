@@ -41,7 +41,7 @@ Run [07-user-profile.sql](07-user-profile.sql) before deploying My Profile. Gran
 
 ### Manual change audit
 
-Run [08-manual-audit.sql](08-manual-audit.sql) before deploying manual auditing. Grant the app account `INSERT` on `ta_manual_audit` and grant `SELECT` only to authorized audit readers. The app records successful changes with the signed-in user, UTC time, record key, before and after values where applicable, and any supplied reason. Existing business logs remain available. The new table tracks changes made through the app after deployment.
+Run [08-manual-audit.sql](08-manual-audit.sql) before deploying manual auditing. Grant the app account `INSERT` and `SELECT` on `ta_manual_audit`. Grant database read access only to authorized audit readers. The in-app Audit Logs page is restricted to administrators. The app records successful changes with the signed-in user, UTC time, record key, before and after values where applicable, and any supplied reason. Existing business logs remain available. The table tracks changes made through the app after deployment.
 
 ## Verify and roll back
 

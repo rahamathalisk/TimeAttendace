@@ -24,6 +24,7 @@ import {
   AttendanceEnquiryItem,
   AttendanceReport,
   AttendanceReportType,
+  AuditLogPage,
   UserRoleItem
 } from '../models/models';
 
@@ -50,6 +51,10 @@ export class ApiService {
   private readonly baseUrl = 'http://localhost:8080/api';
 
   constructor(private http: HttpClient) {}
+
+  getAuditLogs(filters: Record<string, string>): Observable<AuditLogPage> {
+    return this.http.get<AuditLogPage>(`${this.baseUrl}/audit-logs`, { params: filters });
+  }
 
   // --- MASTERS ---
   getHolidays(): Observable<Holiday[]> {

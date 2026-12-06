@@ -244,6 +244,15 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Select Assign Role and choose the employee, or select the edit role action on an existing row.',
           'Choose User, Manager or Admin. Save the role and verify it in the list.'
         ]
+      },
+      {
+        title: 'Audit Logs', menu: 'User Management → Audit Logs', route: '/audit-logs', access: 'admin',
+        steps: [
+          'Enter an employee number to look up their changes. Optionally set the date range, change type or action and select Apply filters.',
+          'Check the Changed by and Date and time columns. Select View to see the stored values before and after the change and any captured reason.',
+          'Use Previous and Next to browse results, or Clear to reset the filters.'
+        ],
+        note: 'Dates and times use Kuwait time. Leave the employee filter blank to include changes to records such as holidays and locations.'
       }
     ]
   }

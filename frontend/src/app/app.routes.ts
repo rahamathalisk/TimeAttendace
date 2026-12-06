@@ -25,6 +25,12 @@ export const routes: Routes = [
     canActivate: [authGuard],
     children: [
       {
+        path: 'audit-logs',
+        loadComponent: () => import('./components/audit-logs/audit-logs.component').then(m => m.AuditLogsComponent),
+        canActivate: [adminGuard],
+        title: 'Audit Logs'
+      },
+      {
         path: 'help',
         loadComponent: () => import('./components/help/help.component').then(m => m.HelpComponent),
         title: 'TimeAttendace Help'

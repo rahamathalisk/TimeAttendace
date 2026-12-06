@@ -1,3 +1,21 @@
+export interface AuditLogEntry {
+  id: string;
+  occurredAt: string;
+  actor: string;
+  employeeNo: string | null;
+  type: string;
+  recordKey: string;
+  action: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  reason: string | null;
+}
+
+export interface AuditLogPage {
+  entries: AuditLogEntry[];
+  nextBeforeId: string | null;
+}
+
 export interface AuthResponse {
   accessToken: string;
   tokenType: string;

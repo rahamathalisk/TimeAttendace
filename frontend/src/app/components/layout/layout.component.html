@@ -102,7 +102,7 @@
           @if (authService.isFullAdmin()) {
             <div class="nav-menu-group has-dropdown"
               (mouseenter)="setDropdown('users')" (mouseleave)="setDropdown(null)">
-              <button type="button" class="top-nav-link" [class.active]="isRouteActive(['/users'])"
+              <button type="button" class="top-nav-link" [class.active]="isRouteActive(['/users', '/audit-logs'])"
                 [attr.aria-expanded]="openDropdown() === 'users'" (click)="toggleDropdown('users', $event)">
                 <i class="pi pi-users"></i>
                 <span>User Management</span>
@@ -118,6 +118,9 @@
                   </button>
                   <button type="button" class="dropdown-option" (click)="navigateTo('/users', { action: 'role' })">
                     <i class="pi pi-user-edit"></i> <span>Assign Role</span>
+                  </button>
+                  <button type="button" class="dropdown-option" (click)="navigateTo('/audit-logs')">
+                    <i class="pi pi-history" aria-hidden="true"></i> <span>Audit Logs</span>
                   </button>
                 </div>
               }
