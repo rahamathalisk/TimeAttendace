@@ -23,9 +23,11 @@ public class LeaveWorkflowService {
     private record InboxStep(String approver, Integer number, int total) {}
 
     private final JdbcTemplate jdbc;
+    private final ManualAudit audit;
 
-    public LeaveWorkflowService(JdbcTemplate jdbc) {
+    public LeaveWorkflowService(JdbcTemplate jdbc, ManualAudit audit) {
         this.jdbc = jdbc;
+        this.audit = audit;
     }
 
     public List<Approver> getApprovers() {
@@ -66,11 +68,14 @@ public class LeaveWorkflowService {
             }
             approvers.add(approver.userId());
         }
+        var previous = getConfiguration(employeeId);
         jdbc.update("DELETE FROM ta_leave_workflow_config WHERE EMP_SEQ = ?", employeeId);
         for (int i = 0; i < approvers.size(); i++) {
             jdbc.update("INSERT INTO ta_leave_workflow_config (EMP_SEQ, STEP_NO, APPROVER_USER_ID) VALUES (?, ?, ?)",
                     employeeId, i + 1, approvers.get(i));
         }
+        audit.record("LEAVE_WORKFLOW", employeeNumber, "UPDATE",
+                Map.of("approverUserIds", previous), Map.of("approverUserIds", approvers), null);
         return approvers;
     }
 

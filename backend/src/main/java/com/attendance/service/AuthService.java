@@ -20,6 +20,9 @@ import java.util.Optional;
 public class AuthService {
 
     @Autowired
+    private ManualAudit audit;
+
+    @Autowired
     private TAAppRegRepository appRegRepository;
 
     @Autowired
@@ -99,6 +102,7 @@ public class AuthService {
         }
 
         // Check or create employee in ta_employee
+        var previousEmployee = audit.before(ManualAudit.RecordType.EMPLOYEE, empNo);
         Optional<TAEmployee> empOpt = employeeRepository.findByEmpNo(empNo);
         if (empOpt.isPresent()) {
             TAEmployee emp = empOpt.get();
@@ -127,6 +131,7 @@ public class AuthService {
             emp.setCreDate(new Date());
             employeeRepository.save(emp);
         }
+        audit.saved(ManualAudit.RecordType.EMPLOYEE, previousEmployee, empNo);
 
         TAAppReg appReg = new TAAppReg();
         appReg.setUserId(chosenUserId);
@@ -144,6 +149,8 @@ public class AuthService {
         appReg.setCreBy(adminUser);
         appReg.setCreDt(new Date());
         appRegRepository.save(appReg);
+        audit.record("USER_ACCOUNT", chosenUserId, "CREATE", null,
+                java.util.Map.of("employeeNumber", empNo, "role", appReg.getUserRole()), null);
     }
 
     public java.util.Map<String, Object> validateEmployeeForRegistration(String empNo) {
@@ -178,6 +185,7 @@ public class AuthService {
         TAAppReg account = appRegRepository.lockByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User account not found."));
         savePassword(account, nextPassword, adminUser);
+        audit.record("USER_ACCOUNT", account.getUserId(), "PASSWORD_RESET", null, null, null);
     }
 
     @Transactional
@@ -196,6 +204,7 @@ public class AuthService {
             throw new IllegalArgumentException("Choose a different new password.");
         }
         savePassword(account, nextPassword, account.getUserId());
+        audit.record("USER_ACCOUNT", account.getUserId(), "PASSWORD_CHANGE", null, null, null);
     }
 
     private String validNewPassword(String password) {

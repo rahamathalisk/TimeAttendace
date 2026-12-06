@@ -22,6 +22,9 @@ import java.util.*;
 public class AttendanceService {
 
     @Autowired
+    private ManualAudit audit;
+
+    @Autowired
     private TATimeAttendDataRepository attendDataRepository;
 
     @Autowired
@@ -180,6 +183,7 @@ public class AttendanceService {
             }
         }
 
+        audit.savedWithReason(ManualAudit.RecordType.ATTENDANCE_ADJUSTMENT, null, saved.getRemarks(), saved.getDocNo());
         return saved;
     }
 
@@ -202,6 +206,7 @@ public class AttendanceService {
     }
 
     public void deleteManualAdjustment(Integer docNo) {
+        var before = audit.before(ManualAudit.RecordType.ATTENDANCE_ADJUSTMENT, docNo);
         Optional<TATimeAttendEntry> opt = attendEntryRepository.findById(docNo);
         if (opt.isPresent()) {
             TATimeAttendEntry e = opt.get();
@@ -221,6 +226,7 @@ public class AttendanceService {
                 }
             }
             attendEntryRepository.deleteById(docNo);
+            audit.deleted(ManualAudit.RecordType.ATTENDANCE_ADJUSTMENT, before, docNo);
         }
     }
 
@@ -368,6 +374,11 @@ public class AttendanceService {
 
     // User Mobile Registration Reset / Deletion (Legacy user-deletion.xhtml + MobilePunchRegistrationLog)
     public void resetMobileDeviceBinding(String empNo, String reason, String adminUser) {
+        changeMobileDeviceBinding(empNo, reason, adminUser, false);
+    }
+
+    private void changeMobileDeviceBinding(String empNo, String reason, String adminUser, boolean delete) {
+        var before = audit.before(ManualAudit.RecordType.MOBILE_REGISTRATION, empNo);
         Optional<TAMobReg> mobRegOpt = mobRegRepository.findByEmpNo(empNo);
         if (mobRegOpt.isPresent()) {
             TAMobReg reg = mobRegOpt.get();
@@ -395,19 +406,20 @@ public class AttendanceService {
                 );
             } catch (Exception ignored) {}
 
-            // Mark status 'D' or delete if requested
-            reg.setStatus("D");
-            reg.setUpdDate(new Date());
-            mobRegRepository.save(reg);
+            if (delete) {
+                mobRegRepository.delete(reg);
+            } else {
+                reg.setStatus("D");
+                reg.setUpdDate(new Date());
+                mobRegRepository.save(reg);
+            }
+            audit.record("MOBILE_REGISTRATION", empNo, delete ? "DELETE" : "RESET", before,
+                    delete ? null : Map.of("STATUS", "D"), reason);
         }
     }
 
     public void deleteMobileDeviceRegistration(String empNo, String reason, String adminUser) {
-        Optional<TAMobReg> mobRegOpt = mobRegRepository.findByEmpNo(empNo);
-        if (mobRegOpt.isPresent()) {
-            resetMobileDeviceBinding(empNo, reason, adminUser);
-            mobRegRepository.delete(mobRegOpt.get());
-        }
+        changeMobileDeviceBinding(empNo, reason, adminUser, true);
     }
 
     public TAMobReg saveMobileRegistration(Map<String, Object> body) {
@@ -415,6 +427,7 @@ public class AttendanceService {
         if (empNo == null || empNo.isEmpty()) {
             throw new RuntimeException("Employee No is required for mobile registration");
         }
+        var before = audit.before(ManualAudit.RecordType.MOBILE_REGISTRATION, empNo);
         TAMobReg reg = mobRegRepository.findByEmpNo(empNo).orElse(new TAMobReg());
         reg.setEmpNo(empNo);
         reg.setCntryCd(1);
@@ -433,7 +446,9 @@ public class AttendanceService {
         if (reg.getRegDate() == null) reg.setRegDate(new Date());
         if (reg.getCreDt() == null) reg.setCreDt(new Date());
         reg.setUpdDate(new Date());
-        return mobRegRepository.save(reg);
+        TAMobReg saved = mobRegRepository.save(reg);
+        audit.saved(ManualAudit.RecordType.MOBILE_REGISTRATION, before, empNo);
+        return saved;
     }
 
     // List Mobile Registrations (with optional empNo filter)
@@ -552,9 +567,12 @@ public class AttendanceService {
     // Assign Role to User
     public void assignUserRole(String empNo, Integer newRole, String adminUser) {
         TAAppReg appReg = findAppReg(empNo);
+        Integer previousRole = appReg.getUserRole();
         appReg.setUserRole(newRole);
         appReg.setUpdBy(adminUser);
         appReg.setUpdDt(new Date());
         appRegRepository.save(appReg);
+        audit.record("USER_ROLE", appReg.getUserId(), "UPDATE",
+                Map.of("role", previousRole), Map.of("role", newRole), null);
     }
 }

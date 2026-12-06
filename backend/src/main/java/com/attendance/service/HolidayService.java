@@ -3,6 +3,7 @@ package com.attendance.service;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -17,11 +18,13 @@ import java.util.stream.Collectors;
 public class HolidayService {
     private static final ZoneId KUWAIT = ZoneId.of("Asia/Kuwait");
     private final JdbcTemplate jdbc;
+    private final ManualAudit audit;
 
     public record Holiday(LocalDate date, String name, String notes) {}
 
-    public HolidayService(JdbcTemplate jdbc) {
+    public HolidayService(JdbcTemplate jdbc, ManualAudit audit) {
         this.jdbc = jdbc;
+        this.audit = audit;
     }
 
     public List<Holiday> list() {
@@ -54,6 +57,7 @@ public class HolidayService {
         return value instanceof java.sql.Date date ? date.toLocalDate() : value.toInstant().atZone(KUWAIT).toLocalDate();
     }
 
+    @Transactional
     public Holiday save(LocalDate original, Holiday holiday) {
         if (holiday.date() == null || holiday.date().getYear() < 1000 || holiday.date().getYear() > 9999) {
             throw new IllegalArgumentException("Enter a valid holiday date.");
@@ -63,6 +67,7 @@ public class HolidayService {
         if (name.isEmpty() || name.length() > 120 || notes.length() > 500) {
             throw new IllegalArgumentException("Enter a holiday name up to 120 characters and notes up to 500 characters.");
         }
+        var before = audit.before(ManualAudit.RecordType.HOLIDAY, original);
         try {
             if (original == null) {
                 jdbc.update("INSERT INTO ta_holiday (holiday_date, holiday_name, notes) VALUES (?, ?, ?)",
@@ -74,10 +79,14 @@ public class HolidayService {
         } catch (DuplicateKeyException ex) {
             throw new IllegalArgumentException("A holiday is already registered on this date.");
         }
+        audit.saved(ManualAudit.RecordType.HOLIDAY, before, holiday.date());
         return new Holiday(holiday.date(), name, notes);
     }
 
+    @Transactional
     public void remove(LocalDate date) {
+        var before = audit.before(ManualAudit.RecordType.HOLIDAY, date);
         jdbc.update("DELETE FROM ta_holiday WHERE holiday_date = ?", date);
+        audit.deleted(ManualAudit.RecordType.HOLIDAY, before, date);
     }
 }

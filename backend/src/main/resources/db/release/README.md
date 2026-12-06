@@ -39,6 +39,10 @@ Run [06-auth-sessions.sql](06-auth-sessions.sql) before starting the updated app
 
 Run [07-user-profile.sql](07-user-profile.sql) before deploying My Profile. Grant the app account `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `ta_user_profile_photo`. The migration creates storage for account avatars and leaves existing accounts and employee photos intact.
 
+### Manual change audit
+
+Run [08-manual-audit.sql](08-manual-audit.sql) before deploying manual auditing. Grant the app account `INSERT` on `ta_manual_audit` and grant `SELECT` only to authorized audit readers. The app records successful changes with the signed-in user, UTC time, record key, before and after values where applicable, and any supplied reason. Existing business logs remain available. The new table tracks changes made through the app after deployment.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.

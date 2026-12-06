@@ -2,6 +2,7 @@ package com.attendance.service;
 
 import com.attendance.entity.*;
 import com.attendance.repository.*;
+import static com.attendance.service.ManualAudit.RecordType.*;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -15,6 +16,9 @@ import java.util.*;
 @Service
 @Transactional
 public class MasterService {
+
+    @Autowired
+    private ManualAudit audit;
 
     @Autowired
     private EntityManager entityManager;
@@ -52,6 +56,7 @@ public class MasterService {
     }
 
     public TACompany saveCompany(TACompany company) {
+        var before = audit.before(COMPANY, company.getCompCd());
         if (company.getCntryCd() == null) {
             company.setCntryCd(1);
         }
@@ -66,11 +71,15 @@ public class MasterService {
         }
         company.setUpdDate(new Date());
         company.setUpdBy("admin");
-        return companyRepository.save(company);
+        TACompany saved = companyRepository.save(company);
+        audit.saved(COMPANY, before, saved.getCompCd());
+        return saved;
     }
 
     public void deleteCompany(Integer compCd) {
+        var before = audit.before(COMPANY, compCd);
         companyRepository.deleteById(compCd);
+        audit.deleted(COMPANY, before, compCd);
     }
 
     // Departments
@@ -79,6 +88,7 @@ public class MasterService {
     }
 
     public TADepartment saveDepartment(TADepartment department) {
+        var before = audit.before(DEPARTMENT, department.getDeptCode());
         if (department.getCntryCd() == null) {
             department.setCntryCd(1);
         }
@@ -93,11 +103,15 @@ public class MasterService {
         }
         department.setUpdDate(new Date());
         department.setUpdBy("admin");
-        return departmentRepository.save(department);
+        TADepartment saved = departmentRepository.save(department);
+        audit.saved(DEPARTMENT, before, saved.getDeptCode());
+        return saved;
     }
 
     public void deleteDepartment(Integer deptCode) {
+        var before = audit.before(DEPARTMENT, deptCode);
         departmentRepository.deleteById(deptCode);
+        audit.deleted(DEPARTMENT, before, deptCode);
     }
 
     // Locations
@@ -106,6 +120,7 @@ public class MasterService {
     }
 
     public TALocation saveLocation(TALocation location) {
+        var before = audit.before(LOCATION, location.getLocCode());
         if (location.getCntryCd() == null) {
             location.setCntryCd(1);
         }
@@ -120,11 +135,15 @@ public class MasterService {
         }
         location.setUpdDate(new Date());
         location.setUpdBy("admin");
-        return locationRepository.save(location);
+        TALocation saved = locationRepository.save(location);
+        audit.saved(LOCATION, before, saved.getLocCode());
+        return saved;
     }
 
     public void deleteLocation(Integer locCode) {
+        var before = audit.before(LOCATION, locCode);
         locationRepository.deleteById(locCode);
+        audit.deleted(LOCATION, before, locCode);
     }
 
     // Dept-Locations
@@ -164,6 +183,7 @@ public class MasterService {
     }
 
     public TADeptLocation saveDeptLocation(TADeptLocation deptLocation) {
+        var before = audit.before(DEPARTMENT_LOCATION, deptLocation.getDeptLocSeq());
         if (deptLocation.getDeptCode() == null || deptLocation.getLocCode() == null) {
             throw new IllegalArgumentException("Both Department and Location are required");
         }
@@ -190,12 +210,15 @@ public class MasterService {
         deptLocation.setUpdDate(new Date());
         deptLocation.setUpdBy("admin");
         TADeptLocation saved = deptLocationRepository.save(deptLocation);
+        audit.saved(DEPARTMENT_LOCATION, before, saved.getDeptLocSeq());
         enrichDeptLocations(Collections.singletonList(saved));
         return saved;
     }
 
     public void deleteDeptLocation(Integer deptLocSeq) {
+        var before = audit.before(DEPARTMENT_LOCATION, deptLocSeq);
         deptLocationRepository.deleteById(deptLocSeq);
+        audit.deleted(DEPARTMENT_LOCATION, before, deptLocSeq);
     }
 
     // Geo Pins
@@ -229,6 +252,7 @@ public class MasterService {
     }
 
     public TAOfficeLocPins saveOfficeLocPin(TAOfficeLocPins pin) {
+        var before = audit.before(GPS_PIN, pin.getId());
         if (pin.getCntryCd() == null) {
             pin.setCntryCd(1);
         }
@@ -247,12 +271,15 @@ public class MasterService {
         pin.setUpdDate(new Date());
         pin.setUpdBy("admin");
         TAOfficeLocPins saved = officeLocPinsRepository.save(pin);
+        audit.saved(GPS_PIN, before, saved.getId());
         enrichPins(Collections.singletonList(saved));
         return saved;
     }
 
     public void deleteOfficeLocPin(Integer id) {
+        var before = audit.before(GPS_PIN, id);
         officeLocPinsRepository.deleteById(id);
+        audit.deleted(GPS_PIN, before, id);
     }
 
     // Parameters
@@ -305,6 +332,7 @@ public class MasterService {
             throw new IllegalArgumentException("Parameter Code cannot exceed 3 characters (e.g., 1, 2, 999)");
         }
 
+        var before = audit.before(PARAMETER, 1, recdId, parmCd);
         param.setId(new TAParameterId(1, recdId, parmCd));
         if (param.getCreBy() == null || param.getCreBy().trim().isEmpty()) {
             param.setCreBy("admin");
@@ -317,11 +345,15 @@ public class MasterService {
         }
         param.setUpdDt(new Date());
         param.setUpdBy("admin");
-        return parameterRepository.save(param);
+        TAParameter saved = parameterRepository.save(param);
+        audit.saved(PARAMETER, before, 1, recdId, parmCd);
+        return saved;
     }
 
     public void deleteParameter(String recdId, String parmCd) {
+        var before = audit.before(PARAMETER, 1, recdId, parmCd);
         parameterRepository.deleteById(new TAParameterId(1, recdId, parmCd));
+        audit.deleted(PARAMETER, before, 1, recdId, parmCd);
     }
 
     // Employees
@@ -378,6 +410,8 @@ public class MasterService {
         }
         employee.setEmpNo(employee.getEmpNo().trim());
 
+        var before = audit.before(EMPLOYEE, employee.getEmpNo());
+
         // If empSeq is null, check if an employee with this empNo already exists to update it cleanly
         Optional<TAEmployee> existingOpt = employeeRepository.findByEmpNo(employee.getEmpNo());
         if (existingOpt.isPresent() && employee.getEmpSeq() == null) {
@@ -416,34 +450,36 @@ public class MasterService {
 
         Integer requestedShiftGrp = employee.getShiftGrp();
         TAEmployee saved = employeeRepository.save(employee);
+        audit.saved(EMPLOYEE, before, saved.getEmpNo());
 
         // Ensure Default Shift or requested Shift Group in ta_shift (Legacy AttendanceMasterBean.saveDefaultShift)
-        try {
-            Optional<TAShift> shiftOpt = shiftRepository.findByEmpNo(saved.getEmpNo());
-            if (shiftOpt.isEmpty()) {
-                TAShift defaultShift = new TAShift();
-                defaultShift.setEmpNo(saved.getEmpNo());
-                defaultShift.setEmpSeq(saved.getEmpSeq());
-                defaultShift.setDeptCode(saved.getDeptCode() != null ? saved.getDeptCode() : 1);
-                defaultShift.setLocation(saved.getLocCode() != null ? saved.getLocCode() : 1);
-                defaultShift.setShiftGrp(requestedShiftGrp != null ? requestedShiftGrp : 1);
-                saveShift(defaultShift);
-            } else if (requestedShiftGrp != null && !requestedShiftGrp.equals(shiftOpt.get().getShiftGrp())) {
-                TAShift existingShift = shiftOpt.get();
-                existingShift.setShiftGrp(requestedShiftGrp);
-                existingShift.setDeptCode(saved.getDeptCode() != null ? saved.getDeptCode() : existingShift.getDeptCode());
-                existingShift.setLocation(saved.getLocCode() != null ? saved.getLocCode() : existingShift.getLocation());
-                applyShiftGroupTimes(existingShift, requestedShiftGrp);
-                saveShift(existingShift);
-            }
-        } catch (Exception ignored) {}
+        Optional<TAShift> shiftOpt = shiftRepository.findByEmpNo(saved.getEmpNo());
+        if (shiftOpt.isEmpty()) {
+            TAShift defaultShift = new TAShift();
+            defaultShift.setEmpNo(saved.getEmpNo());
+            defaultShift.setEmpSeq(saved.getEmpSeq());
+            defaultShift.setDeptCode(saved.getDeptCode() != null ? saved.getDeptCode() : 1);
+            defaultShift.setLocation(saved.getLocCode() != null ? saved.getLocCode() : 1);
+            defaultShift.setShiftGrp(requestedShiftGrp != null ? requestedShiftGrp : 1);
+            saveShift(defaultShift);
+        } else if (requestedShiftGrp != null && !requestedShiftGrp.equals(shiftOpt.get().getShiftGrp())) {
+            TAShift existingShift = shiftOpt.get();
+            var priorShift = audit.before(SHIFT, existingShift.getShiftId());
+            existingShift.setShiftGrp(requestedShiftGrp);
+            existingShift.setDeptCode(saved.getDeptCode() != null ? saved.getDeptCode() : existingShift.getDeptCode());
+            existingShift.setLocation(saved.getLocCode() != null ? saved.getLocCode() : existingShift.getLocation());
+            applyShiftGroupTimes(existingShift, requestedShiftGrp);
+            saveShift(existingShift, priorShift);
+        }
 
         enrichEmployees(Collections.singletonList(saved));
         return saved;
     }
 
     public void deleteEmployee(String empNo) {
-        employeeRepository.findByEmpNo(empNo).ifPresent(e -> employeeRepository.delete(e));
+        var before = audit.before(EMPLOYEE, empNo);
+        employeeRepository.findByEmpNo(empNo).ifPresent(employeeRepository::delete);
+        audit.deleted(EMPLOYEE, before, empNo);
     }
 
     // Designations (from tav_desig)
@@ -546,6 +582,10 @@ public class MasterService {
     }
 
     public TAShift saveShift(TAShift shift) {
+        return saveShift(shift, null);
+    }
+
+    private TAShift saveShift(TAShift shift, Map<String, Object> priorShift) {
         if (shift.getEmpNo() == null || shift.getEmpNo().trim().isEmpty()) {
             throw new IllegalArgumentException("Employee Number is required for shift assignment");
         }
@@ -622,7 +662,9 @@ public class MasterService {
         }
         shift.setUpdDate(new Date());
         shift.setUpdBy("admin");
+        var before = priorShift != null ? priorShift : audit.before(SHIFT, shift.getShiftId());
         TAShift saved = shiftRepository.save(shift);
+        audit.saved(SHIFT, before, saved.getShiftId());
 
         // Save Audit Log in ta_shift_log (Legacy AttendanceMasterBean.saveShiftLog)
         try {
@@ -642,6 +684,8 @@ public class MasterService {
     }
 
     public void deleteShift(Integer shiftId) {
+        var before = audit.before(SHIFT, shiftId);
         shiftRepository.deleteById(shiftId);
+        audit.deleted(SHIFT, before, shiftId);
     }
 }

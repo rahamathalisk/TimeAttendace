@@ -24,6 +24,8 @@ import java.util.regex.Pattern;
 @Service
 @Transactional
 public class LeaveService {
+    @Autowired
+    private ManualAudit audit;
 
     public static final BigDecimal KUWAIT_MAX_ACCUMULATION_DAYS = new BigDecimal("90.00");
     public static final BigDecimal KUWAIT_MONTHLY_ACCRUAL_DAYS = new BigDecimal("2.50");
@@ -527,6 +529,7 @@ public class LeaveService {
                     return nb;
                 });
 
+        var before = audit.before(ManualAudit.RecordType.LEAVE_BALANCE, balance.getBalanceId());
         BigDecimal balanceBefore = calculateAccumulatedPool(balance);
 
         if (req.getOpeningBalance() != null) balance.setOpeningBalance(req.getOpeningBalance());
@@ -578,6 +581,7 @@ public class LeaveService {
         log.setCreDt(new Date());
         leaveAccrualLogRepository.save(log);
 
+        audit.savedWithReason(ManualAudit.RecordType.LEAVE_BALANCE, before, req.getRemarks(), saved.getBalanceId());
         return saved;
     }
 

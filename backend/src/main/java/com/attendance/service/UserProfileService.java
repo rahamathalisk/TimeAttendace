@@ -20,7 +20,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.Map;
 
 @Service
 public class UserProfileService {
@@ -31,11 +33,13 @@ public class UserProfileService {
     private final TAAppRegRepository accounts;
     private final AuthService auth;
     private final JdbcTemplate jdbc;
+    private final ManualAudit audit;
 
-    public UserProfileService(TAAppRegRepository accounts, AuthService auth, JdbcTemplate jdbc) {
+    public UserProfileService(TAAppRegRepository accounts, AuthService auth, JdbcTemplate jdbc, ManualAudit audit) {
         this.accounts = accounts;
         this.auth = auth;
         this.jdbc = jdbc;
+        this.audit = audit;
     }
 
     public record Details(
@@ -66,6 +70,7 @@ public class UserProfileService {
         Integer mobile = parseMobile(details.mobile());
         byte[] replacement = upload == null ? null : avatar(upload);
         TAAppReg account = accounts.lockByUserId(userId).orElseThrow();
+        var previous = contactDetails(account);
         account.setName(details.name().strip());
         account.setEmail(details.email() == null || details.email().isBlank() ? null : details.email());
         account.setMobile(mobile);
@@ -82,7 +87,19 @@ public class UserProfileService {
             replacement = jdbc.query("select photo from ta_user_profile_photo where user_id = ?",
                     rs -> rs.next() ? rs.getBytes(1) : null, account.getUserId());
         }
+        var updated = contactDetails(account);
+        if (upload != null) updated.put("photoAction", "UPLOAD");
+        if (details.removePhoto()) updated.put("photoAction", "REMOVE");
+        audit.record("USER_PROFILE", account.getUserId(), "UPDATE", previous, updated, null);
         return response(account, account.getName(), replacement);
+    }
+
+    private Map<String, Object> contactDetails(TAAppReg account) {
+        Map<String, Object> values = new LinkedHashMap<>();
+        values.put("name", account.getName());
+        values.put("email", account.getEmail());
+        values.put("mobile", account.getMobile());
+        return values;
     }
 
     private Profile response(TAAppReg account, String name, byte[] photo) {
