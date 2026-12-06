@@ -118,6 +118,11 @@
               <div class="balance-big">{{ bal.balanceDays }}</div>
               <span class="days-label">Days Remaining</span>
             </div>
+            <app-summary-chart title="Leave usage" context="Days" [bars]="[
+              { label: 'Used', value: bal.usedDays, tone: 'rose' },
+              { label: 'Pending', value: bal.pendingDays, tone: 'amber' },
+              { label: 'Requested', value: calculateDays(), tone: 'blue' }
+            ]" />
 
             <div class="balance-breakdown">
               <div class="breakdown-item">
@@ -255,6 +260,8 @@
         }
       </div>
 
+      <app-summary-chart title="Monthly accrual history" context="Days in the accrual log" [bars]="accrualChart()" />
+
       <!-- KUWAIT LABOUR LAW ACCRUAL & >90 DAYS EXCESS TRACKING TABLE -->
       <section class="card balance-table" aria-labelledby="accrual-log-title">
         <div class="card-header">
@@ -329,6 +336,7 @@
 
   <!-- TAB 3: APPROVALS INBOX (LEAVES & RESUMPTIONS) -->
   @if (activeTab() === 'approve') {
+    <app-summary-chart title="Pending approvals" context="Requests in your inbox" [bars]="inboxChart()" />
     <!-- SECTION 1: PENDING LEAVE APPLICATIONS -->
     <div class="card">
       <div class="card-header">
@@ -457,6 +465,9 @@
 
   <!-- TAB 4: APPLICATIONS, LEAVE ENQUIRY, RESUMPTION & PRINT SLIP -->
   @if (activeTab() === 'history' || activeTab() === 'balance') {
+    @if (activeTab() === 'history') {
+      <app-summary-chart title="Leave requests by status" context="Selected employee" [bars]="requestsChart()" />
+    }
     <section class="card" [class.balance-table]="activeTab() === 'balance'" aria-labelledby="leave-history-title">
       <div class="card-header">
         <h2 class="card-title" id="leave-history-title">{{ activeTab() === 'balance' ? 'Leave Application History' : 'Apply Leave Resumption & Slip Printing' }}</h2>

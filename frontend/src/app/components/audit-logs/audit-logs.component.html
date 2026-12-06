@@ -43,6 +43,9 @@
   @if (loading()) { <p class="audit-message" role="status">Loading audit logs…</p> }
 
   @if (page(); as results) {
+    @if (actionChart().length) {
+      <app-summary-chart class="audit-chart" title="Audit actions" context="Entries on this page" [bars]="actionChart()" />
+    }
     <section class="card" aria-labelledby="audit-results-title" [attr.aria-busy]="loading()">
       <div class="card-header">
         <h2 id="audit-results-title" class="card-title">Changes</h2>

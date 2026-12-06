@@ -1,0 +1,56 @@
+:host { display: block; }
+:host(:empty) { display: none; }
+
+.summary-chart {
+  margin: 0;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid #dce6f1;
+  border-radius: 0.65rem;
+  background: #fff;
+}
+
+figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.65rem;
+  margin-bottom: 0.46rem;
+  color: #142f4f;
+  font-size: 0.88rem;
+
+  span { color: #53657b; font-size: 0.75rem; }
+}
+
+ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: 0.45rem 0.9rem;
+  list-style: none;
+}
+
+li { min-width: 0; }
+.bar-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.3rem;
+  color: #435873;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+
+  strong { color: #142f4f; }
+}
+
+.bar-track {
+  height: 0.38rem;
+  margin-top: 0.24rem;
+  border-radius: 0.5rem;
+  background: #e8eef6;
+
+  span { display: block; height: 100%; border-radius: inherit; background: #2870c5; }
+  span[data-tone='teal'] { background: #14837d; }
+  span[data-tone='amber'] { background: #c57b16; }
+  span[data-tone='rose'] { background: #b94b64; }
+  span[data-tone='slate'] { background: #56738f; }
+}

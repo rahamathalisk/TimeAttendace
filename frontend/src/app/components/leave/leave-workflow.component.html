@@ -33,6 +33,9 @@
             <p>{{ levels().length ? 'Each approver acts before the request moves to the next level.' : 'Requests go to the shared approval inbox.' }}</p>
           </div>
         </div>
+        @if (levels().length) {
+          <app-summary-chart class="workflow-coverage" title="Approval levels" [bars]="coverageChart()" />
+        }
       }
     </section>
 

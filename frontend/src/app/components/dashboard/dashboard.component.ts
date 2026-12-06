@@ -6,11 +6,12 @@ import { RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { LiveDeptStatus } from '../../core/models/models';
+import { ChartBar, SummaryChartComponent } from '../summary-chart/summary-chart.component';
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DdMmYyyyDateInputDirective],
+  imports: [CommonModule, FormsModule, RouterLink, DdMmYyyyDateInputDirective, SummaryChartComponent],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss']
 })
@@ -48,6 +49,11 @@ export class DashboardComponent implements OnInit {
   totalLeave = signal<number>(0);
   totalAbsent = signal<number>(0);
   overallPresentPercent = signal<number>(0);
+  readonly attendanceChart = computed<ChartBar[]>(() => [
+    { label: 'Present', value: this.totalPresent(), tone: 'teal' },
+    { label: 'On leave', value: this.totalLeave(), tone: 'amber' },
+    { label: 'Absent', value: this.totalAbsent(), tone: 'rose' }
+  ]);
 
   constructor(
     private apiService: ApiService,

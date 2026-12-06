@@ -1,10 +1,11 @@
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ChartBar, SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 import {
   Department,
   Location,
@@ -19,7 +20,7 @@ import {
 @Component({
   selector: 'app-reports',
   standalone: true,
-  imports: [CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe],
+  imports: [CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
   templateUrl: './reports.component.html',
   styleUrls: ['./reports.component.scss']
 })
@@ -34,6 +35,23 @@ export class ReportsComponent implements OnInit {
   readonly selectedReportEmployeeId = signal<number | null>(null);
   private queryVersion = 0;
   transactionResults = signal<AttendanceTransactionItem[]>([]);
+  readonly reportChart = computed<ChartBar[]>(() => {
+    const total = this.report()?.totals;
+    if (!total) return [];
+    return [
+      { label: 'Scheduled', value: total.scheduled, display: this.hours(total.scheduled), tone: 'slate' },
+      { label: 'Attended', value: total.attended, display: this.hours(total.attended), tone: 'teal' },
+      { label: 'Late', value: total.late, display: this.hours(total.late), tone: 'amber' },
+      { label: 'Authorized', value: total.authorized, display: this.hours(total.authorized), tone: 'blue' },
+      { label: 'Shortage', value: total.shortage, display: this.shortageDuration(total.shortage), tone: 'rose' }
+    ];
+  });
+  readonly transactionChart = computed(() => {
+    const records = this.transactionResults();
+    if (!records.length) return [];
+    return countBars(records, row => row.type, Array.from(new Set(records.map(row => row.type)))
+      .map(type => ({ key: type, label: type })));
+  });
   isLoading = signal<boolean>(false);
   isExporting = signal<boolean>(false);
   errorMessage = signal<string>('');

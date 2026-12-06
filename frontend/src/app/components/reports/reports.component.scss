@@ -99,6 +99,8 @@
   strong { margin-left: 0.4rem; font-variant-numeric: tabular-nums; }
 }
 
+.report-chart { margin: 0.55rem clamp(0.65rem, 1.1vw, 1rem); }
+
 .employee-report-tabs {
   display: flex;
   gap: 0.4rem;

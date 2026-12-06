@@ -1,14 +1,15 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
 import { ApiService, Holiday } from '../../core/services/api.service';
 import { DialogService } from '../../core/services/dialog.service';
+import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 
 @Component({
   selector: 'app-holiday-master',
   standalone: true,
-  imports: [FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe],
+  imports: [FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
   template: `
     <div class="page-header"><h1 class="page-title">Holiday Master</h1></div>
     @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
@@ -36,6 +37,9 @@ import { DialogService } from '../../core/services/dialog.service';
         </div>
       </form>
     </section>
+    @if (holidayChart().length) {
+      <app-summary-chart class="holiday-chart" title="Registered holidays by year" [bars]="holidayChart()" />
+    }
     <section class="card holiday-list">
       <div class="card-header"><h2 class="card-title">Registered Holidays</h2></div>
       <div class="table-container">
@@ -65,12 +69,18 @@ import { DialogService } from '../../core/services/dialog.service';
     label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
     .wide-field { grid-column: 1 / -1; }
     .holiday-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .holiday-chart { margin-bottom: var(--section-gap); }
     @media (max-width: 780px) { .holiday-form { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .holiday-notes { grid-column: 1 / -1; } }
     @media (max-width: 560px) { .holiday-form { grid-template-columns: minmax(0, 1fr); } }
   `]
 })
 export class HolidayMasterComponent implements OnInit {
   readonly holidays = signal<Holiday[]>([]);
+  readonly holidayChart = computed(() => {
+    const years = Array.from(new Set(this.holidays().map(holiday => holiday.date.slice(0, 4)))).sort().reverse();
+    return countBars(this.holidays(), holiday => holiday.date.slice(0, 4),
+      years.slice(0, 5).map(year => ({ key: year, label: year })));
+  });
   readonly editing = signal<string | null>(null);
   readonly busy = signal(false);
   readonly error = signal('');

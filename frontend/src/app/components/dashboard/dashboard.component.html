@@ -1,6 +1,6 @@
 <div class="dashboard-page">
   <!-- Header -->
-  <div class="page-header">
+  <div class="page-header dashboard-banner">
     <div>
       <h1 class="page-title">Executive Attendance Dashboard</h1>
     </div>
@@ -62,6 +62,10 @@
       </div>
     </div>
   </div>
+
+  @if (!isLoading()) {
+    <app-summary-chart title="Workforce attendance" [context]="formattedSelectedDate()" [bars]="attendanceChart()" />
+  }
 
   <!-- Main Department Table Card -->
   <div class="card department-card">

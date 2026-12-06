@@ -6,6 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { DialogService } from '../../core/services/dialog.service';
+import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 import {
   Company,
   Department,
@@ -24,7 +25,7 @@ type MasterTab = 'employees' | 'departments' | 'companies' | 'locations' | 'dept
 @Component({
   selector: 'app-masters',
   standalone: true,
-  imports: [CommonModule, FormsModule, DdMmYyyyDateInputDirective],
+  imports: [CommonModule, FormsModule, DdMmYyyyDateInputDirective, SummaryChartComponent],
   templateUrl: './masters.component.html',
   styleUrls: ['./masters.component.scss']
 })
@@ -52,6 +53,29 @@ export class MastersComponent implements OnInit {
   pins = signal<OfficeLocPin[]>([]);
   designations = signal<Designation[]>([]);
   nationalities = signal<NationalityItem[]>([]);
+  readonly masterChart = computed(() => {
+    switch (this.activeTab()) {
+      case 'employees': return this.statusBars(this.filteredEmployees());
+      case 'departments': return this.statusBars(this.filteredDepartments());
+      case 'companies': return this.statusBars(this.filteredCompanies());
+      case 'locations': return this.statusBars(this.filteredLocations());
+      case 'dept-locations': return this.statusBars(this.filteredDeptLocations());
+      case 'parameters': return this.statusBars(this.filteredParameters());
+      case 'pins': return this.statusBars(this.filteredPins());
+      case 'shifts': return countBars(this.filteredShifts(), shift => Boolean(shift.shift2FromStr || shift.shift2From), [
+        { key: false, label: 'Single shift', tone: 'blue' },
+        { key: true, label: 'Split shift', tone: 'teal' }
+      ]);
+    }
+  });
+
+  private statusBars(records: readonly { status?: string }[]) {
+    return countBars(records, row => !row.status ? 'unspecified' : row.status === 'A' ? 'active' : 'inactive', [
+      { key: 'active', label: 'Active', tone: 'teal' },
+      { key: 'inactive', label: 'Inactive', tone: 'slate' },
+      { key: 'unspecified', label: 'Status unspecified', tone: 'amber' }
+    ]).filter(bar => bar.value > 0);
+  }
 
   // Shift groups from parameters (where recdId === 'SGRP' && parmCd !== '999')
   shiftGroups = computed(() => {

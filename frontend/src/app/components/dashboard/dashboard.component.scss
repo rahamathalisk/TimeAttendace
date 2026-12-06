@@ -7,6 +7,33 @@
   > .page-header, > .card { margin-bottom: 0; }
 }
 
+.dashboard-banner {
+  min-height: 6.4rem;
+  padding: 0.9rem clamp(1rem, 2vw, 1.6rem);
+  border: 1px solid #12385c;
+  border-radius: var(--border-radius-lg);
+  background-color: #102946;
+  background-image: linear-gradient(90deg, #102946 58%, rgb(16 41 70 / 18%) 87%),
+    url('/attendance-dashboard.jpg');
+  background-position: center, right 54%;
+  background-size: auto, auto 175%;
+  background-repeat: no-repeat;
+
+  .page-title { color: #fff; }
+  .header-actions { justify-content: flex-start; }
+}
+
+@media (min-width: 980px) {
+  .dashboard-banner { padding-inline-end: 15.5rem; }
+}
+
+@media (max-width: 979px) {
+  .dashboard-banner {
+    background-image: linear-gradient(90deg, #102946 45%, rgb(16 41 70 / 74%) 80%),
+      url('/attendance-dashboard.jpg');
+  }
+}
+
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));

@@ -11,6 +11,12 @@
     </div>
   </div>
 
+  @if (activeView() === 'adjustments') {
+    <app-summary-chart title="Recent adjustments by type" context="Entries in the recent log" [bars]="adjustmentChart()" />
+  } @else {
+    <app-summary-chart title="Device registration status" context="Current device results" [bars]="deviceChart()" />
+  }
+
   <!-- VIEW 1: ADJUSTMENTS -->
   @if (activeView() === 'adjustments') {
     <div class="two-col-layout">

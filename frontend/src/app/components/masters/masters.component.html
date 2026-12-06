@@ -23,6 +23,11 @@
     </div>
   </div>
 
+  @if (!isLoading()) {
+    <app-summary-chart [title]="activeTab() === 'shifts' ? 'Shift patterns' : 'Records by status'"
+      context="Current list" [bars]="masterChart()" />
+  }
+
   @if (saveError() && !showModal()) {
     <div class="modal-alert error" style="margin-bottom: 1rem;">
       <i class="pi pi-exclamation-circle"></i>

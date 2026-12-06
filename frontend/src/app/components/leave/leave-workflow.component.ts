@@ -1,13 +1,14 @@
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
+import { ChartBar, SummaryChartComponent } from '../summary-chart/summary-chart.component';
 import { Employee } from '../../core/models/models';
 import { ApiService, LeaveWorkflowApprover } from '../../core/services/api.service';
 
 @Component({
   selector: 'app-leave-workflow',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, SummaryChartComponent],
   templateUrl: './leave-workflow.component.html',
   styleUrl: './leave-workflow.component.scss'
 })
@@ -40,6 +41,13 @@ export class LeaveWorkflowComponent implements OnInit {
     return this.approvers().filter(a => a.empNo.toLowerCase() !== employee?.empNo.toLowerCase());
   });
   readonly eligibleIds = computed(() => new Set(this.eligibleApprovers().map(a => a.userId)));
+  readonly coverageChart = computed<ChartBar[]>(() => {
+    const assigned = this.levels().filter(id => this.eligibleIds().has(id)).length;
+    return [
+      { label: 'Assigned', value: assigned, tone: 'teal' },
+      { label: 'Needs approver', value: this.levels().length - assigned, tone: 'amber' }
+    ];
+  });
   readonly canSave = computed(() => {
     const levels = this.levels();
     return levels.every(id => this.eligibleIds().has(id)) && new Set(levels).size === levels.length;
