@@ -180,7 +180,6 @@ public class ReportService {
         document.open();
         addReportHeaderWithLogo(document, reportTitle(report.type()),
                 report.from() + " to " + report.to());
-        reportParagraph(document, totalsLine(report.totals()), 10, false);
         if (report.employees().isEmpty()) {
             reportParagraph(document, "No records match the selected period and filters.", 11, false);
         }
@@ -221,6 +220,11 @@ public class ReportService {
             }
             document.add(table);
         }
+        Paragraph overallTotals = new Paragraph("Report totals  |  " + totalsLine(report.totals()),
+                FontFactory.getFont(FontFactory.HELVETICA_BOLD, 10, new Color(31, 48, 62)));
+        overallTotals.setSpacingBefore(10);
+        overallTotals.setKeepTogether(true);
+        document.add(overallTotals);
         document.close();
         return out.toByteArray();
     }

@@ -302,6 +302,10 @@
                   <i class="pi pi-key" aria-hidden="true"></i>
                   <span>Change password</span>
                 </button>
+                <button type="button" class="dropdown-item" (click)="closeUserMenu(); navigateTo('/help')">
+                  <i class="pi pi-question-circle" aria-hidden="true"></i>
+                  <span>Help</span>
+                </button>
                 <button type="button" class="dropdown-item logout-item" (click)="handleMenuLogout()">
                   <i class="pi pi-sign-out"></i>
                   <span>Logout</span>

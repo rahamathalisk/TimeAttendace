@@ -31,6 +31,7 @@ export class ReportsComponent implements OnInit {
   employees = signal<Employee[]>([]);
   shifts = signal<Shift[]>([]);
   report = signal<AttendanceReport | null>(null);
+  readonly selectedReportEmployeeId = signal<number | null>(null);
   private queryVersion = 0;
   transactionResults = signal<AttendanceTransactionItem[]>([]);
   isLoading = signal<boolean>(false);
@@ -163,6 +164,9 @@ export class ReportsComponent implements OnInit {
       this.apiService.getAttendanceReport(reportType, this.filters()).subscribe({
         next: report => {
           if (version !== this.queryVersion) return;
+          if (!report.employees.some(group => group.employee.id === this.selectedReportEmployeeId())) {
+            this.selectedReportEmployeeId.set(report.employees[0]?.employee.id ?? null);
+          }
           this.report.set(report);
           this.isLoading.set(false);
         },
@@ -180,6 +184,22 @@ export class ReportsComponent implements OnInit {
         error: failed
       });
     }
+  }
+
+  moveEmployeeTab(event: KeyboardEvent, index: number, employees: AttendanceReport['employees']): void {
+    const count = employees.length;
+    let next: number;
+    switch (event.key) {
+      case 'ArrowLeft': next = (index - 1 + count) % count; break;
+      case 'ArrowRight': next = (index + 1) % count; break;
+      case 'Home': next = 0; break;
+      case 'End': next = count - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    this.selectedReportEmployeeId.set(employees[next].employee.id);
+    const tab = event.currentTarget as HTMLButtonElement;
+    tab.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
   }
 
   employeeContext(employee: AttendanceReport['employees'][number]['employee']): string {

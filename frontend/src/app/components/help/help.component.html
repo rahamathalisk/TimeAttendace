@@ -1,0 +1,63 @@
+<section class="help-page" aria-labelledby="help-title">
+  <header class="page-header">
+    <div>
+      <h1 id="help-title" class="page-title">TimeAttendace Help</h1>
+      <p class="page-subtitle">Find step-by-step instructions for the screens available to your role.</p>
+    </div>
+  </header>
+
+  <div class="help-tools card">
+    <label for="help-search">Search instructions</label>
+    <div class="help-search">
+      <i class="pi pi-search" aria-hidden="true"></i>
+      <input id="help-search" type="search" [value]="query()" (input)="query.set($any($event.target).value)"
+        placeholder="Search by page or task" />
+    </div>
+    <nav class="help-categories" aria-label="Help categories">
+      <button type="button" class="btn btn-sm" [class.btn-primary]="!category()" [class.btn-secondary]="category()"
+        [attr.aria-pressed]="!category()" (click)="category.set('')">All topics</button>
+      @for (section of sections(); track section.id) {
+        <button type="button" class="btn btn-sm" [class.btn-primary]="category() === section.id"
+          [class.btn-secondary]="category() !== section.id" [attr.aria-pressed]="category() === section.id"
+          (click)="category.set(section.id)">{{ section.title }}</button>
+      }
+    </nav>
+    @if (searchTerms().length) {
+      <p class="search-status" role="status">{{ resultCount() }} {{ resultCount() === 1 ? 'topic' : 'topics' }} found</p>
+    }
+  </div>
+
+  @for (section of results(); track section.id) {
+    <section class="card help-section" [attr.aria-labelledby]="'help-' + section.id">
+      <div class="card-header">
+        <h2 class="card-title" [id]="'help-' + section.id">{{ section.title }}</h2>
+      </div>
+      @for (topic of section.topics; track topic.title) {
+        <details class="help-topic">
+          <summary>
+            <i class="pi pi-chevron-right" aria-hidden="true"></i>
+            <span>{{ topic.title }}</span>
+          </summary>
+          <div class="help-instructions">
+            <p class="menu-path">{{ topic.menu }}</p>
+            <ol>
+              @for (step of topic.steps; track $index) { <li>{{ step }}</li> }
+            </ol>
+            @if (topic.note) { <p class="topic-note">{{ topic.note }}</p> }
+            @if (topic.route) {
+              <a class="btn btn-secondary btn-sm" [routerLink]="topic.route" [queryParams]="topic.params"
+                [attr.aria-label]="'Open the app page for ' + topic.title">
+                Open page <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </a>
+            }
+          </div>
+        </details>
+      }
+    </section>
+  } @empty {
+    <div class="card card-body help-empty">
+      <p>No matching topics in this view.</p>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="query.set(''); category.set('')">Clear filters</button>
+    </div>
+  }
+</section>

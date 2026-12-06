@@ -99,11 +99,37 @@
   strong { margin-left: 0.4rem; font-variant-numeric: tabular-nums; }
 }
 
+.employee-report-tabs {
+  display: flex;
+  gap: 0.4rem;
+  overflow-x: auto;
+  padding: 0.45rem 0.7rem;
+  border-bottom: 1px solid #dbe7ea;
+  background: #f8fafc;
+
+  button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 0.45rem;
+    max-width: min(18rem, 80vw);
+    padding: 0.42rem 0.65rem;
+    border: 1px solid #dbe5ef;
+    border-radius: 0.45rem;
+    background: #fff;
+    color: #334155;
+    font: inherit;
+    cursor: pointer;
+
+    > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    small { flex-shrink: 0; }
+    &:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+    &[aria-selected='true'] { border-color: #82b5e6; background: #eaf4ff; color: #154b83; font-weight: 650; }
+  }
+}
+
 .report-employee {
   padding: 0.55rem clamp(0.65rem, 1.1vw, 1rem);
-
-  & + & { border-top: 1px solid #dbe7ea; }
-
   .employee-details {
     margin-bottom: 0.4rem;
     padding: 0.35rem 0.65rem;
