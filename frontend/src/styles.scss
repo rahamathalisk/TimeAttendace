@@ -129,6 +129,51 @@ h1, h2, h3, h4, h5, h6 {
   }
 }
 
+.page-artwork {
+  --art-width: clamp(6.5rem, 10vw, 10rem);
+  position: relative;
+  isolation: isolate;
+  min-height: 3.375rem;
+  padding: 0.45rem calc(var(--art-width) + 0.55rem) 0.45rem 0.8rem;
+  border: 1px solid #dce8f3;
+  border-radius: var(--border-radius-lg);
+  background: linear-gradient(105deg, #fff 8%, #f4f9fd 70%, #e5f1fb);
+
+  &::after {
+    position: absolute;
+    z-index: -1;
+    inset: 0 0 0 auto;
+    width: var(--art-width);
+    border-radius: inherit;
+    background: var(--section-art) center / 100% auto no-repeat;
+    mask-image: linear-gradient(90deg, transparent, #000 19%, #000 94%, transparent);
+    content: '';
+    pointer-events: none;
+  }
+
+  .page-title { color: #142f4f; }
+}
+
+.page-artwork--reports { --section-art: url('/section-reports.jpg'); }
+.page-artwork--leave { --section-art: url('/section-leave.jpg'); }
+.page-artwork--admin { --section-art: url('/section-admin.jpg'); }
+.page-artwork--help { --section-art: url('/section-help.jpg'); }
+
+@media (max-width: 640px) {
+  .page-artwork {
+    --art-width: 5rem;
+    column-gap: 0.4rem;
+
+    &::after { background-size: 108% auto; }
+    .header-actions {
+      max-width: 100%;
+      gap: 0.35rem;
+
+      .btn { min-width: 0; white-space: normal; }
+    }
+  }
+}
+
 /* Cards with clean white background */
 .card {
   background: var(--bg-card);

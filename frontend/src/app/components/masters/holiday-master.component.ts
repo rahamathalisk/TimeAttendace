@@ -11,7 +11,7 @@ import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart
   standalone: true,
   imports: [FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
   template: `
-    <div class="page-header"><h1 class="page-title">Holiday Master</h1></div>
+    <div class="page-header page-artwork page-artwork--leave"><h1 class="page-title">Holiday Master</h1></div>
     @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
     @if (success()) { <p class="alert alert-success" role="status">{{ success() }}</p> }
     <section class="card">
