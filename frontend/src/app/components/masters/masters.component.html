@@ -657,7 +657,7 @@
               <th scope="col">{{ 'Category Name' | tr }}</th>
               <th scope="col">{{ 'Parameters' | tr }}</th>
               <th scope="col">{{ 'Status' | tr }}</th>
-              <th scope="col">{{ 'Actions' | tr }}</th>
+              <th scope="col" style="text-align: center;">{{ 'Actions' | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -670,10 +670,14 @@
                 <td><span class="badge" [class.badge-success]="category.status === 'A'" [class.badge-danger]="category.status !== 'A'">
                   {{ (category.status === 'A' ? 'Active' : 'Inactive') | tr }}
                 </span></td>
-                <td><button type="button" class="btn-icon btn-edit" (click)="editParameterType(category)"
-                  [title]="'Edit Parameter Type' | tr" [attr.aria-label]="('Edit Parameter Type' | tr) + ' ' + category.code">
-                  <i class="pi pi-pencil" aria-hidden="true"></i>
-                </button></td>
+                <td style="text-align: center;">
+                  <div class="action-buttons">
+                    <button type="button" class="btn-icon btn-edit" (click)="editParameterType(category)"
+                      [title]="'Edit Parameter Type' | tr" [attr.aria-label]="('Edit Parameter Type' | tr) + ' ' + category.code">
+                      <i class="pi pi-pen-to-square" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </td>
               </tr>
             } @empty {
               <tr><td colspan="5">{{ 'No parameter types found.' | tr }}</td></tr>
