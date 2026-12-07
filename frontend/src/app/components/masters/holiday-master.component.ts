@@ -52,7 +52,10 @@ import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart
                 <td>{{ holiday.date | ddmmyyyy }}</td><td>{{ holiday.name }}</td><td>{{ holiday.notes }}</td>
                 <td>
                   <div class="holiday-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="edit(holiday)">{{ &quot;Edit&quot; | tr }}</button>
+                    <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="edit(holiday)">
+                      <i class="pi pi-pen-to-square" aria-hidden="true"></i>
+                      {{ &quot;Edit&quot; | tr }}
+                    </button>
                     <button type="button" class="btn btn-danger btn-sm" [disabled]="busy()" (click)="remove(holiday)">{{ &quot;Remove&quot; | tr }}</button>
                   </div>
                 </td>
