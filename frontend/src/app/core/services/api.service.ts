@@ -1,3 +1,4 @@
+import { LanguageService } from '../i18n';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -50,7 +51,7 @@ interface LeaveWorkflowConfiguration {
 export class ApiService {
   private readonly baseUrl = 'http://localhost:8080/api';
 
-  constructor(private http: HttpClient) {}
+  constructor(private http: HttpClient, private readonly language: LanguageService) {}
 
   getAuditLogs(filters: Record<string, string>): Observable<AuditLogPage> {
     return this.http.get<AuditLogPage>(`${this.baseUrl}/audit-logs`, { params: filters });
@@ -321,7 +322,7 @@ export class ApiService {
   }
 
   getLeavePrintPdf(id: number): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/leave/${id}/print`, { responseType: 'blob' });
+    return this.http.get(`${this.baseUrl}/leave/${id}/print`, { params: { lang: this.language.language() }, responseType: 'blob' });
   }
 
   // --- REPORTS & ENQUIRY ---
@@ -376,7 +377,7 @@ export class ApiService {
 
   downloadAttendanceReport(type: AttendanceReportType, filters: Record<string, string>, format: 'pdf' | 'excel'): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/reports/attendance/${format}`, {
-      params: { ...filters, type }, responseType: 'blob'
+      params: { ...filters, type, lang: this.language.language() }, responseType: 'blob'
     });
   }
 

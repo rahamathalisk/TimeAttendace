@@ -1,6 +1,7 @@
+import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../../core/services/api.service';
@@ -20,11 +21,12 @@ import {
 @Component({
   selector: 'app-reports',
   standalone: true,
-  imports: [CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
   templateUrl: './reports.component.html',
   styleUrls: ['./reports.component.scss']
 })
 export class ReportsComponent implements OnInit {
+  readonly language = inject(LanguageService);
   readonly today = new Date();
   departments = signal<Department[]>([]);
   locations = signal<Location[]>([]);
@@ -246,7 +248,8 @@ export class ReportsComponent implements OnInit {
   }
 
   shortageDuration(minutes: number): string {
-    return this.hours(minutes).replace(':', ' h ') + ' min';
+    const arabic = this.language.language() === 'ar';
+    return this.hours(minutes).replace(':', arabic ? ' س ' : ' h ') + (arabic ? ' د' : ' min');
   }
 
   exportReport(format: 'pdf' | 'excel'): void {

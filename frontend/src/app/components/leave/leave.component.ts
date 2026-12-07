@@ -1,7 +1,8 @@
+import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { toLocalIso } from '../../core/date/date-format';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -24,11 +25,12 @@ type LeaveTab = 'apply' | 'balance' | 'approve' | 'history';
 @Component({
   selector: 'app-leave',
   standalone: true,
-  imports: [CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
   templateUrl: './leave.component.html',
   styleUrls: ['./leave.component.scss']
 })
 export class LeaveComponent implements OnInit {
+  readonly language = inject(LanguageService);
   readonly today = new Date();
   activeTab = signal<LeaveTab>('apply');
   isLoading = signal<boolean>(false);
@@ -433,7 +435,7 @@ export class LeaveComponent implements OnInit {
     this.apiService.rejectLeave(targetAppId, reasonText).subscribe({
       next: () => {
         this.closeRejectModal();
-        this.successMsg.set(`Leave #${targetLabel} rejected.`);
+        this.successMsg.set(this.language.message("Leave #{0} rejected.", targetLabel));
         this.errorMsg.set('');
         this.loadPendingApprovals();
         this.loadBalances();
@@ -568,7 +570,7 @@ export class LeaveComponent implements OnInit {
     if (!this.resumptionApp?.leaveAppId) return;
 
     if (this.resumptionApp.fromDate && this.resumptionDate < this.resumptionApp.fromDate) {
-      this.errorMsg.set(`Resumption date cannot be earlier than leave From Date (${this.resumptionApp.fromDate}).`);
+      this.errorMsg.set(this.language.message("Resumption date cannot be earlier than leave From Date ({0}).", this.resumptionApp.fromDate));
       return;
     }
 
@@ -583,7 +585,7 @@ export class LeaveComponent implements OnInit {
     this.apiService.submitLeaveResumption(appId, req).subscribe({
       next: () => {
         this.closeResumptionModal();
-        this.successMsg.set(`Resumption request submitted for Leave #${docLabel}! Awaiting approval.`);
+        this.successMsg.set(this.language.message("Resumption request submitted for Leave #{0}! Awaiting approval.", docLabel));
         this.errorMsg.set('');
         this.loadApplications();
         this.loadPendingResumptions();
@@ -618,7 +620,7 @@ export class LeaveComponent implements OnInit {
     const label = docNo || appId;
     this.apiService.rejectResumption(appId, 'Resumption rejected by supervisor').subscribe({
       next: () => {
-        this.successMsg.set(`Resumption rejected for Leave #${label}.`);
+        this.successMsg.set(this.language.message("Resumption rejected for Leave #{0}.", label));
         this.errorMsg.set('');
         this.loadPendingResumptions();
         this.loadApplications();

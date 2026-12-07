@@ -1,5 +1,6 @@
+import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -11,11 +12,12 @@ import { ChartBar, SummaryChartComponent } from '../summary-chart/summary-chart.
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DdMmYyyyDateInputDirective, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, RouterLink, DdMmYyyyDateInputDirective, SummaryChartComponent],
   templateUrl: './dashboard.component.html',
   styleUrls: ['./dashboard.component.scss']
 })
 export class DashboardComponent implements OnInit {
+  private readonly language = inject(LanguageService);
   deptStatuses = signal<(LiveDeptStatus & { presentPercent: number })[]>([]);
   isLoading = signal<boolean>(true);
 
@@ -37,7 +39,7 @@ export class DashboardComponent implements OnInit {
       const parts = val.split('-');
       if (parts.length === 3) {
         const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-        return d.toLocaleDateString('en-GB', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
+        return d.toLocaleDateString(this.language.language() === 'ar' ? 'ar-KW-u-nu-latn' : 'en-GB', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
       }
     } catch {}
     return val;

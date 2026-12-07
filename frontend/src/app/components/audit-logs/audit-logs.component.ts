@@ -1,3 +1,4 @@
+import { TranslatePipe } from '../../core/i18n';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -32,7 +33,7 @@ function displayValue(value: unknown): string {
 
 @Component({
   selector: 'app-audit-logs',
-  imports: [DatePipe, FormsModule, DdMmYyyyDateInputDirective, SummaryChartComponent],
+  imports: [TranslatePipe, DatePipe, FormsModule, DdMmYyyyDateInputDirective, SummaryChartComponent],
   templateUrl: './audit-logs.component.html',
   styleUrl: './audit-logs.component.scss'
 })

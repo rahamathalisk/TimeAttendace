@@ -1,5 +1,6 @@
-import { Directive, ElementRef, HostListener, OnInit, forwardRef } from '@angular/core';
+import { Directive, ElementRef, HostListener, OnInit, effect, forwardRef, inject } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { LanguageService } from '../i18n';
 import { anyToIso, isoToDisplay, parseDisplayToIso } from './date-format';
 
 /**
@@ -30,7 +31,15 @@ export class DdMmYyyyDateInputDirective implements ControlValueAccessor, OnInit 
   private onChange: (value: string) => void = () => {};
   private onTouched: () => void = () => {};
 
-  constructor(private readonly el: ElementRef<HTMLInputElement>) {}
+  private readonly language = inject(LanguageService);
+  private usesDefaultPlaceholder = false;
+
+  constructor(private readonly el: ElementRef<HTMLInputElement>) {
+    effect(() => {
+      const placeholder = this.language.translate('DD/MM/YYYY');
+      if (this.usesDefaultPlaceholder) this.el.nativeElement.placeholder = placeholder;
+    });
+  }
 
   ngOnInit(): void {
     const input = this.el.nativeElement;
@@ -67,6 +76,8 @@ export class DdMmYyyyDateInputDirective implements ControlValueAccessor, OnInit 
     // Auto-insert slashes while typing digits (1011 -> 10/11, 10112026 -> 10/11/2026).
     // Skipped when deleting, so backspace over a slash behaves normally, and when
     // the value came from the calendar popover (a plain Event, already formatted).
+    const normalized = input.value.replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) % 16));
+    if (input.value !== normalized) input.value = normalized;
     const typing = event instanceof InputEvent && event.inputType.startsWith('insert');
     if (typing && /^[\d/]*$/.test(input.value)) {
       const digits = input.value.replace(/\D/g, '').slice(0, 8);

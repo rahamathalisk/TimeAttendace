@@ -1,3 +1,4 @@
+import { TranslatePipe } from '../../core/i18n';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, input } from '@angular/core';
 
@@ -20,19 +21,19 @@ export function countBars<T, K>(records: readonly T[], keyOf: (record: T) => K,
 
 @Component({
   selector: 'app-summary-chart',
-  imports: [DecimalPipe],
+  imports: [DecimalPipe, TranslatePipe],
   template: `
     @if (bars().some(positive)) {
       <figure class="summary-chart">
         <figcaption>
-          <strong>{{ title() }}</strong>
-          @if (context()) { <span>{{ context() }}</span> }
+          <strong>{{ title() | tr }}</strong>
+          @if (context()) { <span>{{ context() | tr }}</span> }
         </figcaption>
         <ul>
           @for (bar of bars(); track bar.label) {
             <li>
               <div class="bar-text">
-                <span>{{ bar.label }}</span>
+                <span>{{ bar.label | tr }}</span>
                 <strong>{{ bar.display ?? (bar.value | number:'1.0-2') }}</strong>
               </div>
               <div class="bar-track" aria-hidden="true">

@@ -1,3 +1,4 @@
+import { TranslatePipe } from '../../core/i18n';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -7,7 +8,7 @@ import { AuthService } from '../../core/services/auth.service';
 
 @Component({
   selector: 'app-change-password',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [TranslatePipe, ReactiveFormsModule, RouterLink],
   templateUrl: './change-password.component.html',
   styles: [`
     .password-page { max-width: 34rem; margin-inline: auto; }

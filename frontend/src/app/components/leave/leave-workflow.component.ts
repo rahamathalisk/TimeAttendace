@@ -1,3 +1,4 @@
+import { TranslatePipe } from '../../core/i18n';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -8,7 +9,7 @@ import { ApiService, LeaveWorkflowApprover } from '../../core/services/api.servi
 @Component({
   selector: 'app-leave-workflow',
   standalone: true,
-  imports: [FormsModule, SummaryChartComponent],
+  imports: [TranslatePipe, FormsModule, SummaryChartComponent],
   templateUrl: './leave-workflow.component.html',
   styleUrl: './leave-workflow.component.scss'
 })

@@ -2,16 +2,16 @@
   <!-- Header -->
   <div class="page-header dashboard-banner">
     <div>
-      <h1 class="page-title">Executive Attendance Dashboard</h1>
+      <h1 class="page-title">{{ &quot;Executive Attendance Dashboard&quot; | tr }}</h1>
     </div>
     <div class="header-actions">
       <button class="btn btn-secondary" (click)="loadDeptStatus()" [disabled]="isLoading()">
         <i class="pi pi-refresh" [class.pi-spin]="isLoading()"></i>
-        <span>Refresh Metrics</span>
+        <span>{{ &quot;Refresh Metrics&quot; | tr }}</span>
       </button>
       <a routerLink="/leave" class="btn btn-primary">
         <i class="pi pi-calendar-plus"></i>
-        <span>Apply Leave</span>
+        <span>{{ &quot;Apply Leave&quot; | tr }}</span>
       </a>
     </div>
   </div>
@@ -23,9 +23,9 @@
         <i class="pi pi-users"></i>
       </div>
       <div class="kpi-content">
-        <span class="kpi-label">Total Workforce</span>
+        <span class="kpi-label">{{ &quot;Total Workforce&quot; | tr }}</span>
         <span class="kpi-value">{{ totalEmployees() }}</span>
-        <span class="kpi-hint">Across {{ deptStatuses().length }} departments</span>
+        <span class="kpi-hint">{{ &quot;Across&quot; | tr }} {{ deptStatuses().length }} {{ &quot;departments&quot; | tr }}</span>
       </div>
     </div>
 
@@ -34,9 +34,9 @@
         <i class="pi pi-check-circle"></i>
       </div>
       <div class="kpi-content">
-        <span class="kpi-label">Present Today</span>
+        <span class="kpi-label">{{ &quot;Present Today&quot; | tr }}</span>
         <span class="kpi-value">{{ totalPresent() }}</span>
-        <span class="kpi-hint status-positive">{{ overallPresentPercent() }}% Attendance Rate</span>
+        <span class="kpi-hint status-positive">{{ overallPresentPercent() }}{{ &quot;% Attendance Rate&quot; | tr }}</span>
       </div>
     </div>
 
@@ -45,9 +45,9 @@
         <i class="pi pi-calendar"></i>
       </div>
       <div class="kpi-content">
-        <span class="kpi-label">On Leave</span>
+        <span class="kpi-label">{{ &quot;On Leave&quot; | tr }}</span>
         <span class="kpi-value">{{ totalLeave() }}</span>
-        <span class="kpi-hint">Approved Leaves</span>
+        <span class="kpi-hint">{{ &quot;Approved Leaves&quot; | tr }}</span>
       </div>
     </div>
 
@@ -56,39 +56,39 @@
         <i class="pi pi-times-circle"></i>
       </div>
       <div class="kpi-content">
-        <span class="kpi-label">Absent / Missed</span>
+        <span class="kpi-label">{{ &quot;Absent / Missed&quot; | tr }}</span>
         <span class="kpi-value">{{ totalAbsent() }}</span>
-        <span class="kpi-hint">No punch registered</span>
+        <span class="kpi-hint">{{ &quot;No punch registered&quot; | tr }}</span>
       </div>
     </div>
   </div>
 
   @if (!isLoading()) {
-    <app-summary-chart title="Workforce attendance" [context]="formattedSelectedDate()" [bars]="attendanceChart()" />
+    <app-summary-chart [title]="&quot;Workforce attendance&quot; | tr" [context]="formattedSelectedDate()" [bars]="attendanceChart()" />
   }
 
   <!-- Main Department Table Card -->
   <div class="card department-card">
     <div class="card-header">
-      <h3 class="card-title">Department Live Attendance Status</h3>
+      <h3 class="card-title">{{ &quot;Department Live Attendance Status&quot; | tr }}</h3>
       <div class="card-header-actions">
         <div class="date-selector-wrapper">
-          <label for="dashboardDate" class="date-picker-label">Date:</label>
+          <label for="dashboardDate" class="date-picker-label">{{ &quot;Date:&quot; | tr }}</label>
           <input
             id="dashboardDate"
             type="date"
             class="header-date-input"
             [ngModel]="selectedDate()"
             (ngModelChange)="onDateChange($event)"
-            title="Filter attendance status by date"
+            [title]="&quot;Filter attendance status by date&quot; | tr"
           />
-          <button class="btn btn-xs btn-today" (click)="setToday()" title="View Today's metrics">
-            Today
+          <button class="btn btn-xs btn-today" (click)="setToday()" [title]="&quot;View Today's metrics&quot; | tr">
+            {{ &quot;Today&quot; | tr }}
           </button>
         </div>
         <div class="badge badge-info">
           <i class="pi pi-chart-pie"></i>
-          <span>Live Synced</span>
+          <span>{{ &quot;Live Synced&quot; | tr }}</span>
         </div>
       </div>
     </div>
@@ -97,20 +97,20 @@
       @if (isLoading()) {
         <div class="loading-state">
           <i class="pi pi-spin pi-spinner"></i>
-          <span>Loading department metrics...</span>
+          <span>{{ &quot;Loading department metrics...&quot; | tr }}</span>
         </div>
       } @else {
         <div class="table-container">
           <table class="table">
             <thead>
               <tr>
-                <th>Code</th>
-                <th>Department Name</th>
-                <th>Headcount</th>
-                <th>Present</th>
-                <th>On Leave</th>
-                <th>Absent</th>
-                <th>Attendance Progress</th>
+                <th>{{ &quot;Code&quot; | tr }}</th>
+                <th>{{ &quot;Department Name&quot; | tr }}</th>
+                <th>{{ &quot;Headcount&quot; | tr }}</th>
+                <th>{{ &quot;Present&quot; | tr }}</th>
+                <th>{{ &quot;On Leave&quot; | tr }}</th>
+                <th>{{ &quot;Absent&quot; | tr }}</th>
+                <th>{{ &quot;Attendance Progress&quot; | tr }}</th>
               </tr>
             </thead>
             <tbody>
@@ -124,7 +124,7 @@
                   <td><span class="badge badge-danger">{{ dept.absentCount }}</span></td>
                   <td class="progress-col">
                     <div class="progress-wrapper">
-                      <div class="progress-bar-bg" role="progressbar" [attr.aria-label]="dept.deptName + ' attendance'"
+                      <div class="progress-bar-bg" role="progressbar" [attr.aria-label]="('Attendance Progress' | tr) + ' — ' + dept.deptName"
                         [attr.aria-valuenow]="dept.presentPercent" aria-valuemin="0" aria-valuemax="100">
                         <div
                           class="progress-bar-fill"
@@ -152,7 +152,7 @@
       <a routerLink="/attendance" class="action-tile">
         <div class="tile-icon"><i class="pi pi-user-edit"></i></div>
         <div class="tile-details">
-          <h4>Manual Attendance Entry</h4>
+          <h4>{{ &quot;Manual Attendance Entry&quot; | tr }}</h4>
         </div>
         <i class="pi pi-arrow-right tile-arrow"></i>
       </a>
@@ -161,7 +161,7 @@
     <a routerLink="/leave" class="action-tile">
       <div class="tile-icon leave"><i class="pi pi-calendar-plus"></i></div>
       <div class="tile-details">
-        <h4>Leave Management</h4>
+        <h4>{{ &quot;Leave Management&quot; | tr }}</h4>
       </div>
       <i class="pi pi-arrow-right tile-arrow"></i>
     </a>
@@ -169,7 +169,7 @@
     <a routerLink="/reports" class="action-tile">
       <div class="tile-icon report"><i class="pi pi-file-pdf"></i></div>
       <div class="tile-details">
-        <h4>Export Attendance Reports</h4>
+        <h4>{{ &quot;Export Attendance Reports&quot; | tr }}</h4>
       </div>
       <i class="pi pi-arrow-right tile-arrow"></i>
     </a>

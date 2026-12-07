@@ -1,53 +1,53 @@
 <section class="help-page" aria-labelledby="help-title">
   <header class="page-header page-artwork page-artwork--help">
     <div>
-      <h1 id="help-title" class="page-title">TimeAttendace Help</h1>
-      <p class="page-subtitle">Find step-by-step instructions for the screens available to your role.</p>
+      <h1 id="help-title" class="page-title">{{ &quot;TimeAttendace Help&quot; | tr }}</h1>
+      <p class="page-subtitle">{{ &quot;Find step-by-step instructions for the screens available to your role.&quot; | tr }}</p>
     </div>
   </header>
 
   <div class="help-tools card">
-    <label for="help-search">Search instructions</label>
+    <label for="help-search">{{ &quot;Search instructions&quot; | tr }}</label>
     <div class="help-search">
       <i class="pi pi-search" aria-hidden="true"></i>
       <input id="help-search" type="search" [value]="query()" (input)="query.set($any($event.target).value)"
-        placeholder="Search by page or task" />
+        [placeholder]="&quot;Search by page or task&quot; | tr" />
     </div>
-    <nav class="help-categories" aria-label="Help categories">
+    <nav class="help-categories" [attr.aria-label]="&quot;Help categories&quot; | tr">
       <button type="button" class="btn btn-sm" [class.btn-primary]="!category()" [class.btn-secondary]="category()"
-        [attr.aria-pressed]="!category()" (click)="category.set('')">All topics</button>
+        [attr.aria-pressed]="!category()" (click)="category.set('')">{{ &quot;All topics&quot; | tr }}</button>
       @for (section of sections(); track section.id) {
         <button type="button" class="btn btn-sm" [class.btn-primary]="category() === section.id"
           [class.btn-secondary]="category() !== section.id" [attr.aria-pressed]="category() === section.id"
-          (click)="category.set(section.id)">{{ section.title }}</button>
+          (click)="category.set(section.id)">{{ (section.title) | tr }}</button>
       }
     </nav>
     @if (searchTerms().length) {
-      <p class="search-status" role="status">{{ resultCount() }} {{ resultCount() === 1 ? 'topic' : 'topics' }} found</p>
+      <p class="search-status" role="status">{{ resultCount() }} {{ (resultCount() === 1 ? 'topic' : 'topics') | tr }} {{ &quot;found&quot; | tr }}</p>
     }
   </div>
 
   @for (section of results(); track section.id) {
     <section class="card help-section" [attr.aria-labelledby]="'help-' + section.id">
       <div class="card-header">
-        <h2 class="card-title" [id]="'help-' + section.id">{{ section.title }}</h2>
+        <h2 class="card-title" [id]="'help-' + section.id">{{ (section.title) | tr }}</h2>
       </div>
       @for (topic of section.topics; track topic.title) {
         <details class="help-topic">
           <summary>
             <i class="pi pi-chevron-right" aria-hidden="true"></i>
-            <span>{{ topic.title }}</span>
+            <span>{{ (topic.title) | tr }}</span>
           </summary>
           <div class="help-instructions">
-            <p class="menu-path">{{ topic.menu }}</p>
+            <p class="menu-path">{{ (topic.menu) | tr }}</p>
             <ol>
-              @for (step of topic.steps; track $index) { <li>{{ step }}</li> }
+              @for (step of topic.steps; track $index) { <li>{{ (step) | tr }}</li> }
             </ol>
-            @if (topic.note) { <p class="topic-note">{{ topic.note }}</p> }
+            @if (topic.note) { <p class="topic-note">{{ (topic.note) | tr }}</p> }
             @if (topic.route) {
               <a class="btn btn-secondary btn-sm" [routerLink]="topic.route" [queryParams]="topic.params"
-                [attr.aria-label]="'Open the app page for ' + topic.title">
-                Open page <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                [attr.aria-label]="('Open page' | tr) + ' — ' + (topic.title | tr)">
+                {{ &quot;Open page&quot; | tr }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
               </a>
             }
           </div>
@@ -56,8 +56,8 @@
     </section>
   } @empty {
     <div class="card card-body help-empty">
-      <p>No matching topics in this view.</p>
-      <button type="button" class="btn btn-secondary btn-sm" (click)="query.set(''); category.set('')">Clear filters</button>
+      <p>{{ &quot;No matching topics in this view.&quot; | tr }}</p>
+      <button type="button" class="btn btn-secondary btn-sm" (click)="query.set(''); category.set('')">{{ &quot;Clear filters&quot; | tr }}</button>
     </div>
   }
 </section>

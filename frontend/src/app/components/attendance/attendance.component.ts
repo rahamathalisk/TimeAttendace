@@ -1,6 +1,7 @@
+import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, signal, computed } from '@angular/core';
+import { Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,11 +16,12 @@ export type AttendanceView = 'adjustments' | 'devices';
 @Component({
   selector: 'app-attendance',
   standalone: true,
-  imports: [CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
   templateUrl: './attendance.component.html',
   styleUrls: ['./attendance.component.scss']
 })
 export class AttendanceComponent implements OnInit {
+  private readonly language = inject(LanguageService);
   activeView = signal<AttendanceView>('adjustments');
   employees = signal<Employee[]>([]);
   departments = signal<Department[]>([]);
@@ -191,7 +193,7 @@ export class AttendanceComponent implements OnInit {
     if (!id) return;
     const confirmed = await this.dialogService.confirm({
       title: 'Delete Adjustment Entry',
-      message: `Are you sure you want to delete adjustment entry #${id} for Emp #${entry.empNo}?`,
+      message: this.language.message("Are you sure you want to delete adjustment entry #{0} for Emp #{1}?", id, entry.empNo),
       confirmText: 'Delete',
       cancelText: 'Cancel',
       variant: 'danger'
@@ -200,7 +202,7 @@ export class AttendanceComponent implements OnInit {
 
     this.apiService.deleteManualEntry(id).subscribe({
       next: () => {
-        this.successMessage.set(`Adjustment entry #${id} deleted.`);
+        this.successMessage.set(this.language.message("Adjustment entry #{0} deleted.", id));
         setTimeout(() => this.successMessage.set(''), 4000);
         this.apiService.getManualEntries().subscribe(d => this.entries.set(d));
       },
@@ -215,7 +217,7 @@ export class AttendanceComponent implements OnInit {
     if (!id) return;
     const confirmed = await this.dialogService.confirm({
       title: 'Reset Mobile Registration',
-      message: `Are you sure you want to reset mobile registration for Employee #${m.empNo}?`,
+      message: this.language.message("Are you sure you want to reset mobile registration for Employee #{0}?", m.empNo),
       confirmText: 'Reset Device',
       cancelText: 'Cancel',
       variant: 'warning',
@@ -224,7 +226,7 @@ export class AttendanceComponent implements OnInit {
     if (confirmed) {
       this.apiService.resetMobileRegistration(id, this.deviceResetReason || 'Admin Reset').subscribe({
         next: () => {
-          this.successMessage.set(`Device registration for Employee #${m.empNo} reset and logged.`);
+          this.successMessage.set(this.language.message("Device registration for Employee #{0} reset and logged.", m.empNo));
           setTimeout(() => this.successMessage.set(''), 4000);
           this.loadMobileRegistrations();
         },
@@ -240,7 +242,7 @@ export class AttendanceComponent implements OnInit {
     if (!empNo) return;
     const confirmed = await this.dialogService.confirm({
       title: 'Delete Mobile Registration',
-      message: `Are you sure you want to delete mobile registration for Employee #${empNo}? The employee will be able to register a new phone.`,
+      message: this.language.message("Are you sure you want to delete mobile registration for Employee #{0}? The employee will be able to register a new phone.", empNo),
       confirmText: 'Delete Registration',
       cancelText: 'Cancel',
       variant: 'danger'
@@ -248,7 +250,7 @@ export class AttendanceComponent implements OnInit {
     if (confirmed) {
       this.apiService.deleteMobileRegistration(empNo, this.deviceResetReason || 'Admin Deletion').subscribe({
         next: () => {
-          this.successMessage.set(`Mobile registration for Employee #${empNo} deleted and logged.`);
+          this.successMessage.set(this.language.message("Mobile registration for Employee #{0} deleted and logged.", empNo));
           setTimeout(() => this.successMessage.set(''), 4000);
           this.loadMobileRegistrations();
         },

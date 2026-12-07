@@ -3,30 +3,30 @@
   <div class="page-header page-artwork page-artwork--reports">
     <div>
       @if (isAdminOrManager()) {
-        <h1 class="page-title">Reports & Attendance Enquiry</h1>
+        <h1 class="page-title">{{ &quot;Reports &amp; Attendance Enquiry&quot; | tr }}</h1>
       } @else {
-        <h1 class="page-title">My Attendance Enquiry</h1>
+        <h1 class="page-title">{{ &quot;My Attendance Enquiry&quot; | tr }}</h1>
       }
     </div>
     <time class="page-current-date" [attr.datetime]="today | date:'yyyy-MM-dd':'+0300'">
-      <i class="pi pi-calendar" aria-hidden="true"></i>{{ today | date:'EEE, dd/MM/yyyy':'+0300' }}
+      <i class="pi pi-calendar" aria-hidden="true"></i>{{ today | date:'EEE, dd/MM/yyyy':'+0300':language.language() }}
     </time>
   </div>
 
   @if (errorMessage()) {
     <div class="alert alert-danger" role="alert">
       <i class="pi pi-exclamation-triangle"></i>
-      <span>{{ errorMessage() }}</span>
+      <span>{{ (errorMessage()) | tr }}</span>
     </div>
   }
 
   <!-- Filters Card -->
   <div class="card filter-card">
     <div class="card-header">
-      <h3 class="card-title">Enquiry Filter Criteria</h3>
+      <h3 class="card-title">{{ &quot;Enquiry Filter Criteria&quot; | tr }}</h3>
       <button class="btn btn-sm btn-primary" (click)="runEnquiry()" [disabled]="isLoading()">
         <i class="pi pi-search"></i>
-        <span>Filter Records</span>
+        <span>{{ &quot;Filter Records&quot; | tr }}</span>
       </button>
     </div>
 
@@ -34,9 +34,9 @@
       <div class="filter-grid">
         @if (isAdminOrManager()) {
           <div class="form-group">
-            <label>Department</label>
+            <label>{{ &quot;Department&quot; | tr }}</label>
             <select [(ngModel)]="selectedDeptCode" (ngModelChange)="onDeptChange()">
-              <option [ngValue]="null">-- All Departments --</option>
+              <option [ngValue]="null">{{ &quot;-- All Departments --&quot; | tr }}</option>
               @for (dept of departments(); track dept.deptCode) {
                 <option [ngValue]="dept.deptCode">{{ dept.deptName }}</option>
               }
@@ -44,9 +44,9 @@
           </div>
 
           <div class="form-group">
-            <label>Location</label>
+            <label>{{ &quot;Location&quot; | tr }}</label>
             <select [(ngModel)]="selectedLocCode" (ngModelChange)="runEnquiry()">
-              <option [ngValue]="null">-- All Locations --</option>
+              <option [ngValue]="null">{{ &quot;-- All Locations --&quot; | tr }}</option>
               @for (loc of getFilteredLocations(); track loc.locCode) {
                 <option [ngValue]="loc.locCode">{{ loc.locName || loc.locDesc }}</option>
               }
@@ -54,18 +54,18 @@
           </div>
 
           <div class="form-group">
-            <label>Level / Category</label>
+            <label>{{ &quot;Level / Category&quot; | tr }}</label>
             <select [(ngModel)]="selectedJrsrInd" (ngModelChange)="runEnquiry()">
-              <option value="">-- All Staff (Jr & Sr) --</option>
-              <option value="S">Senior</option>
-              <option value="J">Junior</option>
+              <option value="">{{ &quot;-- All Staff (Jr &amp; Sr) --&quot; | tr }}</option>
+              <option value="S">{{ &quot;Senior&quot; | tr }}</option>
+              <option value="J">{{ &quot;Junior&quot; | tr }}</option>
             </select>
           </div>
 
           <div class="form-group">
-            <label>Employee</label>
+            <label>{{ &quot;Employee&quot; | tr }}</label>
             <select [(ngModel)]="selectedEmpNo" (ngModelChange)="runEnquiry()">
-              <option value="">-- All Staff --</option>
+              <option value="">{{ &quot;-- All Staff --&quot; | tr }}</option>
               @for (emp of getFilteredEmployees(); track emp.empNo) {
                 <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
               }
@@ -73,29 +73,29 @@
           </div>
         } @else {
           <div class="form-group">
-            <label>Employee</label>
+            <label>{{ &quot;Employee&quot; | tr }}</label>
             <input type="text" [value]="'#' + authService.currentUser()?.empNo + ' - ' + authService.currentUser()?.name" disabled readonly />
           </div>
         }
 
         <div class="form-group">
-          <label>Report / Enquiry Type</label>
+          <label>{{ &quot;Report / Enquiry Type&quot; | tr }}</label>
           <select [(ngModel)]="filterType" (ngModelChange)="runEnquiry()">
-            <option value="DETAIL">Detail Report</option>
-            <option value="SHORTAGE">Shortage Report</option>
-            <option value="IO">IN / OUT Biometric & GPS Punches</option>
-            <option value="O">Official / Outside Duties</option>
-            <option value="P">Permissions</option>
+            <option value="DETAIL">{{ &quot;Detail Report&quot; | tr }}</option>
+            <option value="SHORTAGE">{{ &quot;Shortage Report&quot; | tr }}</option>
+            <option value="IO">{{ &quot;IN / OUT Biometric &amp; GPS Punches&quot; | tr }}</option>
+            <option value="O">{{ &quot;Official / Outside Duties&quot; | tr }}</option>
+            <option value="P">{{ &quot;Permissions&quot; | tr }}</option>
           </select>
         </div>
 
         <div class="form-group">
-          <label>From Date</label>
+          <label>{{ &quot;From Date&quot; | tr }}</label>
           <input type="date" [(ngModel)]="fromDate" (ngModelChange)="runEnquiry()" />
         </div>
 
         <div class="form-group">
-          <label>To Date</label>
+          <label>{{ &quot;To Date&quot; | tr }}</label>
           <input type="date" [(ngModel)]="toDate" (ngModelChange)="runEnquiry()" />
         </div>
       </div>
@@ -107,22 +107,22 @@
             <i class="pi pi-user" style="font-size: 1.1rem; color: #0284c7;"></i>
             <div>
               <span style="font-weight: 600; color: #0f172a;">{{ selEmp.empName }}</span>
-              <span style="color: #64748b; margin-left: 0.5rem;">(#{{ selEmp.empNo }} &bull; {{ selEmp.jrsrInd === 'S' ? 'Senior' : 'Junior' }})</span>
+              <span style="color: #64748b; margin-left: 0.5rem;">(#{{ selEmp.empNo }} &bull; {{ (selEmp.jrsrInd === 'S' ? 'Senior' : 'Junior') | tr }})</span>
             </div>
           </div>
           <div>
             @if (getSelectedEmployeeShift(); as empShift) {
               <span class="badge badge-info" style="font-size: 0.82rem; padding: 0.35rem 0.75rem;">
                 <i class="pi pi-clock" style="margin-right: 0.35rem;"></i>
-                Shift 1: {{ empShift.shift1FromStr || empShift.inTime || '07:30' }} - {{ empShift.shift1ToStr || empShift.outTime || '16:30' }}
+                {{ &quot;Shift 1:&quot; | tr }} {{ empShift.shift1FromStr || empShift.inTime || '07:30' }} - {{ empShift.shift1ToStr || empShift.outTime || '16:30' }}
                 @if (empShift.shift2FromStr && empShift.shift2ToStr) {
-                  | Shift 2: {{ empShift.shift2FromStr }} - {{ empShift.shift2ToStr }}
+                  {{ &quot;| Shift 2:&quot; | tr }} {{ empShift.shift2FromStr }} - {{ empShift.shift2ToStr }}
                 }
-                (Grace: {{ empShift.graceInTime || 60 }}m)
+                {{ &quot;(Grace:&quot; | tr }} {{ empShift.graceInTime || 60 }}{{ &quot;m)&quot; | tr }}
               </span>
             } @else {
               <span class="badge badge-warning" style="font-size: 0.82rem; padding: 0.35rem 0.75rem;">
-                Shift is not defined
+                {{ &quot;Shift is not defined&quot; | tr }}
               </span>
             }
           </div>
@@ -137,15 +137,15 @@
       <div class="report-heading">
         <h3 class="card-title">
           @switch (filterType) {
-            @case ('DETAIL') { Attendance Detail Report }
-            @case ('SHORTAGE') { Attendance Shortage Report }
-            @case ('IO') { IN / OUT Biometric & GPS Punch Transactions }
-            @case ('O') { Official / Outside Duty Records }
-            @case ('P') { Permission Records }
+            @case ('DETAIL') { {{ &quot;Attendance Detail Report&quot; | tr }} }
+            @case ('SHORTAGE') { {{ &quot;Attendance Shortage Report&quot; | tr }} }
+            @case ('IO') { {{ &quot;IN / OUT Biometric &amp; GPS Punch Transactions&quot; | tr }} }
+            @case ('O') { {{ &quot;Official / Outside Duty Records&quot; | tr }} }
+            @case ('P') { {{ &quot;Permission Records&quot; | tr }} }
           }
         </h3>
         <div class="badge badge-info">
-          @if (reportType) { {{ report()?.employees?.length || 0 }} employees } @else { {{ transactionResults().length }} records }
+          @if (reportType) { {{ report()?.employees?.length || 0 }} {{ &quot;employees&quot; | tr }} } @else { {{ transactionResults().length }} {{ &quot;records&quot; | tr }} }
         </div>
       </div>
       @if (reportType) {
@@ -153,12 +153,12 @@
           @if (isAdminOrManager()) {
             <button type="button" class="btn btn-secondary" (click)="exportReport('excel')" [disabled]="isExporting()">
               <i class="pi pi-file-excel text-success"></i>
-              <span>Export Excel</span>
+              <span>{{ &quot;Export Excel&quot; | tr }}</span>
             </button>
           }
           <button type="button" class="btn btn-primary" (click)="exportReport('pdf')" [disabled]="isExporting()">
             <i class="pi pi-file-pdf"></i>
-            <span>Download PDF</span>
+            <span>{{ &quot;Download PDF&quot; | tr }}</span>
           </button>
         </div>
       }
@@ -166,25 +166,25 @@
 
     <div class="card-body p-0">
       @if (!isLoading() && !reportType && transactionChart().length) {
-        <app-summary-chart class="report-chart" title="Transactions by type" context="Filtered records" [bars]="transactionChart()" />
+        <app-summary-chart class="report-chart" [title]="&quot;Transactions by type&quot; | tr" context="Filtered records" [bars]="transactionChart()" />
       }
       @if (isLoading()) {
         <div class="loading-state">
           <i class="pi pi-spin pi-spinner"></i>
-          <span>Searching attendance data...</span>
+          <span>{{ &quot;Searching attendance data...&quot; | tr }}</span>
         </div>
       } @else if (reportType) {
         @if (report(); as data) {
           <div class="report-totals">
-            <span>Scheduled <strong>{{ hours(data.totals.scheduled) }}</strong></span>
-            <span>Attended <strong>{{ hours(data.totals.attended) }}</strong></span>
-            <span>Late <strong>{{ hours(data.totals.late) }}</strong></span>
-            <span>Authorized <strong>{{ hours(data.totals.authorized) }}</strong></span>
-            <span class="shortage">Shortage <strong class="shortage-duration">{{ shortageDuration(data.totals.shortage) }}</strong></span>
+            <span>{{ &quot;Scheduled&quot; | tr }} <strong>{{ hours(data.totals.scheduled) }}</strong></span>
+            <span>{{ &quot;Attended&quot; | tr }} <strong>{{ hours(data.totals.attended) }}</strong></span>
+            <span>{{ &quot;Late&quot; | tr }} <strong>{{ hours(data.totals.late) }}</strong></span>
+            <span>{{ &quot;Authorized&quot; | tr }} <strong>{{ hours(data.totals.authorized) }}</strong></span>
+            <span class="shortage">{{ &quot;Shortage&quot; | tr }} <strong class="shortage-duration">{{ shortageDuration(data.totals.shortage) }}</strong></span>
           </div>
-          <app-summary-chart class="report-chart" title="Hours breakdown" context="All employees in this report" [bars]="reportChart()" />
+          <app-summary-chart class="report-chart" [title]="&quot;Hours breakdown&quot; | tr" context="All employees in this report" [bars]="reportChart()" />
           @if (data.employees.length > 1) {
-            <div class="employee-report-tabs" role="tablist" aria-label="Report employees">
+            <div class="employee-report-tabs" role="tablist" [attr.aria-label]="&quot;Report employees&quot; | tr">
               @for (group of data.employees; track group.employee.id; let i = $index) {
                 <button type="button" role="tab" [id]="'report-tab-' + group.employee.id"
                   [attr.aria-selected]="selectedReportEmployeeId() === group.employee.id"
@@ -214,8 +214,8 @@
               <div class="table-container">
                 <table class="table">
                   <thead><tr>
-                    <th>Date</th><th>Shift</th><th>In</th><th>Out</th><th>In location</th><th>Out location</th>
-                    <th>Scheduled</th><th>Attended</th><th>Late</th><th>Authorized</th><th>Shortage</th><th>Status</th>
+                    <th>{{ &quot;Date&quot; | tr }}</th><th>{{ &quot;Shift&quot; | tr }}</th><th>{{ &quot;In&quot; | tr }}</th><th>{{ &quot;Out&quot; | tr }}</th><th>{{ &quot;In location&quot; | tr }}</th><th>{{ &quot;Out location&quot; | tr }}</th>
+                    <th>{{ &quot;Scheduled&quot; | tr }}</th><th>{{ &quot;Attended&quot; | tr }}</th><th>{{ &quot;Late&quot; | tr }}</th><th>{{ &quot;Authorized&quot; | tr }}</th><th>{{ &quot;Shortage&quot; | tr }}</th><th>{{ &quot;Status&quot; | tr }}</th>
                   </tr></thead>
                   <tbody>
                     @for (day of group.days; track day.date) {
@@ -231,12 +231,12 @@
                         <td>{{ hours(day.scheduled) }}</td><td>{{ hours(day.attended) }}</td>
                         <td>{{ hours(day.late) }}</td><td>{{ hours(day.authorized) }}</td>
                         <td class="shortage-duration" [class.shortage]="day.shortage > 0">{{ shortageDuration(day.shortage) }}</td>
-                        <td><span class="badge report-status" [class]="statusBadgeClass(day.status)">{{ day.status }}</span></td>
+                        <td><span class="badge report-status" [class]="statusBadgeClass(day.status)">{{ (day.status) | tr }}</span></td>
                       </tr>
                     }
                   </tbody>
                   <tfoot><tr>
-                    <th colspan="6" scope="row">Employee total</th><td>{{ hours(group.totals.scheduled) }}</td>
+                    <th colspan="6" scope="row">{{ &quot;Employee total&quot; | tr }}</th><td>{{ hours(group.totals.scheduled) }}</td>
                     <td>{{ hours(group.totals.attended) }}</td><td>{{ hours(group.totals.late) }}</td>
                     <td>{{ hours(group.totals.authorized) }}</td>
                     <td class="shortage-duration">{{ shortageDuration(group.totals.shortage) }}</td><td></td>
@@ -246,7 +246,7 @@
               }
             </section>
           } @empty {
-            <p class="text-muted text-center" style="padding: 1rem;">{{ data.type === 'SHORTAGE' ? 'No shortages match the selected filters.' : 'No attendance records match the selected filters.' }}</p>
+            <p class="text-muted text-center" style="padding: 1rem;">{{ (data.type === 'SHORTAGE' ? 'No shortages match the selected filters.' : 'No attendance records match the selected filters.') | tr }}</p>
           }
         }
       } @else if (filterType === 'IO') {
@@ -255,22 +255,22 @@
           <table class="table">
             <thead>
               <tr>
-                <th>Emp No</th>
-                <th>Employee Name</th>
-                <th>Date</th>
-                <th>Punch Time</th>
-                <th>Type</th>
-                <th>Device</th>
-                <th>Latitude</th>
-                <th>Longitude</th>
-                <th>Geolocation Address</th>
+                <th>{{ &quot;Emp No&quot; | tr }}</th>
+                <th>{{ &quot;Employee Name&quot; | tr }}</th>
+                <th>{{ &quot;Date&quot; | tr }}</th>
+                <th>{{ &quot;Punch Time&quot; | tr }}</th>
+                <th>{{ &quot;Type&quot; | tr }}</th>
+                <th>{{ &quot;Device&quot; | tr }}</th>
+                <th>{{ &quot;Latitude&quot; | tr }}</th>
+                <th>{{ &quot;Longitude&quot; | tr }}</th>
+                <th>{{ &quot;Geolocation Address&quot; | tr }}</th>
               </tr>
             </thead>
             <tbody>
               @if (transactionResults().length === 0) {
                 <tr>
                   <td colspan="9" class="text-center text-muted" style="padding: 2.5rem;">
-                    No IN/OUT punch transactions matched the selected filter criteria.
+                    {{ &quot;No IN/OUT punch transactions matched the selected filter criteria.&quot; | tr }}
                   </td>
                 </tr>
               } @else {
@@ -282,10 +282,10 @@
                     <td><span class="font-mono font-medium">{{ tx.time || '--:--' }}</span></td>
                     <td>
                       <span class="badge" [ngClass]="tx.type === 'IN' ? 'badge-success' : 'badge-info'">
-                        {{ tx.type }}
+                        {{ (tx.type) | tr }}
                       </span>
                     </td>
-                    <td><code>{{ tx.device || 'MOBILE' }}</code></td>
+                    <td><code>{{ tx.device || ('MOBILE' | tr) }}</code></td>
                     <td><code>{{ tx.latitude || '-' }}</code></td>
                     <td><code>{{ tx.longitude || '-' }}</code></td>
                     <td>{{ tx.locationAddress || '-' }}</td>
@@ -301,22 +301,22 @@
           <table class="table">
             <thead>
               <tr>
-                <th>Doc #</th>
-                <th>Emp No</th>
-                <th>Employee Name</th>
-                <th>Date</th>
-                <th>From Time</th>
-                <th>To Time</th>
-                <th>Duration (Hrs)</th>
-                <th>Work Location</th>
-                <th>Reason / Note</th>
+                <th>{{ &quot;Doc #&quot; | tr }}</th>
+                <th>{{ &quot;Emp No&quot; | tr }}</th>
+                <th>{{ &quot;Employee Name&quot; | tr }}</th>
+                <th>{{ &quot;Date&quot; | tr }}</th>
+                <th>{{ &quot;From Time&quot; | tr }}</th>
+                <th>{{ &quot;To Time&quot; | tr }}</th>
+                <th>{{ &quot;Duration (Hrs)&quot; | tr }}</th>
+                <th>{{ &quot;Work Location&quot; | tr }}</th>
+                <th>{{ &quot;Reason / Note&quot; | tr }}</th>
               </tr>
             </thead>
             <tbody>
               @if (transactionResults().length === 0) {
                 <tr>
                   <td colspan="9" class="text-center text-muted" style="padding: 2.5rem;">
-                    No {{ filterType === 'O' ? 'Official / Outside Duty' : 'Permission' }} records matched the selected filter criteria.
+                    {{ &quot;No&quot; | tr }} {{ (filterType === 'O' ? 'Official / Outside Duty' : 'Permission') | tr }} {{ &quot;records matched the selected filter criteria.&quot; | tr }}
                   </td>
                 </tr>
               } @else {

@@ -1,18 +1,22 @@
 <div class="leave-page" [class.balance-page]="activeTab() === 'balance'">
   <!-- Header -->
-  <div class="page-header page-artwork page-artwork--leave">
+  <div class="page-header page-artwork"
+    [class.page-artwork--leave]="activeTab() === 'apply'"
+    [class.page-artwork--balances]="activeTab() === 'balance'"
+    [class.page-artwork--approval]="activeTab() === 'approve'"
+    [class.page-artwork--resumption]="activeTab() === 'history'">
     <div>
       <h1 class="page-title">
         @switch (activeTab()) {
-          @case ('apply') { Leave Administration — Apply Leave }
-          @case ('balance') { Leave Tracking &amp; Balances }
-          @case ('approve') { Approval Inbox (Leave and Resumptions) }
-          @case ('history') { Apply Leave Resumption &amp; Leave Slip Print }
+          @case ('apply') { {{ &quot;Leave Administration — Apply Leave&quot; | tr }} }
+          @case ('balance') { {{ &quot;Leave Tracking &amp; Balances&quot; | tr }} }
+          @case ('approve') { {{ &quot;Approval Inbox (Leave and Resumptions)&quot; | tr }} }
+          @case ('history') { {{ &quot;Apply Leave Resumption &amp; Leave Slip Print&quot; | tr }} }
         }
       </h1>
     </div>
     <time class="page-current-date" [attr.datetime]="today | date:'yyyy-MM-dd':'+0300'">
-      <i class="pi pi-calendar" aria-hidden="true"></i>{{ today | date:'EEE, dd/MM/yyyy':'+0300' }}
+      <i class="pi pi-calendar" aria-hidden="true"></i>{{ today | date:'EEE, dd/MM/yyyy':'+0300':language.language() }}
     </time>
   </div>
 
@@ -20,19 +24,19 @@
   @if (successMsg()) {
     <div class="alert alert-success">
       <i class="pi pi-check-circle"></i>
-      <span>{{ successMsg() }}</span>
+      <span>{{ (successMsg()) | tr }}</span>
     </div>
   }
 
   @if (errorMsg()) {
     <div class="alert alert-danger">
       <i class="pi pi-exclamation-triangle"></i>
-      <span>{{ errorMsg() }}</span>
+      <span>{{ (errorMsg()) | tr }}</span>
     </div>
   }
 
   @if ((activeTab() === 'apply' || activeTab() === 'balance') && leaveTypeCatalogLoaded() && !leaveTypes().length) {
-    <div class="alert alert-danger" role="status">No active leave types are configured for this database.</div>
+    <div class="alert alert-danger" role="status">{{ &quot;No active leave types are configured for this database.&quot; | tr }}</div>
   }
 
   <!-- TAB 1: QUICK APPLY LEAVE -->
@@ -41,14 +45,14 @@
       <!-- Simple Apply Form -->
       <div class="card">
         <div class="card-header">
-          <h3 class="card-title">Leave Application</h3>
+          <h3 class="card-title">{{ &quot;Leave Application&quot; | tr }}</h3>
         </div>
 
         <div class="card-body">
           <form (ngSubmit)="onSubmitApplication()" class="form-grid">
             <div class="form-row">
               <div class="form-group">
-                <label>Employee *</label>
+                <label>{{ &quot;Employee *&quot; | tr }}</label>
                 @if (authService.isAdmin()) {
                   <select [(ngModel)]="selectedEmpNo" name="empNo" (ngModelChange)="loadBalances(); loadApplications()">
                     @for (emp of employees(); track emp.empNo) {
@@ -61,10 +65,10 @@
               </div>
 
               <div class="form-group">
-                <label>Leave Type *</label>
+                <label>{{ &quot;Leave Type *&quot; | tr }}</label>
                 <select [(ngModel)]="selectedLeaveTypeId" name="leaveTypeId">
                   @for (t of leaveTypes(); track t.leaveTypeId) {
-                    <option [ngValue]="t.leaveTypeId">{{ t.leaveName }} ({{ t.leaveCode }})</option>
+                    <option [ngValue]="t.leaveTypeId">{{ (t.leaveName) | tr }} ({{ t.leaveCode }})</option>
                   }
                 </select>
               </div>
@@ -73,30 +77,30 @@
             <!-- Date Range -->
             <div class="form-row">
               <div class="form-group">
-                <label>From Date *</label>
+                <label>{{ &quot;From Date *&quot; | tr }}</label>
                 <input type="date" [(ngModel)]="fromDate" name="fromDate" (ngModelChange)="loadBalances()" required />
               </div>
 
               <div class="form-group">
-                <label>To Date *</label>
+                <label>{{ &quot;To Date *&quot; | tr }}</label>
                 <input type="date" [(ngModel)]="toDate" name="toDate" required />
               </div>
             </div>
 
             <div class="form-group">
-              <label>Reason for Leave *</label>
-              <textarea [(ngModel)]="reason" name="reason" rows="3" placeholder="Specify reason for request..." required></textarea>
+              <label>{{ &quot;Reason for Leave *&quot; | tr }}</label>
+              <textarea [(ngModel)]="reason" name="reason" rows="3" [placeholder]="&quot;Specify reason for request...&quot; | tr" required></textarea>
             </div>
 
             <div class="form-group">
-              <label>Emergency Contact Phone</label>
+              <label>{{ &quot;Emergency Contact Phone&quot; | tr }}</label>
               <input type="text" [(ngModel)]="contactPhone" name="contactPhone" placeholder="+9665..." />
             </div>
 
-            <small class="text-muted">Fridays and registered holidays are excluded from the leave balance deduction.</small>
+            <small class="text-muted">{{ &quot;Fridays and registered holidays are excluded from the leave balance deduction.&quot; | tr }}</small>
             <button type="submit" class="btn btn-primary submit-btn" [disabled]="!leaveTypes().length || !holidayDates()">
               <i class="pi pi-send"></i>
-              <span>Submit Application ({{ calculateDays() }} Days)</span>
+              <span>{{ &quot;Submit Application (&quot; | tr }}{{ calculateDays() }} {{ &quot;Days)&quot; | tr }}</span>
             </button>
           </form>
         </div>
@@ -105,7 +109,7 @@
       <!-- Live Balance Summary Card -->
       <div class="card balance-preview-card">
         <div class="card-header">
-          <h3 class="card-title">Live Balance Check</h3>
+          <h3 class="card-title">{{ &quot;Live Balance Check&quot; | tr }}</h3>
         </div>
 
         <div class="card-body">
@@ -113,12 +117,12 @@
             <div class="balance-metric-box">
               <span class="type-name">
                 <i class="pi pi-calendar"></i>
-                <span>{{ bal.leaveName || 'Available Leave' }}</span>
+                <span>{{ (bal.leaveName || 'Available Leave') | tr }}</span>
               </span>
               <div class="balance-big">{{ bal.balanceDays }}</div>
-              <span class="days-label">Days Remaining</span>
+              <span class="days-label">{{ &quot;Days Remaining&quot; | tr }}</span>
             </div>
-            <app-summary-chart title="Leave usage" context="Days" [bars]="[
+            <app-summary-chart [title]="&quot;Leave usage&quot; | tr" context="Days" [bars]="[
               { label: 'Used', value: bal.usedDays, tone: 'rose' },
               { label: 'Pending', value: bal.pendingDays, tone: 'amber' },
               { label: 'Requested', value: calculateDays(), tone: 'blue' }
@@ -128,36 +132,36 @@
               <div class="breakdown-item">
                 <span class="item-label">
                   <i class="pi pi-bookmark text-muted"></i>
-                  <span>Opening / Entitled</span>
+                  <span>{{ &quot;Opening / Entitled&quot; | tr }}</span>
                 </span>
-                <span class="item-value">{{ bal.entitledDays }} Days</span>
+                <span class="item-value">{{ bal.entitledDays }} {{ &quot;Days&quot; | tr }}</span>
               </div>
               <div class="breakdown-item">
                 <span class="item-label">
                   <i class="pi pi-minus-circle text-danger"></i>
-                  <span>Used / Deducted</span>
+                  <span>{{ &quot;Used / Deducted&quot; | tr }}</span>
                 </span>
-                <span class="item-value text-danger font-semibold">{{ bal.usedDays }} Days</span>
+                <span class="item-value text-danger font-semibold">{{ bal.usedDays }} {{ &quot;Days&quot; | tr }}</span>
               </div>
               <div class="breakdown-item">
                 <span class="item-label">
                   <i class="pi pi-clock text-warning"></i>
-                  <span>Pending Approval</span>
+                  <span>{{ &quot;Pending Approval&quot; | tr }}</span>
                 </span>
-                <span class="item-value text-warning font-semibold">{{ bal.pendingDays }} Days</span>
+                <span class="item-value text-warning font-semibold">{{ bal.pendingDays }} {{ &quot;Days&quot; | tr }}</span>
               </div>
               <div class="breakdown-item requested">
                 <span class="item-label">
                   <i class="pi pi-file-edit text-primary"></i>
-                  <span>Requested in this form</span>
+                  <span>{{ &quot;Requested in this form&quot; | tr }}</span>
                 </span>
-                <span class="item-value text-primary font-bold">{{ calculateDays() }} Days</span>
+                <span class="item-value text-primary font-bold">{{ calculateDays() }} {{ &quot;Days&quot; | tr }}</span>
               </div>
             </div>
           } @else {
             <div class="empty-state">
               <i class="pi pi-info-circle"></i>
-              <span>Select employee and leave type to view available balance.</span>
+              <span>{{ &quot;Select employee and leave type to view available balance.&quot; | tr }}</span>
             </div>
           }
         </div>
@@ -171,7 +175,7 @@
       <div class="balance-topbar">
         @if (authService.isAdmin()) {
           <div class="balance-employee">
-            <label for="leave-balance-employee">Employee</label>
+            <label for="leave-balance-employee">{{ &quot;Employee&quot; | tr }}</label>
             <select id="leave-balance-employee" [(ngModel)]="selectedEmpNo" (ngModelChange)="loadBalances(); loadApplications()">
               @for (emp of employees(); track emp.empNo) {
                 <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
@@ -187,7 +191,7 @@
           </div>
         }
         <div class="balance-year">
-          <label for="leave-balance-year">Balance year</label>
+          <label for="leave-balance-year">{{ &quot;Balance year&quot; | tr }}</label>
           <input id="leave-balance-year" type="number" min="1900" max="9999" [ngModel]="selectedLeaveYear"
             (change)="changeBalanceYear($event)" />
         </div>
@@ -195,11 +199,11 @@
           <div class="balance-actions">
             <button type="button" class="btn btn-secondary" (click)="onRunMonthlyAccrual()" [disabled]="isAccruing()">
               <i class="pi pi-calendar-plus" aria-hidden="true"></i>
-              <span>{{ isAccruing() ? 'Running accrual…' : 'Run monthly accrual' }}</span>
+              <span>{{ (isAccruing() ? 'Running accrual…' : 'Run monthly accrual') | tr }}</span>
             </button>
             <button type="button" class="btn btn-primary" (click)="openBalanceModal('INITIAL_SETUP')">
               <i class="pi pi-plus" aria-hidden="true"></i>
-              <span>Set up or adjust balance</span>
+              <span>{{ &quot;Set up or adjust balance&quot; | tr }}</span>
             </button>
           </div>
         }
@@ -210,34 +214,34 @@
           <article class="balance-card">
             <div class="balance-main">
               <div>
-                <h2 class="leave-type-title">{{ getLeaveName(bal) }}</h2>
+                <h2 class="leave-type-title">{{ (getLeaveName(bal)) | tr }}</h2>
                 <span class="balance-code">{{ getLeaveCode(bal) }}</span>
               </div>
               <div class="main-balance-number">
                 <strong>{{ bal.balanceDays | number:'1.0-2' }}</strong>
-                <span>days available</span>
+                <span>{{ &quot;days available&quot; | tr }}</span>
               </div>
             </div>
 
             <dl class="metric-row">
               <div>
-                <dt>Opening</dt>
+                <dt>{{ &quot;Opening&quot; | tr }}</dt>
                 <dd>{{ (bal.openingBalance | number:'1.0-2') ?? '0' }}</dd>
               </div>
               <div>
-                <dt>Entitled</dt>
+                <dt>{{ &quot;Entitled&quot; | tr }}</dt>
                 <dd>{{ (bal.entitledDays | number:'1.0-2') ?? '0' }}</dd>
               </div>
               <div>
-                <dt>Accrued</dt>
+                <dt>{{ &quot;Accrued&quot; | tr }}</dt>
                 <dd>{{ (bal.accruedDays | number:'1.0-2') ?? '0' }}</dd>
               </div>
               <div>
-                <dt>Used</dt>
+                <dt>{{ &quot;Used&quot; | tr }}</dt>
                 <dd>{{ (bal.usedDays | number:'1.0-2') ?? '0' }}</dd>
               </div>
               <div>
-                <dt>Pending</dt>
+                <dt>{{ &quot;Pending&quot; | tr }}</dt>
                 <dd>{{ (bal.pendingDays | number:'1.0-2') ?? '0' }}</dd>
               </div>
             </dl>
@@ -245,28 +249,28 @@
             @if (getLeaveCode(bal) === 'ANNUAL') {
               <dl class="balance-footer">
                 <div>
-                  <dt>Last accrual</dt>
-                  <dd>{{ bal.lastAccrualMonth || 'Pending' }}</dd>
+                  <dt>{{ &quot;Last accrual&quot; | tr }}</dt>
+                  <dd>{{ bal.lastAccrualMonth || ('Pending' | tr) }}</dd>
                 </div>
                 <div>
-                  <dt>Above 90-day cap</dt>
-                  <dd [class.cap-exceeded]="(bal.excessDays ?? 0) > 0">{{ (bal.excessDays ?? 0) | number:'1.0-2' }} days</dd>
+                  <dt>{{ &quot;Above 90-day cap&quot; | tr }}</dt>
+                  <dd [class.cap-exceeded]="(bal.excessDays ?? 0) > 0">{{ (bal.excessDays ?? 0) | number:'1.0-2' }} {{ &quot;days&quot; | tr }}</dd>
                 </div>
               </dl>
             }
           </article>
         } @empty {
-          <p class="balance-empty" role="status">{{ isLoading() ? 'Loading leave balances…' : 'No leave balances for the selected year.' }}</p>
+          <p class="balance-empty" role="status">{{ (isLoading() ? 'Loading leave balances…' : 'No leave balances for the selected year.') | tr }}</p>
         }
       </div>
 
-      <app-summary-chart title="Monthly accrual history" context="Days in the accrual log" [bars]="accrualChart()" />
+      <app-summary-chart [title]="&quot;Monthly accrual history&quot; | tr" context="Days in the accrual log" [bars]="accrualChart()" />
 
       <!-- KUWAIT LABOUR LAW ACCRUAL & >90 DAYS EXCESS TRACKING TABLE -->
       <section class="card balance-table" aria-labelledby="accrual-log-title">
         <div class="card-header">
-          <h2 class="card-title" id="accrual-log-title">Leave Accrual &amp; Cap Tracking Log</h2>
-          <span class="balance-record-count">{{ accrualLogs().length }} records</span>
+          <h2 class="card-title" id="accrual-log-title">{{ &quot;Leave Accrual &amp; Cap Tracking Log&quot; | tr }}</h2>
+          <span class="balance-record-count">{{ accrualLogs().length }} {{ &quot;records&quot; | tr }}</span>
         </div>
 
         @if (accrualLogs().length) {
@@ -275,15 +279,15 @@
             <table class="table">
               <thead>
                 <tr>
-                  <th>Date / Month</th>
-                  <th>Employee</th>
-                  <th>Action</th>
-                  <th>Days Added</th>
-                  <th>Credited (&le;90d)</th>
-                  <th>Ignored (&gt;90d)</th>
-                  <th>Balance After</th>
-                  <th>Total Excess</th>
-                  <th>Remarks</th>
+                  <th>{{ &quot;Date / Month&quot; | tr }}</th>
+                  <th>{{ &quot;Employee&quot; | tr }}</th>
+                  <th>{{ &quot;Action&quot; | tr }}</th>
+                  <th>{{ &quot;Days Added&quot; | tr }}</th>
+                  <th>{{ &quot;Credited (&amp;le;90d)&quot; | tr }}</th>
+                  <th>{{ &quot;Ignored (&amp;gt;90d)&quot; | tr }}</th>
+                  <th>{{ &quot;Balance After&quot; | tr }}</th>
+                  <th>{{ &quot;Total Excess&quot; | tr }}</th>
+                  <th>{{ &quot;Remarks&quot; | tr }}</th>
                 </tr>
               </thead>
               <tbody>
@@ -300,24 +304,24 @@
                           'badge-success': log.accrualType === 'INITIAL_SETUP',
                           'badge-warning': log.accrualType === 'MANUAL_ADJUST'
                         }">
-                          {{ log.accrualType }}
+                          {{ log.accrualType | tr }}
                         </span>
                       </td>
-                      <td><strong>+{{ log.daysAdded }} d</strong></td>
-                      <td><span class="text-success font-semibold">{{ log.daysCredited }} d</span></td>
+                      <td><strong>+{{ log.daysAdded }} {{ &quot;d&quot; | tr }}</strong></td>
+                      <td><span class="text-success font-semibold">{{ log.daysCredited }} {{ &quot;d&quot; | tr }}</span></td>
                       <td>
                         @if (log.daysIgnoredAbove90 > 0) {
-                          <span class="badge badge-danger">{{ log.daysIgnoredAbove90 }} d ignored</span>
+                          <span class="badge badge-danger">{{ log.daysIgnoredAbove90 }} {{ &quot;d ignored&quot; | tr }}</span>
                         } @else {
-                          <span class="text-muted">0 d</span>
+                          <span class="text-muted">{{ &quot;0 d&quot; | tr }}</span>
                         }
                       </td>
-                      <td><strong>{{ log.balanceAfter }} d</strong></td>
+                      <td><strong>{{ log.balanceAfter }} {{ &quot;d&quot; | tr }}</strong></td>
                       <td>
                         @if (log.totalExcessTracked > 0) {
-                          <strong class="text-danger">{{ log.totalExcessTracked }} d</strong>
+                          <strong class="text-danger">{{ log.totalExcessTracked }} {{ &quot;d&quot; | tr }}</strong>
                         } @else {
-                          <span class="text-muted">0 d</span>
+                          <span class="text-muted">{{ &quot;0 d&quot; | tr }}</span>
                         }
                       </td>
                       <td>{{ log.remarks }}</td>
@@ -328,7 +332,7 @@
           </div>
         </div>
         } @else {
-          <p class="balance-table-empty">No accrual or initial setup logs for this employee.</p>
+          <p class="balance-table-empty">{{ &quot;No accrual or initial setup logs for this employee.&quot; | tr }}</p>
         }
       </section>
     </div>
@@ -336,12 +340,12 @@
 
   <!-- TAB 3: APPROVALS INBOX (LEAVES & RESUMPTIONS) -->
   @if (activeTab() === 'approve') {
-    <app-summary-chart title="Pending approvals" context="Requests in your inbox" [bars]="inboxChart()" />
+    <app-summary-chart [title]="&quot;Pending approvals&quot; | tr" context="Requests in your inbox" [bars]="inboxChart()" />
     <!-- SECTION 1: PENDING LEAVE APPLICATIONS -->
     <div class="card">
       <div class="card-header">
-        <h3 class="card-title">Pending Leave Requests</h3>
-        <span class="badge badge-warning">{{ pendingApprovals().length }} Pending</span>
+        <h3 class="card-title">{{ &quot;Pending Leave Requests&quot; | tr }}</h3>
+        <span class="badge badge-warning">{{ pendingApprovals().length }} {{ &quot;Pending&quot; | tr }}</span>
       </div>
 
       <div class="card-body p-0">
@@ -349,14 +353,14 @@
           <table class="table">
             <thead>
               <tr>
-                <th>Doc #</th>
-                <th>Employee</th>
-                <th>Department</th>
-                <th>Leave Type</th>
-                <th>Duration</th>
-                <th>Days</th>
-                <th>Reason</th>
-                <th>Action</th>
+                <th>{{ &quot;Doc #&quot; | tr }}</th>
+                <th>{{ &quot;Employee&quot; | tr }}</th>
+                <th>{{ &quot;Department&quot; | tr }}</th>
+                <th>{{ &quot;Leave Type&quot; | tr }}</th>
+                <th>{{ &quot;Duration&quot; | tr }}</th>
+                <th>{{ &quot;Days&quot; | tr }}</th>
+                <th>{{ &quot;Reason&quot; | tr }}</th>
+                <th>{{ &quot;Action&quot; | tr }}</th>
               </tr>
             </thead>
             <tbody>
@@ -364,7 +368,7 @@
                 <tr>
                   <td colspan="8" class="text-center text-muted p-4">
                     <i class="pi pi-check-circle text-success" style="font-size: 1.5rem; display: block; margin-bottom: 0.5rem;"></i>
-                    No pending leave requests requiring approval.
+                    {{ &quot;No pending leave requests requiring approval.&quot; | tr }}
                   </td>
                 </tr>
               } @else {
@@ -372,23 +376,23 @@
                   <tr>
                     <td>
                       <code>#{{ app.docNo }}</code>
-                      @if (app.workflowStep) { <small class="d-block">Level {{ app.workflowStep }} of {{ app.workflowStepCount }}</small> }
+                      @if (app.workflowStep) { <small class="d-block">{{ &quot;Level&quot; | tr }} {{ app.workflowStep }} {{ &quot;of&quot; | tr }} {{ app.workflowStepCount }}</small> }
                     </td>
                     <td class="font-medium text-main">
                       {{ getAppEmpName(app) }} <small class="text-muted">(#{{ app.empNo }})</small>
                     </td>
                     <td>{{ getAppDeptName(app) }}</td>
-                    <td><span class="badge badge-info">{{ getAppLeaveName(app) }}</span></td>
-                    <td>{{ app.fromDate | ddmmyyyy }} to {{ app.toDate | ddmmyyyy }}</td>
-                    <td><strong class="text-primary">{{ app.totalDays }} d</strong></td>
+                    <td><span class="badge badge-info">{{ (getAppLeaveName(app)) | tr }}</span></td>
+                    <td>{{ app.fromDate | ddmmyyyy }} {{ &quot;to&quot; | tr }} {{ app.toDate | ddmmyyyy }}</td>
+                    <td><strong class="text-primary">{{ app.totalDays }} {{ &quot;d&quot; | tr }}</strong></td>
                     <td>{{ app.reason }}</td>
                     <td>
                       <div class="action-btn-group">
-                        <button class="btn btn-sm btn-success" (click)="onApprove(app.leaveAppId!, app.docNo)" title="Approve current level">
-                          <i class="pi pi-check"></i> Approve
+                        <button class="btn btn-sm btn-success" (click)="onApprove(app.leaveAppId!, app.docNo)" [title]="&quot;Approve current level&quot; | tr">
+                          <i class="pi pi-check"></i> {{ &quot;Approve&quot; | tr }}
                         </button>
-                        <button class="btn btn-sm btn-danger" (click)="openRejectModal(app.leaveAppId!, app.docNo)" title="Reject Leave">
-                          <i class="pi pi-times"></i> Reject
+                        <button class="btn btn-sm btn-danger" (click)="openRejectModal(app.leaveAppId!, app.docNo)" [title]="&quot;Reject Leave&quot; | tr">
+                          <i class="pi pi-times"></i> {{ &quot;Reject&quot; | tr }}
                         </button>
                       </div>
                     </td>
@@ -404,8 +408,8 @@
     <!-- SECTION 2: PENDING DUTY RESUMPTIONS -->
     <div class="card mt-4">
       <div class="card-header">
-        <h3 class="card-title">Pending Duty Resumptions</h3>
-        <span class="badge badge-info">{{ pendingResumptions().length }} Pending Resumptions</span>
+        <h3 class="card-title">{{ &quot;Pending Duty Resumptions&quot; | tr }}</h3>
+        <span class="badge badge-info">{{ pendingResumptions().length }} {{ &quot;Pending Resumptions&quot; | tr }}</span>
       </div>
 
       <div class="card-body p-0">
@@ -413,20 +417,20 @@
           <table class="table">
             <thead>
               <tr>
-                <th>Doc #</th>
-                <th>Employee</th>
-                <th>Leave Type</th>
-                <th>Scheduled Dates</th>
-                <th>Resumed On</th>
-                <th>Remarks</th>
-                <th>Action</th>
+                <th>{{ &quot;Doc #&quot; | tr }}</th>
+                <th>{{ &quot;Employee&quot; | tr }}</th>
+                <th>{{ &quot;Leave Type&quot; | tr }}</th>
+                <th>{{ &quot;Scheduled Dates&quot; | tr }}</th>
+                <th>{{ &quot;Resumed On&quot; | tr }}</th>
+                <th>{{ &quot;Remarks&quot; | tr }}</th>
+                <th>{{ &quot;Action&quot; | tr }}</th>
               </tr>
             </thead>
             <tbody>
               @if (pendingResumptions().length === 0) {
                 <tr>
                   <td colspan="7" class="text-center text-muted p-4">
-                    No pending duty resumptions to approve.
+                    {{ &quot;No pending duty resumptions to approve.&quot; | tr }}
                   </td>
                 </tr>
               } @else {
@@ -434,22 +438,22 @@
                   <tr>
                     <td>
                       <code>#{{ res.docNo }}</code>
-                      @if (res.workflowStep) { <small class="d-block">Level {{ res.workflowStep }} of {{ res.workflowStepCount }}</small> }
+                      @if (res.workflowStep) { <small class="d-block">{{ &quot;Level&quot; | tr }} {{ res.workflowStep }} {{ &quot;of&quot; | tr }} {{ res.workflowStepCount }}</small> }
                     </td>
                     <td class="font-medium text-main">
                       {{ getAppEmpName(res) }} (#{{ res.empNo }})
                     </td>
-                    <td><span class="badge badge-secondary">{{ getAppLeaveName(res) }}</span></td>
-                    <td>{{ res.fromDate | ddmmyyyy }} to {{ res.toDate | ddmmyyyy }} ({{ res.totalDays }}d)</td>
+                    <td><span class="badge badge-secondary">{{ (getAppLeaveName(res)) | tr }}</span></td>
+                    <td>{{ res.fromDate | ddmmyyyy }} {{ &quot;to&quot; | tr }} {{ res.toDate | ddmmyyyy }} ({{ res.totalDays }}{{ &quot;d)&quot; | tr }}</td>
                     <td><strong class="text-success">{{ res.resumptionDate | ddmmyyyy }}</strong></td>
-                    <td>{{ res.resumptionRemarks || 'Duty resumed' }}</td>
+                    <td>{{ res.resumptionRemarks || ('Duty resumed' | tr) }}</td>
                     <td>
                       <div class="action-btn-group">
                         <button class="btn btn-sm btn-success" (click)="onApproveResumption(res.leaveAppId!, res.docNo)">
-                          <i class="pi pi-check"></i> Approve Resumption
+                          <i class="pi pi-check"></i> {{ &quot;Approve Resumption&quot; | tr }}
                         </button>
                         <button class="btn btn-sm btn-danger" (click)="onRejectResumption(res.leaveAppId!, res.docNo)">
-                          <i class="pi pi-times"></i> Reject
+                          <i class="pi pi-times"></i> {{ &quot;Reject&quot; | tr }}
                         </button>
                       </div>
                     </td>
@@ -466,13 +470,13 @@
   <!-- TAB 4: APPLICATIONS, LEAVE ENQUIRY, RESUMPTION & PRINT SLIP -->
   @if (activeTab() === 'history' || activeTab() === 'balance') {
     @if (activeTab() === 'history') {
-      <app-summary-chart title="Leave requests by status" context="Selected employee" [bars]="requestsChart()" />
+      <app-summary-chart [title]="&quot;Leave requests by status&quot; | tr" context="Selected employee" [bars]="requestsChart()" />
     }
     <section class="card" [class.balance-table]="activeTab() === 'balance'" aria-labelledby="leave-history-title">
       <div class="card-header">
-        <h2 class="card-title" id="leave-history-title">{{ activeTab() === 'balance' ? 'Leave Application History' : 'Apply Leave Resumption & Slip Printing' }}</h2>
+        <h2 class="card-title" id="leave-history-title">{{ (activeTab() === 'balance' ? 'Leave Application History' : 'Apply Leave Resumption & Slip Printing') | tr }}</h2>
         @if (activeTab() === 'balance') {
-          <span class="balance-record-count">{{ applications().length }} records</span>
+          <span class="balance-record-count">{{ applications().length }} {{ &quot;records&quot; | tr }}</span>
         } @else if (authService.isAdmin()) {
           <div class="employee-selector-box">
             <select [(ngModel)]="selectedEmpNo" (ngModelChange)="loadApplications()">
@@ -490,7 +494,7 @@
       </div>
 
       @if (activeTab() === 'balance' && !applications().length) {
-        <p class="balance-table-empty">No leave applications for this employee.</p>
+        <p class="balance-table-empty">{{ &quot;No leave applications for this employee.&quot; | tr }}</p>
       } @else {
       <div class="card-body p-0">
         <div class="table-container" [class.balance-table-scroll]="activeTab() === 'balance'"
@@ -500,29 +504,29 @@
           <table class="table">
             <thead>
               <tr>
-                <th>Doc #</th>
-                <th>Leave Type</th>
-                <th>Dates</th>
-                <th>Days</th>
-                <th>Reason</th>
-                <th>Leave Status</th>
-                <th>Resumption</th>
-                <th>Print Slip</th>
-                <th>Duty Resumption</th>
+                <th>{{ &quot;Doc #&quot; | tr }}</th>
+                <th>{{ &quot;Leave Type&quot; | tr }}</th>
+                <th>{{ &quot;Dates&quot; | tr }}</th>
+                <th>{{ &quot;Days&quot; | tr }}</th>
+                <th>{{ &quot;Reason&quot; | tr }}</th>
+                <th>{{ &quot;Leave Status&quot; | tr }}</th>
+                <th>{{ &quot;Resumption&quot; | tr }}</th>
+                <th>{{ &quot;Print Slip&quot; | tr }}</th>
+                <th>{{ &quot;Duty Resumption&quot; | tr }}</th>
               </tr>
             </thead>
             <tbody>
               @if (applications().length === 0) {
                 <tr>
-                  <td colspan="9" class="text-center text-muted p-4">No applications found.</td>
+                  <td colspan="9" class="text-center text-muted p-4">{{ &quot;No applications found.&quot; | tr }}</td>
                 </tr>
               } @else {
                 @for (app of applications(); track app.leaveAppId) {
                   <tr>
                     <td><code>#{{ app.docNo }}</code></td>
-                    <td class="font-medium text-main">{{ getAppLeaveName(app) }}</td>
-                    <td>{{ app.fromDate | ddmmyyyy }} to {{ app.toDate | ddmmyyyy }}</td>
-                    <td><strong>{{ app.totalDays }} days</strong></td>
+                    <td class="font-medium text-main">{{ (getAppLeaveName(app)) | tr }}</td>
+                    <td>{{ app.fromDate | ddmmyyyy }} {{ &quot;to&quot; | tr }} {{ app.toDate | ddmmyyyy }}</td>
+                    <td><strong>{{ app.totalDays }} {{ &quot;days&quot; | tr }}</strong></td>
                     <td>{{ app.reason }}</td>
                     <td>
                       <span class="badge" [ngClass]="{
@@ -530,25 +534,25 @@
                         'badge-warning': app.approvalStatus === 'PENDING',
                         'badge-danger': app.approvalStatus === 'REJECTED'
                       }">
-                        {{ app.approvalStatus || 'APPROVED' }}
+                        {{ (app.approvalStatus || 'APPROVED') | tr }}
                       </span>
                     </td>
                     <td>
                       @if (app.resumptionStatus === 'APPROVED' || app.approvalStatus === 'RESUMED') {
-                        <span class="badge badge-success"><i class="pi pi-check"></i> Resumed {{ app.resumptionDate | ddmmyyyy }}</span>
+                        <span class="badge badge-success"><i class="pi pi-check"></i> {{ &quot;Resumed&quot; | tr }} {{ app.resumptionDate | ddmmyyyy }}</span>
                       } @else if (app.resumptionStatus === 'PENDING') {
-                        <span class="badge badge-warning">Resumption Pending</span>
+                        <span class="badge badge-warning">{{ &quot;Resumption Pending&quot; | tr }}</span>
                       } @else if (app.resumptionStatus === 'REJECTED') {
-                        <span class="badge badge-danger">Resumption Rejected</span>
+                        <span class="badge badge-danger">{{ &quot;Resumption Rejected&quot; | tr }}</span>
                       } @else {
                         <span class="text-muted">-</span>
                       }
                     </td>
                     <td>
                       @if (app.approvalStatus === 'APPROVED' || app.approvalStatus === 'RESUMED') {
-                        <button class="btn btn-sm btn-secondary" (click)="printLeaveSlip(app.leaveAppId!)" title="Print Official PDF Slip">
+                        <button class="btn btn-sm btn-secondary" (click)="printLeaveSlip(app.leaveAppId!)" [title]="&quot;Print Official PDF Slip&quot; | tr">
                           <i class="pi pi-print text-primary"></i>
-                          <span>PDF Slip</span>
+                          <span>{{ &quot;PDF Slip&quot; | tr }}</span>
                         </button>
                       } @else {
                         <span class="text-muted">-</span>
@@ -557,12 +561,12 @@
                     <td>
                       @if (app.approvalStatus === 'APPROVED' && app.resumptionStatus !== 'APPROVED' && app.resumptionStatus !== 'PENDING') {
                         <button class="btn btn-sm btn-primary" (click)="openResumptionModal(app)">
-                          <i class="pi pi-sign-in"></i> Resume Duty
+                          <i class="pi pi-sign-in"></i> {{ &quot;Resume Duty&quot; | tr }}
                         </button>
                       } @else if (app.resumptionStatus === 'PENDING') {
-                        <span class="text-warning font-medium"><i class="pi pi-clock"></i> Pending Approval</span>
+                        <span class="text-warning font-medium"><i class="pi pi-clock"></i> {{ &quot;Pending Approval&quot; | tr }}</span>
                       } @else if (app.approvalStatus === 'RESUMED' || app.resumptionStatus === 'APPROVED') {
-                        <span class="text-success font-medium"><i class="pi pi-check-circle"></i> Completed</span>
+                        <span class="text-success font-medium"><i class="pi pi-check-circle"></i> {{ &quot;Completed&quot; | tr }}</span>
                       } @else {
                         <span class="text-muted">-</span>
                       }
@@ -583,29 +587,29 @@
     <div class="modal-backdrop" (click)="closeBalanceModal()">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <div class="modal-header">
-          <h3>Update Employee Leave Initially / Adjust Balance</h3>
+          <h3>{{ &quot;Update Employee Leave Initially / Adjust Balance&quot; | tr }}</h3>
           <button class="close-btn" (click)="closeBalanceModal()"><i class="pi pi-times"></i></button>
         </div>
 
         <div class="modal-body">
           <div class="form-row">
             <div class="form-group">
-              <label>Update Mode *</label>
+              <label>{{ &quot;Update Mode *&quot; | tr }}</label>
               <select [(ngModel)]="balanceForm.setupType">
-                <option value="INITIAL_SETUP">Initial Employee Leave Setup (System Onboarding)</option>
-                <option value="MANUAL_ADJUST">Manual Leave Balance Adjustment</option>
+                <option value="INITIAL_SETUP">{{ &quot;Initial Employee Leave Setup (System Onboarding)&quot; | tr }}</option>
+                <option value="MANUAL_ADJUST">{{ &quot;Manual Leave Balance Adjustment&quot; | tr }}</option>
               </select>
             </div>
 
             <div class="form-group">
-              <label>Leave Year *</label>
+              <label>{{ &quot;Leave Year *&quot; | tr }}</label>
               <input type="number" [(ngModel)]="balanceForm.leaveYear" />
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label>Employee *</label>
+              <label>{{ &quot;Employee *&quot; | tr }}</label>
               <select [(ngModel)]="balanceForm.empNo">
                 @for (emp of employees(); track emp.empNo) {
                   <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
@@ -614,10 +618,10 @@
             </div>
 
             <div class="form-group">
-              <label>Leave Type *</label>
+              <label>{{ &quot;Leave Type *&quot; | tr }}</label>
               <select [(ngModel)]="balanceForm.leaveTypeId">
                 @for (t of leaveTypes(); track t.leaveTypeId) {
-                  <option [ngValue]="t.leaveTypeId">{{ t.leaveName }} ({{ t.leaveCode }})</option>
+                  <option [ngValue]="t.leaveTypeId">{{ (t.leaveName) | tr }} ({{ t.leaveCode }})</option>
                 }
               </select>
             </div>
@@ -625,55 +629,55 @@
 
           <div class="form-row">
             <div class="form-group">
-              <label>Initial / Opening Accumulated Days *</label>
+              <label>{{ &quot;Initial / Opening Accumulated Days *&quot; | tr }}</label>
               <input type="number" step="0.5" [(ngModel)]="balanceForm.openingBalance" />
             </div>
 
             <div class="form-group">
-              <label>Annual Entitled Days *</label>
+              <label>{{ &quot;Annual Entitled Days *&quot; | tr }}</label>
               <input type="number" step="0.5" [(ngModel)]="balanceForm.entitledDays" />
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label>Monthly Accrued Days (+2.5d / Month)</label>
+              <label>{{ &quot;Monthly Accrued Days (+2.5d / Month)&quot; | tr }}</label>
               <input type="number" step="0.5" [(ngModel)]="balanceForm.accruedDays" />
             </div>
 
             <div class="form-group">
-              <label>Used Days</label>
+              <label>{{ &quot;Used Days&quot; | tr }}</label>
               <input type="number" step="0.5" [(ngModel)]="balanceForm.usedDays" />
             </div>
           </div>
 
           <div class="form-group" style="margin-top: 0.5rem;">
-            <label>Remarks / Audit Note</label>
-            <input type="text" [(ngModel)]="balanceForm.remarks" placeholder="e.g. Initial leave balance setup per Kuwait Labour Law..." />
+            <label>{{ &quot;Remarks / Audit Note&quot; | tr }}</label>
+            <input type="text" [(ngModel)]="balanceForm.remarks" [placeholder]="&quot;e.g. Initial leave balance setup per Kuwait Labour Law...&quot; | tr" />
           </div>
 
           <!-- Live Kuwait Labour Law 90-Day Cap Preview -->
           <div style="margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: 8px; background: #f8fafc; border: 1px solid #cbd5e1; font-size: 0.85rem;">
             <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-              <span>Total Calculated Leave:</span>
-              <strong>{{ getModalRawLeave() }} Days</strong>
+              <span>{{ &quot;Total Calculated Leave:&quot; | tr }}</span>
+              <strong>{{ getModalRawLeave() }} {{ &quot;Days&quot; | tr }}</strong>
             </div>
             <div style="display: flex; justify-content: space-between; margin-bottom: 4px; color: #15803d;">
-              <span>Usable Balance Credited (Kuwait Law Max 90d Cap):</span>
-              <strong>{{ getModalUsableLeave() }} Days</strong>
+              <span>{{ &quot;Usable Balance Credited (Kuwait Law Max 90d Cap):&quot; | tr }}</span>
+              <strong>{{ getModalUsableLeave() }} {{ &quot;Days&quot; | tr }}</strong>
             </div>
             @if (getModalIgnoredAbove90() > 0) {
               <div style="display: flex; justify-content: space-between; color: #dc2626; font-weight: 600;">
-                <span>Excess Above 90 Days (Ignored &amp; Tracked in Record):</span>
-                <span>{{ getModalIgnoredAbove90() }} Days</span>
+                <span>{{ &quot;Excess Above 90 Days (Ignored &amp; Tracked in Record):&quot; | tr }}</span>
+                <span>{{ getModalIgnoredAbove90() }} {{ &quot;Days&quot; | tr }}</span>
               </div>
             }
           </div>
         </div>
 
         <div class="modal-footer">
-          <button class="btn btn-secondary" (click)="closeBalanceModal()">Cancel</button>
-          <button class="btn btn-primary" (click)="saveBalance()" [disabled]="!leaveTypes().length">Save Initial / Updated Leave</button>
+          <button class="btn btn-secondary" (click)="closeBalanceModal()">{{ &quot;Cancel&quot; | tr }}</button>
+          <button class="btn btn-primary" (click)="saveBalance()" [disabled]="!leaveTypes().length">{{ &quot;Save Initial / Updated Leave&quot; | tr }}</button>
         </div>
       </div>
     </div>
@@ -684,29 +688,29 @@
     <div class="modal-backdrop" (click)="closeResumptionModal()">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <div class="modal-header">
-          <h3>Leave Resumption (Return to Duty)</h3>
+          <h3>{{ &quot;Leave Resumption (Return to Duty)&quot; | tr }}</h3>
           <button class="close-btn" (click)="closeResumptionModal()"><i class="pi pi-times"></i></button>
         </div>
 
         <div class="modal-body">
           <p class="text-muted" style="margin-bottom: 1rem;">
-            Submitting resumption for Leave <strong>#{{ resumptionApp?.docNo }}</strong> ({{ resumptionApp?.fromDate | ddmmyyyy }} to {{ resumptionApp?.toDate | ddmmyyyy }}).
+            {{ &quot;Submitting resumption for Leave&quot; | tr }} <strong>#{{ resumptionApp?.docNo }}</strong> ({{ resumptionApp?.fromDate | ddmmyyyy }} {{ &quot;to&quot; | tr }} {{ resumptionApp?.toDate | ddmmyyyy }}).
           </p>
 
           <div class="form-group">
-            <label>Actual Resumption / Return Date *</label>
+            <label>{{ &quot;Actual Resumption / Return Date *&quot; | tr }}</label>
             <input type="date" [(ngModel)]="resumptionDate" [min]="resumptionApp?.fromDate || ''" required />
           </div>
 
           <div class="form-group">
-            <label>Resumption Remarks</label>
-            <textarea [(ngModel)]="resumptionRemarks" rows="3" placeholder="Remarks e.g. Resumed on time / Early return..."></textarea>
+            <label>{{ &quot;Resumption Remarks&quot; | tr }}</label>
+            <textarea [(ngModel)]="resumptionRemarks" rows="3" [placeholder]="&quot;Remarks e.g. Resumed on time / Early return...&quot; | tr"></textarea>
           </div>
         </div>
 
         <div class="modal-footer">
-          <button class="btn btn-secondary" (click)="closeResumptionModal()">Cancel</button>
-          <button class="btn btn-primary" (click)="submitResumption()">Submit Resumption for Approval</button>
+          <button class="btn btn-secondary" (click)="closeResumptionModal()">{{ &quot;Cancel&quot; | tr }}</button>
+          <button class="btn btn-primary" (click)="submitResumption()">{{ &quot;Submit Resumption for Approval&quot; | tr }}</button>
         </div>
       </div>
     </div>
@@ -717,24 +721,24 @@
     <div class="modal-backdrop" (click)="closeRejectModal()">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <div class="modal-header">
-          <h3>Reject Leave Request #{{ rejectDocNo || rejectAppId }}</h3>
+          <h3>{{ &quot;Reject Leave Request #&quot; | tr }}{{ rejectDocNo || rejectAppId }}</h3>
           <button class="close-btn" (click)="closeRejectModal()"><i class="pi pi-times"></i></button>
         </div>
         <div class="modal-body">
           @if (rejectModalError()) {
             <div class="alert alert-danger" style="margin-bottom: 0.75rem;">
               <i class="pi pi-exclamation-triangle"></i>
-              <span>{{ rejectModalError() }}</span>
+              <span>{{ (rejectModalError()) | tr }}</span>
             </div>
           }
           <div class="form-group">
-            <label>Reason for Rejection *</label>
-            <textarea [(ngModel)]="rejectComments" rows="3" placeholder="Provide reason for rejection..." required></textarea>
+            <label>{{ &quot;Reason for Rejection *&quot; | tr }}</label>
+            <textarea [(ngModel)]="rejectComments" rows="3" [placeholder]="&quot;Provide reason for rejection...&quot; | tr" required></textarea>
           </div>
         </div>
         <div class="modal-footer">
-          <button class="btn btn-secondary" (click)="closeRejectModal()">Cancel</button>
-          <button class="btn btn-danger" (click)="confirmReject()">Confirm Rejection</button>
+          <button class="btn btn-secondary" (click)="closeRejectModal()">{{ &quot;Cancel&quot; | tr }}</button>
+          <button class="btn btn-danger" (click)="confirmReject()">{{ &quot;Confirm Rejection&quot; | tr }}</button>
         </div>
       </div>
     </div>

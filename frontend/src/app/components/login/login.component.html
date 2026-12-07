@@ -1,14 +1,15 @@
-<div class="login-wrapper">
+﻿<div class="login-wrapper">
   <div class="login-layout">
     <div class="login-artwork" aria-hidden="true"></div>
   <div class="login-card">
+    <app-language-switch />
     <div class="brand-header">
       <div class="brand-badge">
-        <img src="/logo.jpg" alt="Union of Automobile Agents - Kuwait" class="brand-logo-img" />
+        <img src="/logo.jpg" [alt]="&quot;Union of Automobile Agents - Kuwait&quot; | tr" class="brand-logo-img" />
       </div>
-      <h1 class="brand-title">Union of Automobile Agents</h1>
-      <div class="brand-arabic">اتحاد وكلاء السيارات - الكويت</div>
-      <p class="brand-subtitle">Time Attendance & Leave Management Portal</p>
+      <h1 class="brand-title">{{ &quot;Union of Automobile Agents&quot; | tr }}</h1>
+      <div class="brand-arabic" lang="ar">اتحاد وكلاء السيارات - الكويت</div>
+      <p class="brand-subtitle">{{ &quot;Time Attendance &amp; Leave Management Portal&quot; | tr }}</p>
     </div>
 
     <!-- Alert Banners -->
@@ -19,11 +20,11 @@
       </div>
     }
     @if (passwordChanged) {
-      <div class="success-banner" role="status">Password changed. Sign in with your new password.</div>
+      <div class="success-banner" role="status">{{ &quot;Password changed. Sign in with your new password.&quot; | tr }}</div>
     }
     <form (ngSubmit)="onLogin()" class="login-form">
       <div class="form-group">
-        <label for="userId">User ID / Employee No</label>
+        <label for="userId">{{ &quot;User ID / Employee No&quot; | tr }}</label>
         <div class="input-icon-wrapper">
           <i class="pi pi-user input-icon"></i>
           <input
@@ -31,7 +32,7 @@
             name="userId"
             type="text"
             [(ngModel)]="userId"
-            placeholder="e.g. 999 or 101"
+            [placeholder]="&quot;e.g. 999 or 101&quot; | tr"
             required
             autocomplete="username"
           />
@@ -39,7 +40,7 @@
       </div>
 
       <div class="form-group">
-        <label for="password">Password</label>
+        <label for="password">{{ &quot;Password&quot; | tr }}</label>
         <div class="input-icon-wrapper">
           <i class="pi pi-lock input-icon"></i>
           <input
@@ -57,10 +58,10 @@
       <button type="submit" class="btn btn-primary submit-btn" [disabled]="isLoading">
         @if (isLoading) {
           <i class="pi pi-spin pi-spinner"></i>
-          <span>Signing In...</span>
+          <span>{{ &quot;Signing In...&quot; | tr }}</span>
         } @else {
           <i class="pi pi-sign-in"></i>
-          <span>Sign In</span>
+          <span>{{ &quot;Sign In&quot; | tr }}</span>
         }
       </button>
 

@@ -1,4 +1,5 @@
-import { Component, OnInit, computed, signal } from '@angular/core';
+﻿import { LanguageService, TranslatePipe } from '../../core/i18n';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
@@ -9,55 +10,55 @@ import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart
 @Component({
   selector: 'app-holiday-master',
   standalone: true,
-  imports: [FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
   template: `
-    <div class="page-header page-artwork page-artwork--leave"><h1 class="page-title">Holiday Master</h1></div>
-    @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
-    @if (success()) { <p class="alert alert-success" role="status">{{ success() }}</p> }
+    <div class="page-header page-artwork page-artwork--holiday"><h1 class="page-title">{{ &quot;Holiday Master&quot; | tr }}</h1></div>
+    @if (error()) { <p class="alert alert-danger" role="alert">{{ (error()) | tr }}</p> }
+    @if (success()) { <p class="alert alert-success" role="status">{{ (success()) | tr }}</p> }
     <section class="card">
-      <div class="card-header"><h2 class="card-title">{{ editing() ? 'Edit Holiday' : 'Add Holiday' }}</h2></div>
+      <div class="card-header"><h2 class="card-title">{{ (editing() ? 'Edit Holiday' : 'Add Holiday') | tr }}</h2></div>
       <form class="card-body holiday-form" (ngSubmit)="save()">
         <div>
-          <label for="holiday-date">Date</label>
+          <label for="holiday-date">{{ &quot;Date&quot; | tr }}</label>
           <input id="holiday-date" name="date" type="date" [(ngModel)]="draft.date" [disabled]="busy()" required />
         </div>
         <div>
-          <label for="holiday-name">Holiday Name</label>
+          <label for="holiday-name">{{ &quot;Holiday Name&quot; | tr }}</label>
           <input id="holiday-name" name="name" [(ngModel)]="draft.name" [disabled]="busy()" maxlength="120" required />
         </div>
         <div class="holiday-notes">
-          <label for="holiday-notes">Notes (optional)</label>
+          <label for="holiday-notes">{{ &quot;Notes (optional)&quot; | tr }}</label>
           <textarea id="holiday-notes" name="notes" [(ngModel)]="draft.notes" [disabled]="busy()" maxlength="500" rows="2"></textarea>
         </div>
         <div class="wide-field holiday-actions">
-          <button type="submit" class="btn btn-primary" [disabled]="busy()">Save Holiday</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ &quot;Save Holiday&quot; | tr }}</button>
           @if (editing()) {
-            <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="clearForm()">Cancel</button>
+            <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="clearForm()">{{ &quot;Cancel&quot; | tr }}</button>
           }
         </div>
       </form>
     </section>
     @if (holidayChart().length) {
-      <app-summary-chart class="holiday-chart" title="Registered holidays by year" [bars]="holidayChart()" />
+      <app-summary-chart class="holiday-chart" [title]="&quot;Registered holidays by year&quot; | tr" [bars]="holidayChart()" />
     }
     <section class="card holiday-list">
-      <div class="card-header"><h2 class="card-title">Registered Holidays</h2></div>
+      <div class="card-header"><h2 class="card-title">{{ &quot;Registered Holidays&quot; | tr }}</h2></div>
       <div class="table-container">
         <table class="table">
-          <thead><tr><th>Date</th><th>Holiday Name</th><th>Notes</th><th>Actions</th></tr></thead>
+          <thead><tr><th>{{ &quot;Date&quot; | tr }}</th><th>{{ &quot;Holiday Name&quot; | tr }}</th><th>{{ &quot;Notes&quot; | tr }}</th><th>{{ &quot;Actions&quot; | tr }}</th></tr></thead>
           <tbody>
             @for (holiday of holidays(); track holiday.date) {
               <tr>
                 <td>{{ holiday.date | ddmmyyyy }}</td><td>{{ holiday.name }}</td><td>{{ holiday.notes }}</td>
                 <td>
                   <div class="holiday-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="edit(holiday)">Edit</button>
-                    <button type="button" class="btn btn-danger btn-sm" [disabled]="busy()" (click)="remove(holiday)">Remove</button>
+                    <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="edit(holiday)">{{ &quot;Edit&quot; | tr }}</button>
+                    <button type="button" class="btn btn-danger btn-sm" [disabled]="busy()" (click)="remove(holiday)">{{ &quot;Remove&quot; | tr }}</button>
                   </div>
                 </td>
               </tr>
             } @empty {
-              <tr><td colspan="4">{{ busy() ? 'Loading holidays…' : 'No holidays registered.' }}</td></tr>
+              <tr><td colspan="4">{{ (busy() ? 'Loading holidays…' : 'No holidays registered.') | tr }}</td></tr>
             }
           </tbody>
         </table>
@@ -75,6 +76,7 @@ import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart
   `]
 })
 export class HolidayMasterComponent implements OnInit {
+  private readonly language = inject(LanguageService);
   readonly holidays = signal<Holiday[]>([]);
   readonly holidayChart = computed(() => {
     const years = Array.from(new Set(this.holidays().map(holiday => holiday.date.slice(0, 4)))).sort().reverse();
@@ -132,7 +134,7 @@ export class HolidayMasterComponent implements OnInit {
   async remove(holiday: Holiday): Promise<void> {
     if (this.busy()) return;
     const confirmed = await this.dialog.confirm({
-      title: 'Remove Holiday', message: `Remove ${holiday.name} (${holiday.date})?`, confirmText: 'Remove'
+      title: 'Remove Holiday', message: this.language.message("Remove {0} ({1})?", holiday.name, holiday.date), confirmText: 'Remove'
     });
     if (!confirmed) return;
     this.busy.set(true);

@@ -1,42 +1,50 @@
 <div class="masters-page">
   <!-- Header -->
-  <div class="page-header page-artwork page-artwork--admin">
+  <div class="page-header page-artwork"
+    [class.page-artwork--masters]="activeTab() === 'employees'"
+    [class.page-artwork--departments]="activeTab() === 'departments'"
+    [class.page-artwork--company]="activeTab() === 'companies'"
+    [class.page-artwork--locations]="activeTab() === 'locations'"
+    [class.page-artwork--mappings]="activeTab() === 'dept-locations'"
+    [class.page-artwork--shifts]="activeTab() === 'shifts'"
+    [class.page-artwork--parameters]="activeTab() === 'parameters'"
+    [class.page-artwork--pins]="activeTab() === 'pins'">
     <div>
       <h1 class="page-title">
         @switch (activeTab()) {
-          @case ('employees') { Master Setup — Employees }
-          @case ('departments') { Master Setup — Departments }
-          @case ('companies') { Master Setup — Company }
-          @case ('locations') { Master Setup — Locations }
-          @case ('dept-locations') { Master Setup — Department Locations }
-          @case ('shifts') { Master Setup — Shifts }
-          @case ('parameters') { Master Setup — Parameters }
-          @case ('pins') { Master Setup — GPS Pins }
+          @case ('employees') { {{ &quot;Master Setup — Employees&quot; | tr }} }
+          @case ('departments') { {{ &quot;Master Setup — Departments&quot; | tr }} }
+          @case ('companies') { {{ &quot;Master Setup — Company&quot; | tr }} }
+          @case ('locations') { {{ &quot;Master Setup — Locations&quot; | tr }} }
+          @case ('dept-locations') { {{ &quot;Master Setup — Department Locations&quot; | tr }} }
+          @case ('shifts') { {{ &quot;Master Setup — Shifts&quot; | tr }} }
+          @case ('parameters') { {{ &quot;Master Setup — Parameters&quot; | tr }} }
+          @case ('pins') { {{ &quot;Master Setup — GPS Pins&quot; | tr }} }
         }
       </h1>
     </div>
     <div class="header-actions">
       <button class="btn btn-primary" (click)="openAddModal()" id="btn-add-master">
         <i class="pi pi-plus"></i>
-        <span>Add Entry</span>
+        <span>{{ &quot;Add Entry&quot; | tr }}</span>
       </button>
     </div>
   </div>
 
   @if (!isLoading()) {
-    <app-summary-chart [title]="activeTab() === 'shifts' ? 'Shift patterns' : 'Records by status'"
+    <app-summary-chart [title]="(activeTab() === 'shifts' ? 'Shift patterns' : 'Records by status') | tr"
       context="Current list" [bars]="masterChart()" />
   }
 
   @if (saveError() && !showModal()) {
     <div class="modal-alert error" style="margin-bottom: 1rem;">
       <i class="pi pi-exclamation-circle"></i>
-      <span>{{ saveError() }}</span>
+      <span>{{ (saveError()) | tr }}</span>
     </div>
   }
 
   @if (saveSuccess() && !showModal()) {
-    <div class="modal-alert success" role="status">{{ saveSuccess() }}</div>
+    <div class="modal-alert success" role="status">{{ (saveSuccess()) | tr }}</div>
   }
 
   <!-- Tab Content Card -->
@@ -51,7 +59,7 @@
             <i class="pi pi-search search-icon"></i>
             <input
               type="text"
-              placeholder="Search Emp No, Name, Designation, Dept..."
+              [placeholder]="&quot;Search Emp No, Name, Designation, Dept...&quot; | tr"
               [ngModel]="filterSearch()"
               (ngModelChange)="filterSearch.set($event)"
               id="search-employees"
@@ -60,7 +68,7 @@
 
           <div class="filter-field">
             <select [ngModel]="empFilterDept()" (ngModelChange)="empFilterDept.set($event)">
-              <option [ngValue]="null">-- All Departments --</option>
+              <option [ngValue]="null">{{ &quot;-- All Departments --&quot; | tr }}</option>
               @for (dept of departments(); track dept.deptCode) {
                 <option [ngValue]="dept.deptCode">{{ dept.deptName }}</option>
               }
@@ -69,7 +77,7 @@
 
           <div class="filter-field">
             <select [ngModel]="empFilterLoc()" (ngModelChange)="empFilterLoc.set($event)">
-              <option [ngValue]="null">-- All Locations --</option>
+              <option [ngValue]="null">{{ &quot;-- All Locations --&quot; | tr }}</option>
               @for (loc of getDeptLocationsFor(empFilterDept() || undefined); track loc.locCode) {
                 <option [ngValue]="loc.locCode">{{ loc.locDesc || loc.locName }}</option>
               }
@@ -78,24 +86,24 @@
 
           <div class="filter-field">
             <select [ngModel]="empFilterJrsr()" (ngModelChange)="empFilterJrsr.set($event)">
-              <option value="ALL">-- Level (Junior/Senior) --</option>
-              <option value="J">Junior</option>
-              <option value="S">Senior</option>
+              <option value="ALL">{{ &quot;-- Level (Junior/Senior) --&quot; | tr }}</option>
+              <option value="J">{{ &quot;Junior&quot; | tr }}</option>
+              <option value="S">{{ &quot;Senior&quot; | tr }}</option>
             </select>
           </div>
 
           <div class="filter-field">
             <select [ngModel]="empFilterStatus()" (ngModelChange)="empFilterStatus.set($event)">
-              <option value="ALL">-- All Statuses --</option>
-              <option value="A">Active Only</option>
-              <option value="D">Inactive Only</option>
+              <option value="ALL">{{ &quot;-- All Statuses --&quot; | tr }}</option>
+              <option value="A">{{ &quot;Active Only&quot; | tr }}</option>
+              <option value="D">{{ &quot;Inactive Only&quot; | tr }}</option>
             </select>
           </div>
 
           <div class="filter-actions">
-            <button class="btn btn-secondary btn-sm" (click)="clearEmpFilters()" title="Reset Filters">
+            <button class="btn btn-secondary btn-sm" (click)="clearEmpFilters()" [title]="&quot;Reset Filters&quot; | tr">
               <i class="pi pi-filter-slash"></i>
-              <span>Clear</span>
+              <span>{{ &quot;Clear&quot; | tr }}</span>
             </button>
             <span class="total-counter-pill">
               {{ filteredEmployees().length }} / {{ employees().length }}
@@ -108,28 +116,28 @@
         <table class="table emp-master-table">
           <thead>
             <tr>
-              <th style="width: 50px;">Sr.No</th>
-              <th>Emp No</th>
-              <th>Update</th>
-              <th>Employee Name</th>
-              <th>Designation</th>
-              <th>Nationality</th>
-              <th>Department</th>
-              <th>Location</th>
-              <th>Joining Date</th>
-              <th>Date of Birth</th>
-              <th>Term. Date</th>
-              <th>Contact Details</th>
-              <th>Category</th>
-              <th>Status</th>
-              <th style="width: 90px; text-align: center;">Actions</th>
+              <th style="width: 50px;">{{ &quot;Sr.No&quot; | tr }}</th>
+              <th>{{ &quot;Emp No&quot; | tr }}</th>
+              <th>{{ &quot;Update&quot; | tr }}</th>
+              <th>{{ &quot;Employee Name&quot; | tr }}</th>
+              <th>{{ &quot;Designation&quot; | tr }}</th>
+              <th>{{ &quot;Nationality&quot; | tr }}</th>
+              <th>{{ &quot;Department&quot; | tr }}</th>
+              <th>{{ &quot;Location&quot; | tr }}</th>
+              <th>{{ &quot;Joining Date&quot; | tr }}</th>
+              <th>{{ &quot;Date of Birth&quot; | tr }}</th>
+              <th>{{ &quot;Term. Date&quot; | tr }}</th>
+              <th>{{ &quot;Contact Details&quot; | tr }}</th>
+              <th>{{ &quot;Category&quot; | tr }}</th>
+              <th>{{ &quot;Status&quot; | tr }}</th>
+              <th style="width: 90px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
             @if (filteredEmployees().length === 0) {
               <tr>
                 <td colspan="15" class="text-center text-muted empty-table-cell">
-                  No employee records found matching current filters.
+                  {{ &quot;No employee records found matching current filters.&quot; | tr }}
                 </td>
               </tr>
             } @else {
@@ -139,7 +147,7 @@
                   <td>
                     <div class="emp-no-wrapper">
                       @if (emp.photoBase64 || emp.photo) {
-                        <img [src]="emp.photoBase64 || emp.photo" alt="Photo" class="emp-photo-thumb" />
+                        <img [src]="emp.photoBase64 || emp.photo" [alt]="&quot;Photo&quot; | tr" class="emp-photo-thumb" />
                       } @else {
                         <div class="emp-avatar-placeholder">
                           {{ emp.empName ? emp.empName.charAt(0).toUpperCase() : 'E' }}
@@ -149,10 +157,10 @@
                     </div>
                   </td>
                   <td>
-                    <button type="button" class="btn btn-secondary btn-sm btn-edit" title="Edit Employee"
-                      [attr.aria-label]="'Update employee ' + emp.empNo" (click)="openEditModal(emp)">
+                    <button type="button" class="btn btn-secondary btn-sm btn-edit" [title]="&quot;Edit Employee&quot; | tr"
+                      [attr.aria-label]="('Edit Employee' | tr) + ' ' + emp.empNo" (click)="openEditModal(emp)">
                       <i class="pi pi-pencil" aria-hidden="true"></i>
-                      Update
+                      {{ &quot;Update&quot; | tr }}
                     </button>
                   </td>
                   <td>
@@ -207,17 +215,17 @@
                   </td>
                   <td>
                     <span class="level-badge" [class.level-senior]="emp.jrsrInd === 'S'" [class.level-junior]="emp.jrsrInd !== 'S'">
-                      {{ emp.jrsrInd === 'S' ? 'Senior' : 'Junior' }}
+                      {{ (emp.jrsrInd === 'S' ? 'Senior' : 'Junior') | tr }}
                     </span>
                   </td>
                   <td>
                     <span class="badge" [ngClass]="emp.status === 'A' ? 'badge-success' : 'badge-danger'">
-                      {{ emp.status === 'A' ? 'Active' : 'Inactive' }}
+                      {{ (emp.status === 'A' ? 'Active' : 'Inactive') | tr }}
                     </span>
                   </td>
                   <td style="text-align: center;">
                     <div class="action-buttons">
-                      <button class="btn-icon btn-delete" title="Delete Employee" (click)="deleteItem('employees', emp)">
+                      <button class="btn-icon btn-delete" [title]="&quot;Delete Employee&quot; | tr" (click)="deleteItem('employees', emp)">
                         <i class="pi pi-trash"></i>
                       </button>
                     </div>
@@ -237,13 +245,13 @@
           <i class="pi pi-search search-icon"></i>
           <input
             type="text"
-            placeholder="Search departments..."
+            [placeholder]="&quot;Search departments...&quot; | tr"
             [ngModel]="filterSearch()"
             (ngModelChange)="filterSearch.set($event)"
           />
         </div>
         <div class="total-counter">
-          Total: {{ filteredDepartments().length }} Departments
+          {{ &quot;Total:&quot; | tr }} {{ filteredDepartments().length }} {{ &quot;Departments&quot; | tr }}
         </div>
       </div>
 
@@ -251,11 +259,11 @@
         <table class="table">
           <thead>
             <tr>
-              <th>Dept Code</th>
-              <th>Department Name</th>
-              <th>Arabic Name</th>
-              <th>Status</th>
-              <th style="width: 110px; text-align: center;">Actions</th>
+              <th>{{ &quot;Dept Code&quot; | tr }}</th>
+              <th>{{ &quot;Department Name&quot; | tr }}</th>
+              <th>{{ &quot;Arabic Name&quot; | tr }}</th>
+              <th>{{ &quot;Status&quot; | tr }}</th>
+              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -266,15 +274,15 @@
                 <td>{{ dept.deptNameAr || '-' }}</td>
                 <td>
                   <span class="badge" [ngClass]="dept.status === 'D' ? 'badge-danger' : 'badge-success'">
-                    {{ dept.status === 'D' ? 'Inactive' : 'Active' }}
+                    {{ (dept.status === 'D' ? 'Inactive' : 'Active') | tr }}
                   </span>
                 </td>
                 <td style="text-align: center;">
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" title="Edit Department" (click)="openEditModal(dept)">
+                    <button class="btn-icon btn-edit" [title]="&quot;Edit Department&quot; | tr" (click)="openEditModal(dept)">
                       <i class="pi pi-pencil"></i>
                     </button>
-                    <button class="btn-icon btn-delete" title="Delete Department" (click)="deleteItem('departments', dept)">
+                    <button class="btn-icon btn-delete" [title]="&quot;Delete Department&quot; | tr" (click)="deleteItem('departments', dept)">
                       <i class="pi pi-trash"></i>
                     </button>
                   </div>
@@ -293,13 +301,13 @@
           <i class="pi pi-search search-icon"></i>
           <input
             type="text"
-            placeholder="Search companies..."
+            [placeholder]="&quot;Search companies...&quot; | tr"
             [ngModel]="filterSearch()"
             (ngModelChange)="filterSearch.set($event)"
           />
         </div>
         <div class="total-counter">
-          Total: {{ filteredCompanies().length }} Companies
+          {{ &quot;Total:&quot; | tr }} {{ filteredCompanies().length }} {{ &quot;Companies&quot; | tr }}
         </div>
       </div>
 
@@ -307,11 +315,11 @@
         <table class="table">
           <thead>
             <tr>
-              <th style="width: 60px;">Sr.No</th>
-              <th style="width: 140px;">Company Code</th>
-              <th>Company Name</th>
-              <th style="width: 100px;">Status</th>
-              <th style="width: 110px; text-align: center;">Actions</th>
+              <th style="width: 60px;">{{ &quot;Sr.No&quot; | tr }}</th>
+              <th style="width: 140px;">{{ &quot;Company Code&quot; | tr }}</th>
+              <th>{{ &quot;Company Name&quot; | tr }}</th>
+              <th style="width: 100px;">{{ &quot;Status&quot; | tr }}</th>
+              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -322,15 +330,15 @@
                 <td class="font-medium text-main">{{ comp.companyName || comp.compName }}</td>
                 <td>
                   <span class="badge" [ngClass]="comp.status === 'A' ? 'badge-success' : 'badge-danger'">
-                    {{ comp.status === 'A' ? 'Active' : 'Inactive' }}
+                    {{ (comp.status === 'A' ? 'Active' : 'Inactive') | tr }}
                   </span>
                 </td>
                 <td style="text-align: center;">
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" title="Edit Company" (click)="openEditModal(comp)">
+                    <button class="btn-icon btn-edit" [title]="&quot;Edit Company&quot; | tr" (click)="openEditModal(comp)">
                       <i class="pi pi-pencil"></i>
                     </button>
-                    <button class="btn-icon btn-delete" title="Delete Company" (click)="deleteItem('companies', comp)">
+                    <button class="btn-icon btn-delete" [title]="&quot;Delete Company&quot; | tr" (click)="deleteItem('companies', comp)">
                       <i class="pi pi-trash"></i>
                     </button>
                   </div>
@@ -349,13 +357,13 @@
           <i class="pi pi-search search-icon"></i>
           <input
             type="text"
-            placeholder="Search locations..."
+            [placeholder]="&quot;Search locations...&quot; | tr"
             [ngModel]="filterSearch()"
             (ngModelChange)="filterSearch.set($event)"
           />
         </div>
         <div class="total-counter">
-          Total: {{ filteredLocations().length }} Locations
+          {{ &quot;Total:&quot; | tr }} {{ filteredLocations().length }} {{ &quot;Locations&quot; | tr }}
         </div>
       </div>
 
@@ -363,14 +371,14 @@
         <table class="table">
           <thead>
             <tr>
-              <th style="width: 60px;">Sr.No</th>
-              <th style="width: 130px;">Loc Code</th>
-              <th>Location Name</th>
-              <th>Latitude</th>
-              <th>Longitude</th>
-              <th>Radius (meter)</th>
-              <th style="width: 100px;">Status</th>
-              <th style="width: 110px; text-align: center;">Actions</th>
+              <th style="width: 60px;">{{ &quot;Sr.No&quot; | tr }}</th>
+              <th style="width: 130px;">{{ &quot;Loc Code&quot; | tr }}</th>
+              <th>{{ &quot;Location Name&quot; | tr }}</th>
+              <th>{{ &quot;Latitude&quot; | tr }}</th>
+              <th>{{ &quot;Longitude&quot; | tr }}</th>
+              <th>{{ &quot;Radius (meter)&quot; | tr }}</th>
+              <th style="width: 100px;">{{ &quot;Status&quot; | tr }}</th>
+              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -381,18 +389,18 @@
                 <td class="font-medium text-main">{{ loc.locName || loc.locDesc }}</td>
                 <td><code>{{ loc.latitude || '29.386153' }}</code></td>
                 <td><code>{{ loc.longitude || '47.983688' }}</code></td>
-                <td><span class="badge badge-info">{{ loc.radius || 1000 }} m</span></td>
+                <td><span class="badge badge-info">{{ loc.radius || 1000 }} {{ &quot;m&quot; | tr }}</span></td>
                 <td>
                   <span class="badge" [ngClass]="loc.status === 'A' ? 'badge-success' : 'badge-danger'">
-                    {{ loc.status === 'A' ? 'Active' : 'Inactive' }}
+                    {{ (loc.status === 'A' ? 'Active' : 'Inactive') | tr }}
                   </span>
                 </td>
                 <td style="text-align: center;">
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" title="Edit Location" (click)="openEditModal(loc)">
+                    <button class="btn-icon btn-edit" [title]="&quot;Edit Location&quot; | tr" (click)="openEditModal(loc)">
                       <i class="pi pi-pencil"></i>
                     </button>
-                    <button class="btn-icon btn-delete" title="Delete Location" (click)="deleteItem('locations', loc)">
+                    <button class="btn-icon btn-delete" [title]="&quot;Delete Location&quot; | tr" (click)="deleteItem('locations', loc)">
                       <i class="pi pi-trash"></i>
                     </button>
                   </div>
@@ -413,7 +421,7 @@
             [ngModel]="deptLocFilterDept()"
             (ngModelChange)="deptLocFilterDept.set($event)"
           >
-            <option [ngValue]="null">-- All Departments --</option>
+            <option [ngValue]="null">{{ &quot;-- All Departments --&quot; | tr }}</option>
             @for (d of departments(); track d.deptCode) {
               <option [ngValue]="d.deptCode">{{ d.deptName }}</option>
             }
@@ -423,14 +431,14 @@
             <i class="pi pi-search search-icon"></i>
             <input
               type="text"
-              placeholder="Search department or location..."
+              [placeholder]="&quot;Search department or location...&quot; | tr"
               [ngModel]="filterSearch()"
               (ngModelChange)="filterSearch.set($event)"
             />
           </div>
         </div>
         <div class="total-counter">
-          Showing {{ filteredDeptLocations().length }} of {{ deptLocations().length }} Mappings
+          {{ &quot;Showing&quot; | tr }} {{ filteredDeptLocations().length }} {{ &quot;of&quot; | tr }} {{ deptLocations().length }} {{ &quot;Mappings&quot; | tr }}
         </div>
       </div>
 
@@ -438,12 +446,12 @@
         <table class="table">
           <thead>
             <tr>
-              <th style="width: 60px;">Sr.No</th>
-              <th style="width: 100px;">ID</th>
-              <th>Department</th>
-              <th>Location</th>
-              <th style="width: 100px;">Status</th>
-              <th style="width: 110px; text-align: center;">Actions</th>
+              <th style="width: 60px;">{{ &quot;Sr.No&quot; | tr }}</th>
+              <th style="width: 100px;">{{ &quot;ID&quot; | tr }}</th>
+              <th>{{ &quot;Department&quot; | tr }}</th>
+              <th>{{ &quot;Location&quot; | tr }}</th>
+              <th style="width: 100px;">{{ &quot;Status&quot; | tr }}</th>
+              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -455,15 +463,15 @@
                 <td>{{ dl.locName || getLocName(dl.locCode) }}</td>
                 <td>
                   <span class="badge" [ngClass]="dl.status === 'D' ? 'badge-danger' : 'badge-success'">
-                    {{ dl.status === 'D' ? 'Inactive' : 'Active' }}
+                    {{ (dl.status === 'D' ? 'Inactive' : 'Active') | tr }}
                   </span>
                 </td>
                 <td style="text-align: center;">
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" title="Edit Mapping" (click)="openEditModal(dl)">
+                    <button class="btn-icon btn-edit" [title]="&quot;Edit Mapping&quot; | tr" (click)="openEditModal(dl)">
                       <i class="pi pi-pencil"></i>
                     </button>
-                    <button class="btn-icon btn-delete" title="Delete Mapping" (click)="deleteItem('dept-locations', dl)">
+                    <button class="btn-icon btn-delete" [title]="&quot;Delete Mapping&quot; | tr" (click)="deleteItem('dept-locations', dl)">
                       <i class="pi pi-trash"></i>
                     </button>
                   </div>
@@ -482,13 +490,13 @@
           <i class="pi pi-search search-icon"></i>
           <input
             type="text"
-            placeholder="Search shifts by employee or timing..."
+            [placeholder]="&quot;Search shifts by employee or timing...&quot; | tr"
             [ngModel]="filterSearch()"
             (ngModelChange)="filterSearch.set($event)"
           />
         </div>
         <div class="total-counter">
-          Showing {{ filteredShifts().length }} of {{ shifts().length }} Shift Allocations
+          {{ &quot;Showing&quot; | tr }} {{ filteredShifts().length }} {{ &quot;of&quot; | tr }} {{ shifts().length }} {{ &quot;Shift Allocations&quot; | tr }}
         </div>
       </div>
 
@@ -496,13 +504,13 @@
         <table class="table">
           <thead>
             <tr>
-              <th style="width: 60px;">Sr.No</th>
-              <th>Employee</th>
-              <th>Shift Timings</th>
-              <th>Grace In</th>
-              <th>Grace Out</th>
-              <th>Shift Group</th>
-              <th style="width: 110px; text-align: center;">Actions</th>
+              <th style="width: 60px;">{{ &quot;Sr.No&quot; | tr }}</th>
+              <th>{{ &quot;Employee&quot; | tr }}</th>
+              <th>{{ &quot;Shift Timings&quot; | tr }}</th>
+              <th>{{ &quot;Grace In&quot; | tr }}</th>
+              <th>{{ &quot;Grace Out&quot; | tr }}</th>
+              <th>{{ &quot;Shift Group&quot; | tr }}</th>
+              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -520,21 +528,21 @@
                   </span>
                   @if (shift.shift2FromStr && shift.shift2ToStr) {
                     <span class="badge badge-secondary" style="margin-left: 0.35rem;">
-                      S2: {{ shift.shift2FromStr }} - {{ shift.shift2ToStr }}
+                      {{ &quot;S2:&quot; | tr }} {{ shift.shift2FromStr }} - {{ shift.shift2ToStr }}
                     </span>
                   }
                 </td>
-                <td>{{ shift.graceInTime || shift.gracePeriod || 60 }} mins</td>
-                <td>{{ shift.graceOutTime || 60 }} mins</td>
+                <td>{{ shift.graceInTime || shift.gracePeriod || 60 }} {{ &quot;mins&quot; | tr }}</td>
+                <td>{{ shift.graceOutTime || 60 }} {{ &quot;mins&quot; | tr }}</td>
                 <td>
                   <span class="badge badge-info">{{ shift.shiftGrpDesc || 'Shift Group ' + (shift.shiftGrp || 1) }}</span>
                 </td>
                 <td style="text-align: center;">
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" title="Edit Shift" (click)="openEditModal(shift)">
+                    <button class="btn-icon btn-edit" [title]="&quot;Edit Shift&quot; | tr" (click)="openEditModal(shift)">
                       <i class="pi pi-pencil"></i>
                     </button>
-                    <button class="btn-icon btn-delete" title="Delete Shift" (click)="deleteItem('shifts', shift)">
+                    <button class="btn-icon btn-delete" [title]="&quot;Delete Shift&quot; | tr" (click)="deleteItem('shifts', shift)">
                       <i class="pi pi-trash"></i>
                     </button>
                   </div>
@@ -556,7 +564,7 @@
             (ngModelChange)="paramCategory.set($event)"
             id="param-category-select"
           >
-            <option value="ALL">All Categories ({{ parameters().length }})</option>
+            <option value="ALL">{{ &quot;All Categories (&quot; | tr }}{{ parameters().length }})</option>
             @for (cat of paramCategories(); track cat.id) {
               <option [value]="cat.id">{{ cat.name }} ({{ cat.id }})</option>
             }
@@ -566,7 +574,7 @@
             <i class="pi pi-search search-icon"></i>
             <input
               type="text"
-              placeholder="Search parameter code or description..."
+              [placeholder]="&quot;Search parameter code or description...&quot; | tr"
               [ngModel]="filterSearch()"
               (ngModelChange)="filterSearch.set($event)"
             />
@@ -574,7 +582,7 @@
         </div>
 
         <div class="total-counter">
-          Showing {{ filteredParameters().length }} of {{ parameters().length }} Parameters
+          {{ &quot;Showing&quot; | tr }} {{ filteredParameters().length }} {{ &quot;of&quot; | tr }} {{ parameters().length }} {{ &quot;Parameters&quot; | tr }}
         </div>
       </div>
 
@@ -582,13 +590,13 @@
         <table class="table">
           <thead>
             <tr>
-              <th style="width: 60px;">Sr.No</th>
-              <th style="width: 110px;">Record Type</th>
-              <th style="width: 100px;">Param Code</th>
-              <th>Description</th>
-              <th>Short Description</th>
-              <th style="width: 90px;">Status</th>
-              <th style="width: 110px; text-align: center;">Actions</th>
+              <th style="width: 60px;">{{ &quot;Sr.No&quot; | tr }}</th>
+              <th style="width: 110px;">{{ &quot;Record Type&quot; | tr }}</th>
+              <th style="width: 100px;">{{ &quot;Param Code&quot; | tr }}</th>
+              <th>{{ &quot;Description&quot; | tr }}</th>
+              <th>{{ &quot;Short Description&quot; | tr }}</th>
+              <th style="width: 90px;">{{ &quot;Status&quot; | tr }}</th>
+              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -603,15 +611,15 @@
                 <td>{{ p.shtDesc || p.paraDescAr || '-' }}</td>
                 <td>
                   <span class="badge" [ngClass]="p.status === 'A' ? 'badge-success' : 'badge-danger'">
-                    {{ p.status === 'A' ? 'Active' : 'Inactive' }}
+                    {{ (p.status === 'A' ? 'Active' : 'Inactive') | tr }}
                   </span>
                 </td>
                 <td style="text-align: center;">
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" title="Edit Parameter" (click)="openEditModal(p)">
+                    <button class="btn-icon btn-edit" [title]="&quot;Edit Parameter&quot; | tr" (click)="openEditModal(p)">
                       <i class="pi pi-pencil"></i>
                     </button>
-                    <button class="btn-icon btn-delete" title="Delete Parameter" (click)="deleteItem('parameters', p)">
+                    <button class="btn-icon btn-delete" [title]="&quot;Delete Parameter&quot; | tr" (click)="deleteItem('parameters', p)">
                       <i class="pi pi-trash"></i>
                     </button>
                   </div>
@@ -630,13 +638,13 @@
           <i class="pi pi-search search-icon"></i>
           <input
             type="text"
-            placeholder="Search GPS pins..."
+            [placeholder]="&quot;Search GPS pins...&quot; | tr"
             [ngModel]="filterSearch()"
             (ngModelChange)="filterSearch.set($event)"
           />
         </div>
         <div class="total-counter">
-          Total: {{ filteredPins().length }} Office Geo-Fence Pins
+          {{ &quot;Total:&quot; | tr }} {{ filteredPins().length }} {{ &quot;Office Geo-Fence Pins&quot; | tr }}
         </div>
       </div>
 
@@ -644,16 +652,16 @@
         <table class="table">
           <thead>
             <tr>
-              <th style="width: 60px;">Sr.No</th>
-              <th style="width: 90px;">Pin ID</th>
-              <th>Department</th>
-              <th>Location</th>
-              <th style="width: 90px;">Gate</th>
-              <th>Latitude</th>
-              <th>Longitude</th>
-              <th>Radius (meter)</th>
-              <th style="width: 90px;">Status</th>
-              <th style="width: 110px; text-align: center;">Actions</th>
+              <th style="width: 60px;">{{ &quot;Sr.No&quot; | tr }}</th>
+              <th style="width: 90px;">{{ &quot;Pin ID&quot; | tr }}</th>
+              <th>{{ &quot;Department&quot; | tr }}</th>
+              <th>{{ &quot;Location&quot; | tr }}</th>
+              <th style="width: 90px;">{{ &quot;Gate&quot; | tr }}</th>
+              <th>{{ &quot;Latitude&quot; | tr }}</th>
+              <th>{{ &quot;Longitude&quot; | tr }}</th>
+              <th>{{ &quot;Radius (meter)&quot; | tr }}</th>
+              <th style="width: 90px;">{{ &quot;Status&quot; | tr }}</th>
+              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -663,21 +671,21 @@
                 <td><code>#{{ pin.id || pin.pinId }}</code></td>
                 <td class="font-medium text-main">{{ pin.deptName || 'Dept ' + (pin.deptNo || pin.deptCode) }}</td>
                 <td>{{ pin.locName || 'Loc ' + (pin.location || pin.locCode) }}</td>
-                <td>Gate {{ pin.gate || 1 }}</td>
+                <td>{{ &quot;Gate&quot; | tr }} {{ pin.gate || 1 }}</td>
                 <td><code>{{ pin.latitude }}</code></td>
                 <td><code>{{ pin.longitude }}</code></td>
-                <td><span class="badge badge-info">{{ pin.radius || pin.radiusMeters || 500 }} m</span></td>
+                <td><span class="badge badge-info">{{ pin.radius || pin.radiusMeters || 500 }} {{ &quot;m&quot; | tr }}</span></td>
                 <td>
                   <span class="badge" [ngClass]="pin.status === 'A' ? 'badge-success' : 'badge-danger'">
-                    {{ pin.status === 'A' ? 'Active' : 'Inactive' }}
+                    {{ (pin.status === 'A' ? 'Active' : 'Inactive') | tr }}
                   </span>
                 </td>
                 <td style="text-align: center;">
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" title="Edit GPS Pin" (click)="openEditModal(pin)">
+                    <button class="btn-icon btn-edit" [title]="&quot;Edit GPS Pin&quot; | tr" (click)="openEditModal(pin)">
                       <i class="pi pi-pencil"></i>
                     </button>
-                    <button class="btn-icon btn-delete" title="Delete GPS Pin" (click)="deleteItem('pins', pin)">
+                    <button class="btn-icon btn-delete" [title]="&quot;Delete GPS Pin&quot; | tr" (click)="deleteItem('pins', pin)">
                       <i class="pi pi-trash"></i>
                     </button>
                   </div>
@@ -696,7 +704,7 @@
     <div class="modal-backdrop" (click)="closeModal()">
       <div class="modal-card" (click)="$event.stopPropagation()">
         <div class="modal-header">
-          <h3>{{ modalTitle() }}</h3>
+          <h3>{{ (modalTitle()) | tr }}</h3>
           <button class="close-btn" (click)="closeModal()"><i class="pi pi-times"></i></button>
         </div>
 
@@ -704,7 +712,7 @@
           @if (saveError()) {
             <div class="modal-alert error">
               <i class="pi pi-exclamation-circle"></i>
-              <span>{{ saveError() }}</span>
+              <span>{{ (saveError()) | tr }}</span>
             </div>
           }
 
@@ -714,41 +722,41 @@
               <!-- Section 1: Basic Information -->
               <div class="form-section-title">
                 <i class="pi pi-user"></i>
-                <span>Basic Information</span>
+                <span>{{ &quot;Basic Information&quot; | tr }}</span>
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label>Employee Number <span class="required">*</span></label>
-                  <input type="text" [(ngModel)]="newEmp.empNo" placeholder="e.g. 101" [readonly]="isEditMode()" required />
+                  <label>{{ &quot;Employee Number&quot; | tr }} <span class="required">*</span></label>
+                  <input type="text" [(ngModel)]="newEmp.empNo" [placeholder]="&quot;e.g. 101&quot; | tr" [readonly]="isEditMode()" required />
                 </div>
                 <div class="form-group">
-                  <label>Employee Full Name <span class="required">*</span></label>
-                  <input type="text" [(ngModel)]="newEmp.empName" placeholder="e.g. Tareq Hussein Aldosari" required />
+                  <label>{{ &quot;Employee Full Name&quot; | tr }} <span class="required">*</span></label>
+                  <input type="text" [(ngModel)]="newEmp.empName" [placeholder]="&quot;e.g. Tareq Hussein Aldosari&quot; | tr" required />
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
-                  <label>Arabic Name (الاسم بالعربية)</label>
-                  <input type="text" [(ngModel)]="newEmp.arEmpName" placeholder="e.g. طارق حسين الدوسري" dir="rtl" />
+                  <label>{{ &quot;Arabic Name (الاسم بالعربية)&quot; | tr }}</label>
+                  <input type="text" [(ngModel)]="newEmp.arEmpName" [placeholder]="&quot;e.g. طارق حسين الدوسري&quot; | tr" dir="rtl" />
                 </div>
                 <div class="form-group">
-                  <label>Gender</label>
+                  <label>{{ &quot;Gender&quot; | tr }}</label>
                   <select [(ngModel)]="newEmp.gender">
-                    <option value="M">Male</option>
-                    <option value="F">Female</option>
+                    <option value="M">{{ &quot;Male&quot; | tr }}</option>
+                    <option value="F">{{ &quot;Female&quot; | tr }}</option>
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Level / Category</label>
+                  <label>{{ &quot;Level / Category&quot; | tr }}</label>
                   <div class="radio-toggle-group">
                     <label class="radio-label">
                       <input type="radio" name="jrsrIndOption" value="J" [(ngModel)]="newEmp.jrsrInd" />
-                      <span>Junior</span>
+                      <span>{{ &quot;Junior&quot; | tr }}</span>
                     </label>
                     <label class="radio-label">
                       <input type="radio" name="jrsrIndOption" value="S" [(ngModel)]="newEmp.jrsrInd" />
-                      <span>Senior</span>
+                      <span>{{ &quot;Senior&quot; | tr }}</span>
                     </label>
                   </div>
                 </div>
@@ -757,11 +765,11 @@
               <!-- Section 2: Organizational Placement -->
               <div class="form-section-title">
                 <i class="pi pi-building"></i>
-                <span>Organizational Placement</span>
+                <span>{{ &quot;Organizational Placement&quot; | tr }}</span>
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label>Company <span class="required">*</span></label>
+                  <label>{{ &quot;Company&quot; | tr }} <span class="required">*</span></label>
                   <select [(ngModel)]="newEmp.compCode">
                     @for (c of companies(); track c.compCd || c.compCode) {
                       <option [ngValue]="c.compCd || c.compCode">{{ c.compName || c.companyName }}</option>
@@ -769,7 +777,7 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Department <span class="required" [hidden]="isEditMode()">*</span></label>
+                  <label>{{ &quot;Department&quot; | tr }} <span class="required" [hidden]="isEditMode()">*</span></label>
                   <select [(ngModel)]="newEmp.deptCode" (ngModelChange)="onDeptChangedInModal()">
                     @for (d of departments(); track d.deptCode) {
                       <option [ngValue]="d.deptCode">{{ d.deptName }}</option>
@@ -777,7 +785,7 @@
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Location <span class="required" [hidden]="isEditMode()">*</span></label>
+                  <label>{{ &quot;Location&quot; | tr }} <span class="required" [hidden]="isEditMode()">*</span></label>
                   <select [(ngModel)]="newEmp.locCode">
                     @for (l of getDeptLocationsFor(newEmp.deptCode); track l.locCode) {
                       <option [ngValue]="l.locCode">{{ l.locDesc || l.locName }}</option>
@@ -788,16 +796,16 @@
 
               <div class="form-row">
                 <div class="form-group">
-                  <label>Designation <span class="required" [hidden]="isEditMode()">*</span></label>
+                  <label>{{ &quot;Designation&quot; | tr }} <span class="required" [hidden]="isEditMode()">*</span></label>
                   <select [(ngModel)]="newEmp.desigCode">
-                    <option value="">-- Select Designation --</option>
+                    <option value="">{{ &quot;-- Select Designation --&quot; | tr }}</option>
                     @for (desig of designations(); track desig.desgCode) {
                       <option [value]="desig.desgCode">{{ desig.desgDesc }}</option>
                     }
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Shift Group</label>
+                  <label>{{ &quot;Shift Group&quot; | tr }}</label>
                   <select [(ngModel)]="newEmp.shiftGrp">
                     @for (sg of shiftGroups(); track sg.parmCd) {
                       <option [value]="sg.parmCd">{{ sg.lngDesc || sg.paraDesc }}</option>
@@ -809,49 +817,49 @@
               <!-- Section 3: Personal & Contact Details -->
               <div class="form-section-title">
                 <i class="pi pi-id-card"></i>
-                <span>Personal & Contact Details</span>
+                <span>{{ &quot;Personal &amp; Contact Details&quot; | tr }}</span>
               </div>
               <div class="form-row">
                 <div class="form-group">
-                  <label>Nationality <span class="required" [hidden]="isEditMode()">*</span></label>
+                  <label>{{ &quot;Nationality&quot; | tr }} <span class="required" [hidden]="isEditMode()">*</span></label>
                   <select [(ngModel)]="newEmp.nationality">
-                    <option value="">-- Select Nationality --</option>
+                    <option value="">{{ &quot;-- Select Nationality --&quot; | tr }}</option>
                     @for (nat of nationalities(); track nat.natCode) {
                       <option [value]="nat.natCode">{{ nat.natDesc }}</option>
                     }
                   </select>
                 </div>
                 <div class="form-group">
-                  <label>Joining Date <span class="required" [hidden]="isEditMode()">*</span></label>
+                  <label>{{ &quot;Joining Date&quot; | tr }} <span class="required" [hidden]="isEditMode()">*</span></label>
                   <input type="date" [(ngModel)]="newEmp.doj" [required]="!isEditMode()" />
                 </div>
                 <div class="form-group">
-                  <label>Date of Birth</label>
+                  <label>{{ &quot;Date of Birth&quot; | tr }}</label>
                   <input type="date" [(ngModel)]="newEmp.dob" />
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
-                  <label>Email Address</label>
-                  <input type="email" [(ngModel)]="newEmp.email" placeholder="employee@company.com" />
+                  <label>{{ &quot;Email Address&quot; | tr }}</label>
+                  <input type="email" [(ngModel)]="newEmp.email" [placeholder]="&quot;employee@company.com&quot; | tr" />
                 </div>
                 <div class="form-group">
-                  <label>Mobile Number</label>
-                  <input type="tel" [(ngModel)]="newEmp.mobile" placeholder="e.g. 98765432" />
+                  <label>{{ &quot;Mobile Number&quot; | tr }}</label>
+                  <input type="tel" [(ngModel)]="newEmp.mobile" [placeholder]="&quot;e.g. 98765432&quot; | tr" />
                 </div>
                 <div class="form-group">
-                  <label>Employee Status</label>
+                  <label>{{ &quot;Employee Status&quot; | tr }}</label>
                   <select [(ngModel)]="newEmp.status">
-                    <option value="A">Active</option>
-                    <option value="D">Inactive</option>
+                    <option value="A">{{ &quot;Active&quot; | tr }}</option>
+                    <option value="D">{{ &quot;Inactive&quot; | tr }}</option>
                   </select>
                 </div>
               </div>
 
               <div class="form-row">
                 <div class="form-group">
-                  <label>Termination Date</label>
+                  <label>{{ &quot;Termination Date&quot; | tr }}</label>
                   <input type="date" [(ngModel)]="newEmp.terminateDate" />
                 </div>
               </div>
@@ -859,25 +867,25 @@
               <!-- Section 4: Employee Photo Upload -->
               <div class="form-section-title">
                 <i class="pi pi-image"></i>
-                <span>Employee Photo</span>
+                <span>{{ &quot;Employee Photo&quot; | tr }}</span>
               </div>
               <div class="photo-upload-row">
                 <div class="photo-preview-box">
                   @if (newEmp.photo) {
-                    <img [src]="newEmp.photo" alt="Employee Photo" class="modal-photo-preview" />
+                    <img [src]="newEmp.photo" [alt]="&quot;Employee Photo&quot; | tr" class="modal-photo-preview" />
                     <button type="button" class="btn btn-xs btn-danger remove-photo-btn" (click)="removePhoto(photoInput)">
-                      <i class="pi pi-trash"></i> Remove
+                      <i class="pi pi-trash"></i> {{ &quot;Remove&quot; | tr }}
                     </button>
                   } @else {
                     <div class="no-photo-box">
                       <i class="pi pi-user text-muted"></i>
-                      <span>No Photo Uploaded</span>
+                      <span>{{ &quot;No Photo Uploaded&quot; | tr }}</span>
                     </div>
                   }
                 </div>
                 <div class="photo-input-group">
                   <input #photoInput type="file" (change)="onPhotoSelected(photoInput)" accept="image/png, image/jpeg" id="photo-upload-input" />
-                  <small class="text-muted">PNG or JPG, up to {{ maxEmployeePhotoBytes | number }} bytes</small>
+                  <small class="text-muted">{{ &quot;PNG or JPG, up to&quot; | tr }} {{ maxEmployeePhotoBytes | number }} {{ &quot;bytes&quot; | tr }}</small>
                 </div>
               </div>
             </div>
@@ -886,11 +894,11 @@
           <!-- DEPARTMENTS FORM -->
           @if (activeTab() === 'departments') {
             <div class="form-group">
-              <label>Department Name *</label>
-              <input type="text" [(ngModel)]="newDept.deptName" placeholder="e.g. Quality Assurance" required />
+              <label>{{ &quot;Department Name *&quot; | tr }}</label>
+              <input type="text" [(ngModel)]="newDept.deptName" [placeholder]="&quot;e.g. Quality Assurance&quot; | tr" required />
             </div>
             <div class="form-group">
-              <label>Arabic Name</label>
+              <label>{{ &quot;Arabic Name&quot; | tr }}</label>
               <input type="text" [(ngModel)]="newDept.deptNameAr" placeholder="اسم القسم" />
             </div>
           }
@@ -898,14 +906,14 @@
           <!-- COMPANIES FORM -->
           @if (activeTab() === 'companies') {
             <div class="form-group">
-              <label>Company Name *</label>
-              <input type="text" [(ngModel)]="newCompany.compName" placeholder="e.g. Automotive Trade Agency" required />
+              <label>{{ &quot;Company Name *&quot; | tr }}</label>
+              <input type="text" [(ngModel)]="newCompany.compName" [placeholder]="&quot;e.g. Automotive Trade Agency&quot; | tr" required />
             </div>
             <div class="form-group">
-              <label>Status</label>
+              <label>{{ &quot;Status&quot; | tr }}</label>
               <select [(ngModel)]="newCompany.status">
-                <option value="A">Active</option>
-                <option value="D">Inactive</option>
+                <option value="A">{{ &quot;Active&quot; | tr }}</option>
+                <option value="D">{{ &quot;Inactive&quot; | tr }}</option>
               </select>
             </div>
           }
@@ -913,29 +921,29 @@
           <!-- LOCATIONS FORM -->
           @if (activeTab() === 'locations') {
             <div class="form-group">
-              <label>Location Name *</label>
-              <input type="text" [(ngModel)]="newLoc.locName" placeholder="e.g. Sharq Branch" required />
+              <label>{{ &quot;Location Name *&quot; | tr }}</label>
+              <input type="text" [(ngModel)]="newLoc.locName" [placeholder]="&quot;e.g. Sharq Branch&quot; | tr" required />
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Latitude *</label>
-                <input type="text" [(ngModel)]="newLoc.latitude" placeholder="e.g. 29.386153" required />
+                <label>{{ &quot;Latitude *&quot; | tr }}</label>
+                <input type="text" [(ngModel)]="newLoc.latitude" [placeholder]="&quot;e.g. 29.386153&quot; | tr" required />
               </div>
               <div class="form-group">
-                <label>Longitude *</label>
-                <input type="text" [(ngModel)]="newLoc.longitude" placeholder="e.g. 47.983688" required />
+                <label>{{ &quot;Longitude *&quot; | tr }}</label>
+                <input type="text" [(ngModel)]="newLoc.longitude" [placeholder]="&quot;e.g. 47.983688&quot; | tr" required />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Radius (meter) *</label>
+                <label>{{ &quot;Radius (meter) *&quot; | tr }}</label>
                 <input type="number" [(ngModel)]="newLoc.radius" placeholder="1000" required />
               </div>
               <div class="form-group">
-                <label>Status</label>
+                <label>{{ &quot;Status&quot; | tr }}</label>
                 <select [(ngModel)]="newLoc.status">
-                  <option value="A">Active</option>
-                  <option value="D">Inactive</option>
+                  <option value="A">{{ &quot;Active&quot; | tr }}</option>
+                  <option value="D">{{ &quot;Inactive&quot; | tr }}</option>
                 </select>
               </div>
             </div>
@@ -945,7 +953,7 @@
           @if (activeTab() === 'dept-locations') {
             <div class="form-row">
               <div class="form-group">
-                <label>Department *</label>
+                <label>{{ &quot;Department *&quot; | tr }}</label>
                 <select [(ngModel)]="newDeptLoc.deptCode">
                   @for (d of departments(); track d.deptCode) {
                     <option [ngValue]="d.deptCode">{{ d.deptName }}</option>
@@ -953,7 +961,7 @@
                 </select>
               </div>
               <div class="form-group">
-                <label>Location *</label>
+                <label>{{ &quot;Location *&quot; | tr }}</label>
                 <select [(ngModel)]="newDeptLoc.locCode">
                   @for (l of locations(); track l.locCode) {
                     <option [ngValue]="l.locCode">{{ l.locName || l.locDesc }}</option>
@@ -962,10 +970,10 @@
               </div>
             </div>
             <div class="form-group">
-              <label>Status</label>
+              <label>{{ &quot;Status&quot; | tr }}</label>
               <select [(ngModel)]="newDeptLoc.status">
-                <option value="A">Active</option>
-                <option value="D">Inactive</option>
+                <option value="A">{{ &quot;Active&quot; | tr }}</option>
+                <option value="D">{{ &quot;Inactive&quot; | tr }}</option>
               </select>
             </div>
           }
@@ -974,7 +982,7 @@
           @if (activeTab() === 'shifts') {
             <div class="form-row">
               <div class="form-group">
-                <label>Employee *</label>
+                <label>{{ &quot;Employee *&quot; | tr }}</label>
                 <select [(ngModel)]="newShift.empNo" (ngModelChange)="onShiftEmpChanged()" [disabled]="isEditMode()">
                   @for (e of employees(); track e.empNo) {
                     <option [value]="e.empNo">{{ e.empNo }} - {{ e.empName }}</option>
@@ -982,44 +990,44 @@
                 </select>
               </div>
               <div class="form-group">
-                <label>Shift Group *</label>
+                <label>{{ &quot;Shift Group *&quot; | tr }}</label>
                 <select [(ngModel)]="newShift.shiftGrp" (ngModelChange)="onShiftGroupChanged()">
                   @for (g of shiftGroups(); track g.parmCd || $index) {
                     <option [ngValue]="+(g.parmCd || '1')">{{ g.lngDesc }}</option>
                   }
                   @if (shiftGroups().length === 0) {
-                    <option [ngValue]="1">7.30 AM TO 4.30 PM</option>
+                    <option [ngValue]="1">{{ &quot;7.30 AM TO 4.30 PM&quot; | tr }}</option>
                   }
                 </select>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Shift 1 Start Time *</label>
+                <label>{{ &quot;Shift 1 Start Time *&quot; | tr }}</label>
                 <input type="time" [(ngModel)]="newShift.inTime" />
               </div>
               <div class="form-group">
-                <label>Shift 1 End Time *</label>
+                <label>{{ &quot;Shift 1 End Time *&quot; | tr }}</label>
                 <input type="time" [(ngModel)]="newShift.outTime" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Shift 2 Start Time (Optional)</label>
+                <label>{{ &quot;Shift 2 Start Time (Optional)&quot; | tr }}</label>
                 <input type="time" [(ngModel)]="newShift.shift2InTime" />
               </div>
               <div class="form-group">
-                <label>Shift 2 End Time (Optional)</label>
+                <label>{{ &quot;Shift 2 End Time (Optional)&quot; | tr }}</label>
                 <input type="time" [(ngModel)]="newShift.shift2OutTime" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Grace In Time (Minutes)</label>
+                <label>{{ &quot;Grace In Time (Minutes)&quot; | tr }}</label>
                 <input type="number" [(ngModel)]="newShift.graceInTime" placeholder="60" />
               </div>
               <div class="form-group">
-                <label>Grace Out Time (Minutes)</label>
+                <label>{{ &quot;Grace Out Time (Minutes)&quot; | tr }}</label>
                 <input type="number" [(ngModel)]="newShift.graceOutTime" placeholder="60" />
               </div>
             </div>
@@ -1029,68 +1037,68 @@
           @if (activeTab() === 'parameters') {
             <div class="form-row">
               <div class="form-group">
-                <label>Record Type (Max 4 chars) *</label>
-                <input type="text" maxlength="4" [(ngModel)]="newParam.recdId" placeholder="e.g. DESG, EMPS, SGRP, NAT" [readonly]="isEditMode()" required />
+                <label>{{ &quot;Record Type (Max 4 chars) *&quot; | tr }}</label>
+                <input type="text" maxlength="4" [(ngModel)]="newParam.recdId" [placeholder]="&quot;e.g. DESG, EMPS, SGRP, NAT&quot; | tr" [readonly]="isEditMode()" required />
               </div>
               <div class="form-group">
-                <label>Param Code (Max 3 chars) *</label>
-                <input type="text" maxlength="3" [(ngModel)]="newParam.parmCd" placeholder="e.g. 1, 2, 3..." [readonly]="isEditMode()" required />
+                <label>{{ &quot;Param Code (Max 3 chars) *&quot; | tr }}</label>
+                <input type="text" maxlength="3" [(ngModel)]="newParam.parmCd" [placeholder]="&quot;e.g. 1, 2, 3...&quot; | tr" [readonly]="isEditMode()" required />
               </div>
             </div>
             <div class="form-group">
-              <label>Parameter Description (Long Desc) *</label>
-              <input type="text" [(ngModel)]="newParam.lngDesc" placeholder="e.g. Senior Representative" required />
+              <label>{{ &quot;Parameter Description (Long Desc) *&quot; | tr }}</label>
+              <input type="text" [(ngModel)]="newParam.lngDesc" [placeholder]="&quot;e.g. Senior Representative&quot; | tr" required />
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Short Description</label>
-                <input type="text" [(ngModel)]="newParam.shtDesc" placeholder="e.g. SR" />
+                <label>{{ &quot;Short Description&quot; | tr }}</label>
+                <input type="text" [(ngModel)]="newParam.shtDesc" [placeholder]="&quot;e.g. SR&quot; | tr" />
               </div>
               <div class="form-group">
-                <label>Status</label>
+                <label>{{ &quot;Status&quot; | tr }}</label>
                 <select [(ngModel)]="newParam.status">
-                  <option value="A">Active</option>
-                  <option value="D">Inactive</option>
+                  <option value="A">{{ &quot;Active&quot; | tr }}</option>
+                  <option value="D">{{ &quot;Inactive&quot; | tr }}</option>
                 </select>
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>String 1 (Optional)</label>
-                <input type="text" [(ngModel)]="newParam.string1" placeholder="Additional text 1" />
+                <label>{{ &quot;String 1 (Optional)&quot; | tr }}</label>
+                <input type="text" [(ngModel)]="newParam.string1" [placeholder]="&quot;Additional text 1&quot; | tr" />
               </div>
               <div class="form-group">
-                <label>String 2 (Optional)</label>
-                <input type="text" [(ngModel)]="newParam.string2" placeholder="Additional text 2" />
+                <label>{{ &quot;String 2 (Optional)&quot; | tr }}</label>
+                <input type="text" [(ngModel)]="newParam.string2" [placeholder]="&quot;Additional text 2&quot; | tr" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Number 1 (Optional)</label>
+                <label>{{ &quot;Number 1 (Optional)&quot; | tr }}</label>
                 <input type="number" [(ngModel)]="newParam.number1" placeholder="0" />
               </div>
               <div class="form-group">
-                <label>Number 2 (Optional)</label>
+                <label>{{ &quot;Number 2 (Optional)&quot; | tr }}</label>
                 <input type="number" [(ngModel)]="newParam.number2" placeholder="0" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Shift 1 Start / Time 1 (HH:mm)</label>
+                <label>{{ &quot;Shift 1 Start / Time 1 (HH:mm)&quot; | tr }}</label>
                 <input type="time" [(ngModel)]="newParam.date1Str" />
               </div>
               <div class="form-group">
-                <label>Shift 1 End / Time 2 (HH:mm)</label>
+                <label>{{ &quot;Shift 1 End / Time 2 (HH:mm)&quot; | tr }}</label>
                 <input type="time" [(ngModel)]="newParam.date2Str" />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Shift 2 Start / Time 3 (HH:mm)</label>
+                <label>{{ &quot;Shift 2 Start / Time 3 (HH:mm)&quot; | tr }}</label>
                 <input type="time" [(ngModel)]="newParam.date3Str" />
               </div>
               <div class="form-group">
-                <label>Shift 2 End / Time 4 (HH:mm)</label>
+                <label>{{ &quot;Shift 2 End / Time 4 (HH:mm)&quot; | tr }}</label>
                 <input type="time" [(ngModel)]="newParam.date4Str" />
               </div>
             </div>
@@ -1100,7 +1108,7 @@
           @if (activeTab() === 'pins') {
             <div class="form-row">
               <div class="form-group">
-                <label>Department *</label>
+                <label>{{ &quot;Department *&quot; | tr }}</label>
                 <select [(ngModel)]="newPin.deptNo">
                   @for (d of departments(); track d.deptCode) {
                     <option [ngValue]="d.deptCode">{{ d.deptName }}</option>
@@ -1108,7 +1116,7 @@
                 </select>
               </div>
               <div class="form-group">
-                <label>Location *</label>
+                <label>{{ &quot;Location *&quot; | tr }}</label>
                 <select [(ngModel)]="newPin.location">
                   @for (l of locations(); track l.locCode) {
                     <option [ngValue]="l.locCode">{{ l.locName || l.locDesc }}</option>
@@ -1118,22 +1126,22 @@
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Gate Number *</label>
+                <label>{{ &quot;Gate Number *&quot; | tr }}</label>
                 <input type="number" [(ngModel)]="newPin.gate" placeholder="1" required />
               </div>
               <div class="form-group">
-                <label>Radius (meter) *</label>
+                <label>{{ &quot;Radius (meter) *&quot; | tr }}</label>
                 <input type="text" [(ngModel)]="newPin.radius" placeholder="500" required />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>Latitude *</label>
-                <input type="text" [(ngModel)]="newPin.latitude" placeholder="e.g. 29.386153" required />
+                <label>{{ &quot;Latitude *&quot; | tr }}</label>
+                <input type="text" [(ngModel)]="newPin.latitude" [placeholder]="&quot;e.g. 29.386153&quot; | tr" required />
               </div>
               <div class="form-group">
-                <label>Longitude *</label>
-                <input type="text" [(ngModel)]="newPin.longitude" placeholder="e.g. 47.983688" required />
+                <label>{{ &quot;Longitude *&quot; | tr }}</label>
+                <input type="text" [(ngModel)]="newPin.longitude" [placeholder]="&quot;e.g. 47.983688&quot; | tr" required />
               </div>
             </div>
           }
@@ -1146,13 +1154,13 @@
           @if (saveError()) {
             <span class="modal-footer-error" role="alert">
               <i class="pi pi-exclamation-circle"></i>
-              {{ saveError() }}
+              {{ (saveError()) | tr }}
             </span>
           }
-          <button class="btn btn-secondary" (click)="closeModal()">Cancel</button>
+          <button class="btn btn-secondary" (click)="closeModal()">{{ &quot;Cancel&quot; | tr }}</button>
           <button class="btn btn-primary" (click)="saveMaster()" id="btn-save-master">
             <i class="pi pi-check"></i>
-            <span>{{ isEditMode() ? 'Save Changes' : 'Save Record' }}</span>
+            <span>{{ (isEditMode() ? 'Save Changes' : 'Save Record') | tr }}</span>
           </button>
         </div>
       </div>

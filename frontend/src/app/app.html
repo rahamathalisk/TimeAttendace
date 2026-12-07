@@ -10,15 +10,15 @@
     <!-- Calendar Header -->
     <div class="cal-header">
       <button type="button" class="cal-month-year-btn" (click)="togglePickerMode()">
-        <span>{{ monthNames[viewMonth()] }} {{ viewYear() }}</span>
+        <span>{{ monthNames[viewMonth()] | tr }} {{ viewYear() }}</span>
         <i class="pi" [ngClass]="pickerMode() === 'days' ? 'pi-chevron-down' : 'pi-chevron-up'"></i>
       </button>
 
       <div class="cal-nav-arrows">
-        <button type="button" class="cal-nav-btn" (click)="prevMonth()" title="Previous">
+        <button type="button" class="cal-nav-btn" (click)="prevMonth()" [title]="'Previous' | tr">
           <i class="pi pi-arrow-up"></i>
         </button>
-        <button type="button" class="cal-nav-btn" (click)="nextMonth()" title="Next">
+        <button type="button" class="cal-nav-btn" (click)="nextMonth()" [title]="'Next' | tr">
           <i class="pi pi-arrow-down"></i>
         </button>
       </div>
@@ -28,7 +28,7 @@
       <!-- Weekday Headers -->
       <div class="cal-weekdays">
         @for (wd of weekDays; track wd; let i = $index) {
-          <span class="cal-weekday" [class.weekend]="i === 5 || i === 6">{{ wd }}</span>
+          <span class="cal-weekday" [class.weekend]="i === 5 || i === 6">{{ wd | tr }}</span>
         }
       </div>
 
@@ -58,7 +58,7 @@
             [class.active]="mIdx === viewMonth()"
             (click)="selectMonth(mIdx)"
           >
-            {{ mName }}
+            {{ mName | tr }}
           </button>
         }
       </div>
@@ -68,11 +68,11 @@
     <div class="cal-footer">
       <button type="button" class="cal-footer-btn clear-btn" (click)="clearDate()">
         <i class="pi pi-times"></i>
-        <span>Clear</span>
+        <span>{{ 'Clear' | tr }}</span>
       </button>
       <button type="button" class="cal-footer-btn today-btn" (click)="selectToday()">
         <i class="pi pi-calendar"></i>
-        <span>Today</span>
+        <span>{{ 'Today' | tr }}</span>
       </button>
     </div>
   </div>
@@ -86,21 +86,21 @@
           <i class="pi" [ngClass]="dlg.icon"></i>
         </div>
         <div class="app-dialog-title-group">
-          <h3 class="app-dialog-title">{{ dlg.title }}</h3>
+          <h3 class="app-dialog-title">{{ dlg.title | tr }}</h3>
         </div>
-        <button type="button" class="app-dialog-close" (click)="dialogService.cancel()" aria-label="Close">
+        <button type="button" class="app-dialog-close" (click)="dialogService.cancel()" [attr.aria-label]="'Close' | tr">
           <i class="pi pi-times"></i>
         </button>
       </div>
 
       <div class="app-dialog-body">
-        <p class="app-dialog-message">{{ dlg.message }}</p>
+        <p class="app-dialog-message">{{ dlg.message | tr }}</p>
       </div>
 
       <div class="app-dialog-footer">
         @if (!dlg.isAlert) {
           <button type="button" class="app-dialog-btn btn-cancel" (click)="dialogService.cancel()">
-            {{ dlg.cancelText }}
+            {{ dlg.cancelText | tr }}
           </button>
         }
         <button
@@ -114,7 +114,7 @@
           } @else if (dlg.variant === 'warning' && !dlg.isAlert) {
             <i class="pi pi-check"></i>
           }
-          <span>{{ dlg.confirmText }}</span>
+          <span>{{ dlg.confirmText | tr }}</span>
         </button>
       </div>
     </div>

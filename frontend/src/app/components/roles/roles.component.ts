@@ -1,5 +1,6 @@
+import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { ChangeDetectorRef, Component, OnInit, signal, computed } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -11,11 +12,12 @@ import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart
 @Component({
   selector: 'app-roles',
   standalone: true,
-  imports: [CommonModule, FormsModule, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyPipe, SummaryChartComponent],
   templateUrl: './roles.component.html',
   styleUrls: ['./roles.component.scss']
 })
 export class RolesComponent implements OnInit {
+  private readonly language = inject(LanguageService);
   // All Users List
   allUsers = signal<UserRoleItem[]>([]);
   isLoadingList = signal<boolean>(false);
@@ -272,7 +274,7 @@ export class RolesComponent implements OnInit {
       next: (res) => {
         this.isSaving.set(false);
         this.closeModal();
-        this.successMessage.set(res.message || `Role updated for ${user.empName} (#${user.empNo}).`);
+        this.successMessage.set(res.message || this.language.message("Role updated for {0} (#{1}).", user.empName, user.empNo));
         setTimeout(() => this.successMessage.set(''), 4000);
 
         this.loadAllRoles();

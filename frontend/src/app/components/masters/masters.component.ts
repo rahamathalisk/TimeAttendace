@@ -1,6 +1,7 @@
+import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { anyToIso, toLocalIso } from '../../core/date/date-format';
-import { ChangeDetectorRef, Component, OnInit, signal, computed } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -25,11 +26,12 @@ type MasterTab = 'employees' | 'departments' | 'companies' | 'locations' | 'dept
 @Component({
   selector: 'app-masters',
   standalone: true,
-  imports: [CommonModule, FormsModule, DdMmYyyyDateInputDirective, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, SummaryChartComponent],
   templateUrl: './masters.component.html',
   styleUrls: ['./masters.component.scss']
 })
 export class MastersComponent implements OnInit {
+  private readonly language = inject(LanguageService);
   readonly maxEmployeePhotoBytes = 65_535;
   activeTab = signal<MasterTab>('employees');
   isLoading = signal<boolean>(false);
@@ -418,7 +420,7 @@ export class MastersComponent implements OnInit {
     const tab = this.activeTab();
 
     if (tab === 'employees') {
-      this.modalTitle.set('Edit Employee ' + item.empNo);
+      this.modalTitle.set(this.language.message("Edit Employee {0}", item.empNo));
       this.newEmp = {
         ...item,
         compCode: item.compCode ?? item.compCd ?? 1,
@@ -432,16 +434,16 @@ export class MastersComponent implements OnInit {
         status: item.status || 'A'
       };
     } else if (tab === 'companies') {
-      this.modalTitle.set('Edit Company #' + item.compCd);
+      this.modalTitle.set(this.language.message("Edit Company #{0}", item.compCd));
       this.newCompany = { ...item, compName: item.compName || item.companyName, cntryCd: 1 };
     } else if (tab === 'locations') {
-      this.modalTitle.set('Edit Location #' + item.locCode);
+      this.modalTitle.set(this.language.message("Edit Location #{0}", item.locCode));
       this.newLoc = { ...item, locName: item.locName || item.locDesc, locDesc: item.locDesc || item.locName };
     } else if (tab === 'dept-locations') {
-      this.modalTitle.set('Edit Department Location #' + item.id);
+      this.modalTitle.set(this.language.message("Edit Department Location #{0}", item.id));
       this.newDeptLoc = { ...item };
     } else if (tab === 'shifts') {
-      this.modalTitle.set('Edit Shift for ' + (item.empName || item.empNo));
+      this.modalTitle.set(this.language.message("Edit Shift for {0}", item.empName || item.empNo));
       this.newShift = {
         ...item,
         inTime: item.shift1FromStr || item.inTime || '07:30',
@@ -452,7 +454,7 @@ export class MastersComponent implements OnInit {
         graceOutTime: item.graceOutTime ?? 60
       };
     } else if (tab === 'parameters') {
-      this.modalTitle.set('Edit Parameter [' + (item.recdId || item.paraType) + ' / ' + (item.parmCd || item.paraCode) + ']');
+      this.modalTitle.set(this.language.message("Edit Parameter [{0} / {1}]", item.recdId || item.paraType, item.parmCd || item.paraCode));
       this.newParam = {
         ...item,
         recdId: item.recdId || item.paraType,
@@ -465,10 +467,10 @@ export class MastersComponent implements OnInit {
         date4Str: item.date4Str || ''
       };
     } else if (tab === 'pins') {
-      this.modalTitle.set('Edit GPS Pin #' + (item.id || item.pinId));
+      this.modalTitle.set(this.language.message("Edit GPS Pin #{0}", item.id || item.pinId));
       this.newPin = { ...item, id: item.id || item.pinId, deptNo: item.deptNo || item.deptCode, location: item.location || item.locCode };
     } else if (tab === 'departments') {
-      this.modalTitle.set('Edit Department #' + item.deptCode);
+      this.modalTitle.set(this.language.message("Edit Department #{0}", item.deptCode));
       this.newDept = { ...item };
     }
     this.showModal.set(true);
@@ -530,7 +532,7 @@ export class MastersComponent implements OnInit {
         next: (saved) => {
           this.closeModal();
           if (isUpdate) {
-            this.saveSuccess.set(`Employee ${saved.empNo} updated.`);
+            this.saveSuccess.set(this.language.message("Employee {0} updated.", saved.empNo));
           }
           this.apiService.getEmployees().subscribe(d => this.employees.set(d));
           this.apiService.getShifts().subscribe(d => this.shifts.set(d));
@@ -686,29 +688,29 @@ export class MastersComponent implements OnInit {
     let confirmMsg = 'Are you sure you want to delete this record?';
     if (tab === 'employees') {
       title = 'Delete Employee';
-      confirmMsg = `Are you sure you want to delete Employee #${item.empNo} (${item.empName})?`;
+      confirmMsg = this.language.message("Are you sure you want to delete Employee #{0} ({1})?", item.empNo, item.empName);
     } else if (tab === 'departments') {
       title = 'Delete Department';
-      confirmMsg = `Are you sure you want to delete Department "${item.deptName}"?`;
+      confirmMsg = this.language.message("Are you sure you want to delete Department \"{0}\"?", item.deptName);
     } else if (tab === 'companies') {
       title = 'Delete Company';
-      confirmMsg = `Are you sure you want to delete Company "${item.companyName || item.compName}"?`;
+      confirmMsg = this.language.message("Are you sure you want to delete Company \"{0}\"?", item.companyName || item.compName);
     } else if (tab === 'locations') {
       title = 'Delete Location';
-      confirmMsg = `Are you sure you want to delete Location "${item.locName || item.locDesc}"?`;
+      confirmMsg = this.language.message("Are you sure you want to delete Location \"{0}\"?", item.locName || item.locDesc);
     } else if (tab === 'dept-locations') {
       const deptLocId = item.id || item.deptLocSeq || item.deptLocId;
       title = 'Delete Department Location';
-      confirmMsg = `Are you sure you want to delete Department Location mapping #${deptLocId}?`;
+      confirmMsg = this.language.message("Are you sure you want to delete Department Location mapping #{0}?", deptLocId);
     } else if (tab === 'shifts') {
       title = 'Remove Shift Allocation';
-      confirmMsg = `Are you sure you want to remove shift allocation for "${item.empName || item.empNo}"?`;
+      confirmMsg = this.language.message("Are you sure you want to remove shift allocation for \"{0}\"?", item.empName || item.empNo);
     } else if (tab === 'parameters') {
       title = 'Delete System Parameter';
-      confirmMsg = `Are you sure you want to delete parameter "${item.lngDesc || item.paraDesc}"?`;
+      confirmMsg = this.language.message("Are you sure you want to delete parameter \"{0}\"?", item.lngDesc || item.paraDesc);
     } else if (tab === 'pins') {
       title = 'Delete GPS Pin';
-      confirmMsg = `Are you sure you want to delete GPS Pin #${item.id || item.pinId}?`;
+      confirmMsg = this.language.message("Are you sure you want to delete GPS Pin #{0}?", item.id || item.pinId);
     }
 
     const confirmed = await this.dialogService.confirm({

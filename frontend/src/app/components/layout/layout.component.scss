@@ -37,8 +37,8 @@ $topbar-height: 58px;
   gap: 0.75rem;
   cursor: pointer;
   min-width: 0;
-  padding-right: 0.75rem;
-  border-right: 1px solid #e2e8f0;
+  padding-inline-end: 0.75rem;
+  border-inline-end: 1px solid #e2e8f0;
 
   .logo-box {
     flex-shrink: 0;
@@ -101,7 +101,7 @@ $topbar-height: 58px;
     display: flex;
     align-items: center;
     justify-content: center;
-    margin-left: auto;
+    margin-inline-start: auto;
   }
 }
 
@@ -142,7 +142,7 @@ $topbar-height: 58px;
 
       .caret-icon {
         font-size: 0.72rem;
-        margin-left: 0.15rem;
+        margin-inline-start: 0.15rem;
         color: #94a3b8;
         transition: transform 0.2s ease;
 
@@ -175,7 +175,7 @@ $topbar-height: 58px;
     .top-dropdown-panel {
       position: absolute;
       top: calc(100% - 4px);
-      left: 0;
+      inset-inline-start: 0;
       min-width: 245px;
       background: #ffffff;
       border: 1px solid #e2e8f0;
@@ -210,7 +210,7 @@ $topbar-height: 58px;
         color: #334155;
         font-size: 0.84rem;
         font-weight: 500;
-        text-align: left;
+        text-align: start;
         cursor: pointer;
         transition: all 0.12s ease;
 
@@ -275,7 +275,7 @@ $topbar-height: 58px;
         box-shadow: none;
         border: none;
         background: #f8fafc;
-        margin-left: 1rem;
+        margin-inline-start: 1rem;
         min-width: unset;
       }
     }
@@ -301,7 +301,7 @@ $topbar-height: 58px;
       border-radius: 9999px;
       border: 1px solid #e2e8f0;
       cursor: pointer;
-      text-align: left;
+      text-align: start;
       transition: all 0.15s ease;
 
       &:hover {
@@ -407,7 +407,7 @@ $topbar-height: 58px;
 
     .user-dropdown-menu {
       position: absolute;
-      right: 0;
+      inset-inline-end: 0;
       top: calc(100% + 8px);
       min-width: 195px;
       background: #ffffff;
@@ -437,7 +437,7 @@ $topbar-height: 58px;
         font-weight: 500;
         color: #334155;
         cursor: pointer;
-        text-align: left;
+        text-align: start;
 
         i {
           font-size: 0.95rem;
@@ -625,7 +625,7 @@ $topbar-height: 58px;
 
       .input-icon {
         position: absolute;
-        left: 0.85rem;
+        inset-inline-start: 0.85rem;
         color: #94a3b8;
         font-size: 0.95rem;
       }
@@ -658,3 +658,5 @@ $topbar-height: 58px;
   border-top: 1px solid #f1f5f9;
   background: #f8fafc;
 }
+
+:host-context([lang="en"]) .sub-brand { direction: ltr; }

@@ -134,7 +134,8 @@ h1, h2, h3, h4, h5, h6 {
   position: relative;
   isolation: isolate;
   min-height: 3.375rem;
-  padding: 0.45rem calc(var(--art-width) + 0.55rem) 0.45rem 0.8rem;
+  padding-block: 0.45rem;
+  padding-inline: 0.8rem calc(var(--art-width) + 0.55rem);
   border: 1px solid #dce8f3;
   border-radius: var(--border-radius-lg);
   background: linear-gradient(105deg, #fff 8%, #f4f9fd 70%, #e5f1fb);
@@ -142,7 +143,8 @@ h1, h2, h3, h4, h5, h6 {
   &::after {
     position: absolute;
     z-index: -1;
-    inset: 0 0 0 auto;
+    inset-block: 0;
+    inset-inline-end: 0;
     width: var(--art-width);
     border-radius: inherit;
     background: var(--section-art) center / 100% auto no-repeat;
@@ -156,7 +158,32 @@ h1, h2, h3, h4, h5, h6 {
 
 .page-artwork--reports { --section-art: url('/section-reports.jpg'); }
 .page-artwork--leave { --section-art: url('/section-leave.jpg'); }
-.page-artwork--admin { --section-art: url('/section-admin.jpg'); }
+.page-artwork--attendance { --section-art: url('/section-attendance.jpg'); }
+.page-artwork--workflow { --section-art: url('/section-workflow.jpg'); }
+.page-artwork--holiday { --section-art: url('/section-holiday.jpg'); }
+.page-artwork--masters { --section-art: url('/section-masters.jpg'); }
+.page-artwork--users { --section-art: url('/section-users.jpg'); }
+.page-artwork--audit { --section-art: url('/section-audit.jpg'); }
+.page-artwork--profile { --section-art: url('/section-profile.jpg'); }
+.page-artwork--password { --section-art: url('/section-password.jpg'); }
+
+.page-artwork--devices { --section-art: url('/section-devices.jpg'); }
+.page-artwork--balances { --section-art: url('/section-balances.jpg'); }
+.page-artwork--approval { --section-art: url('/section-approval.jpg'); }
+.page-artwork--resumption { --section-art: url('/section-resumption.jpg'); }
+.page-artwork--departments { --section-art: url('/section-departments.jpg'); }
+.page-artwork--company { --section-art: url('/section-company.jpg'); }
+.page-artwork--locations { --section-art: url('/section-locations.jpg'); }
+.page-artwork--mappings { --section-art: url('/section-mappings.jpg'); }
+.page-artwork--shifts { --section-art: url('/section-shifts.jpg'); }
+.page-artwork--parameters { --section-art: url('/section-parameters.jpg'); }
+.page-artwork--pins { --section-art: url('/section-pins.jpg'); }
+
+:root[dir='rtl'] .page-artwork {
+  background: linear-gradient(255deg, #fff 8%, #f4f9fd 70%, #e5f1fb);
+
+  &::after { mask-image: linear-gradient(270deg, transparent, #000 19%, #000 94%, transparent); }
+}
 .page-artwork--help { --section-art: url('/section-help.jpg'); }
 
 @media (max-width: 640px) {
@@ -236,7 +263,7 @@ h1, h2, h3, h4, h5, h6 {
 .table {
   width: 100%;
   border-collapse: collapse;
-  text-align: left;
+  text-align: start;
   font-size: 0.875rem;
   min-width: 600px; /* Ensures readable horizontal scroll on narrow mobile screens */
 

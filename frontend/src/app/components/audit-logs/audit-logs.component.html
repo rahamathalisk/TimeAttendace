@@ -1,67 +1,67 @@
 <section class="audit-page" aria-labelledby="audit-title">
-  <header class="page-header page-artwork page-artwork--admin">
+  <header class="page-header page-artwork page-artwork--audit">
     <div>
-      <h1 id="audit-title" class="page-title">Audit Logs</h1>
-      <p class="page-subtitle">Review who changed a record, when it changed, and the values saved before and after.</p>
+      <h1 id="audit-title" class="page-title">{{ &quot;Audit Logs&quot; | tr }}</h1>
+      <p class="page-subtitle">{{ &quot;Review who changed a record, when it changed, and the values saved before and after.&quot; | tr }}</p>
     </div>
   </header>
 
   <form class="card card-body audit-filters" (ngSubmit)="apply()">
     <div class="form-group">
-      <label for="audit-employee">Employee number</label>
-      <input id="audit-employee" name="employee" [(ngModel)]="filters.employee" maxlength="45" placeholder="All employees" />
+      <label for="audit-employee">{{ &quot;Employee number&quot; | tr }}</label>
+      <input id="audit-employee" name="employee" [(ngModel)]="filters.employee" maxlength="45" [placeholder]="&quot;All employees&quot; | tr" />
     </div>
     <div class="form-group">
-      <label for="audit-from">From date</label>
+      <label for="audit-from">{{ &quot;From date&quot; | tr }}</label>
       <input id="audit-from" name="from" type="date" [(ngModel)]="filters.from" />
     </div>
     <div class="form-group">
-      <label for="audit-to">To date</label>
+      <label for="audit-to">{{ &quot;To date&quot; | tr }}</label>
       <input id="audit-to" name="to" type="date" [(ngModel)]="filters.to" />
     </div>
     <div class="form-group">
-      <label for="audit-type">Change type</label>
+      <label for="audit-type">{{ &quot;Change type&quot; | tr }}</label>
       <select id="audit-type" name="type" [(ngModel)]="filters.type">
-        <option value="">All change types</option>
-        @for (type of types; track type[0]) { <option [value]="type[0]">{{ type[1] }}</option> }
+        <option value="">{{ &quot;All change types&quot; | tr }}</option>
+        @for (type of types; track type[0]) { <option [value]="type[0]">{{ type[1] | tr }}</option> }
       </select>
     </div>
     <div class="form-group">
-      <label for="audit-action">Action</label>
+      <label for="audit-action">{{ &quot;Action&quot; | tr }}</label>
       <select id="audit-action" name="action" [(ngModel)]="filters.action">
-        <option value="">All actions</option>
-        @for (action of actions; track action[0]) { <option [value]="action[0]">{{ action[1] }}</option> }
+        <option value="">{{ &quot;All actions&quot; | tr }}</option>
+        @for (action of actions; track action[0]) { <option [value]="action[0]">{{ action[1] | tr }}</option> }
       </select>
     </div>
     <div class="filter-actions">
-      <button type="submit" class="btn btn-primary" [disabled]="loading()">Apply filters</button>
-      <button type="button" class="btn btn-secondary" (click)="clear()" [disabled]="loading()">Clear</button>
+      <button type="submit" class="btn btn-primary" [disabled]="loading()">{{ &quot;Apply filters&quot; | tr }}</button>
+      <button type="button" class="btn btn-secondary" (click)="clear()" [disabled]="loading()">{{ &quot;Clear&quot; | tr }}</button>
     </div>
   </form>
 
-  @if (error()) { <p class="alert alert-danger" role="alert">{{ error() }}</p> }
-  @if (loading()) { <p class="audit-message" role="status">Loading audit logs…</p> }
+  @if (error()) { <p class="alert alert-danger" role="alert">{{ (error()) | tr }}</p> }
+  @if (loading()) { <p class="audit-message" role="status">{{ &quot;Loading audit logs…&quot; | tr }}</p> }
 
   @if (page(); as results) {
     @if (actionChart().length) {
-      <app-summary-chart class="audit-chart" title="Audit actions" context="Entries on this page" [bars]="actionChart()" />
+      <app-summary-chart class="audit-chart" [title]="&quot;Audit actions&quot; | tr" context="Entries on this page" [bars]="actionChart()" />
     }
     <section class="card" aria-labelledby="audit-results-title" [attr.aria-busy]="loading()">
       <div class="card-header">
-        <h2 id="audit-results-title" class="card-title">Changes</h2>
-        <span class="audit-zone">Times shown in Kuwait time</span>
+        <h2 id="audit-results-title" class="card-title">{{ &quot;Changes&quot; | tr }}</h2>
+        <span class="audit-zone">{{ &quot;Times shown in Kuwait time&quot; | tr }}</span>
       </div>
       @if (results.entries.length) {
         <div class="table-container" tabindex="0" role="region" aria-labelledby="audit-results-title">
           <table class="table audit-table">
             <thead><tr>
-              <th scope="col">Date and time</th>
-              <th scope="col">Changed by</th>
-              <th scope="col">Employee</th>
-              <th scope="col">Change type</th>
-              <th scope="col">Action</th>
-              <th scope="col">Record key</th>
-              <th scope="col">Details</th>
+              <th scope="col">{{ &quot;Date and time&quot; | tr }}</th>
+              <th scope="col">{{ &quot;Changed by&quot; | tr }}</th>
+              <th scope="col">{{ &quot;Employee&quot; | tr }}</th>
+              <th scope="col">{{ &quot;Change type&quot; | tr }}</th>
+              <th scope="col">{{ &quot;Action&quot; | tr }}</th>
+              <th scope="col">{{ &quot;Record key&quot; | tr }}</th>
+              <th scope="col">{{ &quot;Details&quot; | tr }}</th>
             </tr></thead>
             <tbody>
               @for (entry of results.entries; track entry.id) {
@@ -69,15 +69,15 @@
                   <td>{{ entry.occurredAt | date:'dd/MM/yyyy HH:mm:ss':'+0300' }}</td>
                   <td>{{ entry.actor }}</td>
                   <td>{{ entry.employeeNo ?? '—' }}</td>
-                  <td>{{ typeLabel(entry.type) }}</td>
-                  <td>{{ actionLabel(entry.action) }}</td>
+                  <td>{{ (typeLabel(entry.type)) | tr }}</td>
+                  <td>{{ (actionLabel(entry.action)) | tr }}</td>
                   <td>{{ entry.recordKey }}</td>
                   <td>
                     <button type="button" class="btn btn-secondary btn-sm" [attr.aria-expanded]="selected()?.id === entry.id"
                       [attr.aria-controls]="selected()?.id === entry.id ? 'audit-detail-' + entry.id : null"
-                      [attr.aria-label]="'Details for audit entry ' + entry.id"
+                      [attr.aria-label]="('Audit entry #' | tr) + entry.id"
                       (click)="selected.set(selected()?.id === entry.id ? null : entry)">
-                      {{ selected()?.id === entry.id ? 'Hide' : 'View' }}
+                      {{ (selected()?.id === entry.id ? 'Hide' : 'View') | tr }}
                     </button>
                   </td>
                 </tr>
@@ -85,18 +85,18 @@
                   <tr>
                     <td colspan="7" class="detail-cell">
                       <section [id]="'audit-detail-' + entry.id" class="audit-detail"
-                        [attr.aria-label]="'Audit entry ' + entry.id + ' details'">
-                        <h3>Audit entry #{{ entry.id }}</h3>
-                        @if (entry.reason) { <p><strong>Reason</strong> {{ entry.reason }}</p> }
-                        @if (!entry.before && entry.after) { <p>No previous record was captured.</p> }
-                        @if (entry.before && !entry.after) { <p>No record remained after this change.</p> }
+                        [attr.aria-label]="('Audit entry #' | tr) + entry.id">
+                        <h3>{{ &quot;Audit entry #&quot; | tr }}{{ entry.id }}</h3>
+                        @if (entry.reason) { <p><strong>{{ &quot;Reason&quot; | tr }}</strong> {{ entry.reason }}</p> }
+                        @if (!entry.before && entry.after) { <p>{{ &quot;No previous record was captured.&quot; | tr }}</p> }
+                        @if (entry.before && !entry.after) { <p>{{ &quot;No record remained after this change.&quot; | tr }}</p> }
                         @if (fields().length) {
                           <table class="comparison-table">
-                            <thead><tr><th scope="col">Field</th><th scope="col">Before</th><th scope="col">After</th></tr></thead>
+                            <thead><tr><th scope="col">{{ &quot;Field&quot; | tr }}</th><th scope="col">{{ &quot;Before&quot; | tr }}</th><th scope="col">{{ &quot;After&quot; | tr }}</th></tr></thead>
                             <tbody>
                               @for (field of fields(); track field.key) {
                                 <tr>
-                                  <th scope="row">{{ field.label }} @if (field.changed) { <span class="field-changed">Changed</span> }</th>
+                                  <th scope="row">{{ (field.label) | tr }} @if (field.changed) { <span class="field-changed">{{ &quot;Changed&quot; | tr }}</span> }</th>
                                   <td>{{ field.before }}</td>
                                   <td>{{ field.after }}</td>
                                 </tr>
@@ -104,7 +104,7 @@
                             </tbody>
                           </table>
                         } @else {
-                          <p>No before or after values were stored for this action.</p>
+                          <p>{{ &quot;No before or after values were stored for this action.&quot; | tr }}</p>
                         }
                       </section>
                     </td>
@@ -115,12 +115,12 @@
           </table>
         </div>
         <footer class="audit-pagination">
-          <span aria-live="polite">Page {{ pageNumber() }}</span>
-          <button type="button" class="btn btn-secondary btn-sm" (click)="previous()" [disabled]="loading() || pageNumber() === 1">Previous</button>
-          <button type="button" class="btn btn-secondary btn-sm" (click)="next()" [disabled]="loading() || !results.nextBeforeId">Next</button>
+          <span aria-live="polite">{{ &quot;Page&quot; | tr }} {{ pageNumber() }}</span>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="previous()" [disabled]="loading() || pageNumber() === 1">{{ &quot;Previous&quot; | tr }}</button>
+          <button type="button" class="btn btn-secondary btn-sm" (click)="next()" [disabled]="loading() || !results.nextBeforeId">{{ &quot;Next&quot; | tr }}</button>
         </footer>
       } @else {
-        <p class="audit-message">No audit logs match the selected filters.</p>
+        <p class="audit-message">{{ &quot;No audit logs match the selected filters.&quot; | tr }}</p>
       }
     </section>
   }

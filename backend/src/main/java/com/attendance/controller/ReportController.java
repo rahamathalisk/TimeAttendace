@@ -54,9 +54,10 @@ public class ReportController {
     // Leave Application Printout PDF
     @GetMapping("/leave/{leaveAppId}/print")
     public ResponseEntity<byte[]> printLeaveApplication(@PathVariable Integer leaveAppId,
+                                                       @RequestParam(defaultValue = "en") String lang,
                                                        @AuthenticationPrincipal UserPrincipal user) {
         try {
-            byte[] pdf = reportService.generateLeavePrintPdf(leaveAppId, user);
+            byte[] pdf = reportService.generateLeavePrintPdf(leaveAppId, user, lang);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"Leave_Application_" + leaveAppId + ".pdf\"")
                     .contentType(MediaType.APPLICATION_PDF)
@@ -71,6 +72,7 @@ public class ReportController {
     // Attendance Landscape Report PDF
     @GetMapping({"/reports/attendance/pdf", "/reports/summary/pdf"})
     public ResponseEntity<byte[]> printAttendancePdf(
+            @RequestParam(defaultValue = "en") String lang,
             @RequestParam(defaultValue = "DETAIL") LiveAttendanceReport.Type type,
             @RequestParam(required = false) String empNo,
             @RequestParam(required = false) Integer deptCode,
@@ -85,7 +87,7 @@ public class ReportController {
             String targetEmpNo = resolveEffectiveEmpNo(empNo, user);
             var report = reportService.attendanceReport(type, targetEmpNo, deptCode, locCode, jrsrInd,
                     startDate != null ? startDate : fromDate, endDate != null ? endDate : toDate);
-            byte[] pdf = reportService.generateAttendancePdf(report);
+            byte[] pdf = reportService.generateAttendancePdf(report, lang);
             String fileLabel = type.name() + "_" + report.from() + "_" + report.to();
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"Attendance_" + fileLabel + ".pdf\"")
@@ -103,6 +105,7 @@ public class ReportController {
     // Attendance Report Excel Export
     @GetMapping({"/reports/attendance/excel", "/reports/summary/excel"})
     public ResponseEntity<byte[]> exportAttendanceExcel(
+            @RequestParam(defaultValue = "en") String lang,
             @RequestParam(defaultValue = "DETAIL") LiveAttendanceReport.Type type,
             @RequestParam(required = false) String empNo,
             @RequestParam(required = false) Integer deptCode,
@@ -117,7 +120,7 @@ public class ReportController {
             String targetEmpNo = resolveEffectiveEmpNo(empNo, user);
             var report = reportService.attendanceReport(type, targetEmpNo, deptCode, locCode, jrsrInd,
                     startDate != null ? startDate : fromDate, endDate != null ? endDate : toDate);
-            byte[] excel = reportService.exportAttendanceToExcel(report);
+            byte[] excel = reportService.exportAttendanceToExcel(report, lang);
             String fileLabel = type.name() + "_" + report.from() + "_" + report.to();
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Attendance_" + fileLabel + ".xlsx\"")
