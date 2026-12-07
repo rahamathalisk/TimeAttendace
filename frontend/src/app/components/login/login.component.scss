@@ -10,7 +10,7 @@
 
 .login-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.95fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   width: min(100%, 58rem);
   min-width: 0;
   overflow: hidden;
@@ -28,7 +28,7 @@
   width: 100%;
   min-width: 0;
   background: #ffffff;
-  padding: 1.6rem clamp(1.25rem, 4vw, 2rem);
+  padding: clamp(1rem, 3vw, 1.75rem) clamp(1.25rem, 4vw, 2.25rem);
   position: relative;
   z-index: 1;
 
@@ -37,7 +37,7 @@
   }
 }
 
-@media (max-width: 650px) {
+@media (max-width: 720px) {
   .login-wrapper { padding: 0.75rem; }
   .login-layout { max-width: 27rem; grid-template-columns: minmax(0, 1fr); }
   .login-artwork { height: clamp(5.5rem, 19vh, 8.5rem); background-position: center 49%; }
@@ -45,17 +45,17 @@
 
 .brand-header {
   text-align: center;
-  margin-bottom: 1rem;
+  margin-block-end: 0.65rem;
 
   .brand-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 68px;
-    height: 68px;
+    width: 60px;
+    height: 60px;
     background: #ffffff;
     border-radius: 50%;
-    margin-bottom: 1rem;
+    margin-block-end: 0.65rem;
     box-shadow: 0 8px 24px -4px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(0, 0, 0, 0.04);
     border: 2px solid #e2e8f0;
     overflow: hidden;
@@ -93,30 +93,38 @@
   }
 }
 
-.error-banner {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: #991b1b;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  font-size: 0.85rem;
+.login-feedback {
+  display: flex;
+  align-items: center;
+  min-block-size: 3.375rem;
+  margin-block-end: 0.5rem;
+}
+
+.feedback-message {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 1.25rem;
+  width: 100%;
+  padding: 0.4rem 0.65rem;
+  border: 1px solid;
+  border-radius: 0.55rem;
+  font-size: 0.82rem;
+  line-height: 1.2rem;
+
+  i { flex-shrink: 0; }
+  span { min-inline-size: 0; overflow-wrap: anywhere; }
+}
+
+.error-banner {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
 }
 
 .success-banner {
   background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  border-color: #bbf7d0;
   color: #166534;
-  padding: 0.75rem 1rem;
-  border-radius: 0.5rem;
-  font-size: 0.85rem;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1.25rem;
 }
 
 .login-form {

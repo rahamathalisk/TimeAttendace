@@ -12,16 +12,19 @@
       <p class="brand-subtitle">{{ &quot;Time Attendance &amp; Leave Management Portal&quot; | tr }}</p>
     </div>
 
-    <!-- Alert Banners -->
-    @if (errorMessage) {
-      <div class="error-banner">
-        <i class="pi pi-exclamation-triangle"></i>
-        <span>{{ errorMessage }}</span>
-      </div>
-    }
-    @if (passwordChanged) {
-      <div class="success-banner" role="status">{{ &quot;Password changed. Sign in with your new password.&quot; | tr }}</div>
-    }
+    <div class="login-feedback" aria-live="polite" aria-atomic="true">
+      @if (errorMessage) {
+        <div class="feedback-message error-banner">
+          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+          <span>{{ errorMessage | tr }}</span>
+        </div>
+      } @else if (passwordChanged) {
+        <div class="feedback-message success-banner">
+          <i class="pi pi-check-circle" aria-hidden="true"></i>
+          <span>{{ 'Password changed. Sign in with your new password.' | tr }}</span>
+        </div>
+      }
+    </div>
     <form (ngSubmit)="onLogin()" class="login-form">
       <div class="form-group">
         <label for="userId">{{ &quot;User ID / Employee No&quot; | tr }}</label>

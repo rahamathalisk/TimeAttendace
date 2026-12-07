@@ -723,6 +723,7 @@
   "New password must be at least 6 characters.": "يجب أن تتكوّن كلمة المرور الجديدة من 6 أحرف على الأقل.",
   "The new passwords do not match.": "كلمتا المرور الجديدتان غير متطابقتين.",
   "Invalid User ID or Password.": "معرّف المستخدم أو كلمة المرور غير صحيح.",
+  "Invalid username or password": "معرّف المستخدم أو كلمة المرور غير صحيح.",
   "Please enter User ID / Employee No and Password.": "أدخل معرّف المستخدم أو رقم الموظف وكلمة المرور.",
   "Choose a valid start and end date.": "اختر تاريخَي بداية ونهاية صالحين.",
   "Could not download the attendance report.": "تعذّر تنزيل تقرير الدوام.",
