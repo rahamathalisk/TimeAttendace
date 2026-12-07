@@ -17,6 +17,8 @@ import java.util.*;
 @Transactional
 public class MasterService {
 
+    private static final String TYPE_HEADER_CODE = "999";
+
     @Autowired
     private ManualAudit audit;
 
@@ -331,22 +333,57 @@ public class MasterService {
         if (parmCd.length() > 3) {
             throw new IllegalArgumentException("Parameter Code cannot exceed 3 characters (e.g., 1, 2, 999)");
         }
+        if (param.getStatus() == null || param.getStatus().isBlank()) {
+            param.setStatus("A");
+        }
 
-        var before = audit.before(PARAMETER, 1, recdId, parmCd);
-        param.setId(new TAParameterId(1, recdId, parmCd));
+        return writeParameter(param, new TAParameterId(1, recdId, parmCd), false);
+    }
+
+    public TAParameter saveParameterType(String code, String name, boolean create) {
+        String recdId = code == null ? "" : code.strip().toUpperCase(Locale.ROOT);
+        String description = name == null ? "" : name.strip();
+        if (recdId.isEmpty() || recdId.length() > 4 || (create && !recdId.matches("[A-Z0-9]{1,4}"))) {
+            throw new IllegalArgumentException("Enter a record type code with 1 to 4 letters or digits.");
+        }
+        if (description.isEmpty() || description.length() > 250) {
+            throw new IllegalArgumentException("Enter a parameter type name up to 250 characters.");
+        }
+        // Legacy category descriptions are stored as parameter 999 for the record type.
+        var id = new TAParameterId(1, recdId, TYPE_HEADER_CODE);
+        var existing = parameterRepository.findById(id);
+        boolean exists = existing.isPresent() || parameterRepository.existsByIdCntryCdAndIdRecdId(1, recdId);
+        if (create && exists) {
+            throw new IllegalArgumentException("This record type already exists. Edit it from the list.");
+        }
+        if (!create && !exists) {
+            throw new IllegalArgumentException("This record type no longer exists.");
+        }
+
+        TAParameter header = existing.orElseGet(TAParameter::new);
+        header.setLngDesc(description);
+        return writeParameter(header, id, existing.isEmpty());
+    }
+
+    private TAParameter writeParameter(TAParameter param, TAParameterId id, boolean insertOnly) {
+        var before = audit.before(PARAMETER, id.getCntryCd(), id.getRecdId(), id.getParmCd());
+        if (param.getId() == null || !param.getId().equals(id)) param.setId(id);
         if (param.getCreBy() == null || param.getCreBy().trim().isEmpty()) {
             param.setCreBy("admin");
         }
         if (param.getCreDt() == null) {
             param.setCreDt(new Date());
         }
-        if (param.getStatus() == null || param.getStatus().trim().isEmpty()) {
-            param.setStatus("A");
-        }
         param.setUpdDt(new Date());
         param.setUpdBy("admin");
-        TAParameter saved = parameterRepository.save(param);
-        audit.saved(PARAMETER, before, 1, recdId, parmCd);
+        TAParameter saved;
+        if (insertOnly) {
+            entityManager.persist(param);
+            saved = param;
+        } else {
+            saved = parameterRepository.save(param);
+        }
+        audit.saved(PARAMETER, before, id.getCntryCd(), id.getRecdId(), id.getParmCd());
         return saved;
     }
 

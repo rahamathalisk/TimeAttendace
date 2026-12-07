@@ -198,7 +198,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         'Save and check the assigned shift in the list. Use Delete Shift on the intended row if needed.'
       ]),
       master('Parameters', 'parameters', [
-        'Select Add Entry or Edit Parameter. Enter the record type, parameter code and long description.',
+        'Select Add Entry or Edit Parameter. Choose a record type, then enter the parameter code and long description. Use Manage Parameter Types to add or rename categories.',
         'Review the short description, status and applicable string, number or time fields for that parameter.',
         'Save and verify the row. Use Delete Parameter on the intended row if it should be removed.'
       ]),

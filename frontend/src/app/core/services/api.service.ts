@@ -145,6 +145,13 @@ export class ApiService {
     return this.http.post<Parameter>(`${this.baseUrl}/masters/parameters`, param);
   }
 
+  saveParameterType(code: string, name: string, editing: boolean): Observable<Parameter> {
+    const url = `${this.baseUrl}/masters/parameter-types`;
+    return editing
+      ? this.http.put<Parameter>(`${url}/${encodeURIComponent(code)}`, { name })
+      : this.http.post<Parameter>(url, { code, name });
+  }
+
   deleteParameter(recdId: string, parmCd: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/masters/parameters/${recdId}/${parmCd}`);
   }

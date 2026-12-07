@@ -12,6 +12,8 @@ import java.util.List;
 @Repository
 public interface TAParameterRepository extends JpaRepository<TAParameter, TAParameterId> {
 
+    boolean existsByIdCntryCdAndIdRecdId(Integer cntryCd, String recdId);
+
     @Query("SELECT p FROM TAParameter p WHERE p.id.recdId = :recdId AND p.id.parmCd <> '999' AND p.status = 'A' ORDER BY p.id.parmCd ASC")
     List<TAParameter> findActiveParametersByRecdId(@Param("recdId") String recdId);
 

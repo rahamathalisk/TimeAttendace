@@ -4,7 +4,7 @@ import { anyToIso, toLocalIso } from '../../core/date/date-format';
 import { ChangeDetectorRef, Component, OnInit, signal, computed, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { DialogService } from '../../core/services/dialog.service';
 import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
@@ -21,12 +21,21 @@ import {
   OfficeLocPin
 } from '../../core/models/models';
 
-type MasterTab = 'employees' | 'departments' | 'companies' | 'locations' | 'dept-locations' | 'shifts' | 'parameters' | 'pins';
+type MasterTab = 'employees' | 'departments' | 'companies' | 'locations' | 'dept-locations' | 'shifts' | 'parameters' | 'parameter-types' | 'pins';
+
+interface ParameterCategory {
+  code: string;
+  name: string;
+  entryCount: number;
+  status: string;
+}
+
+const TYPE_HEADER_CODE = '999';
 
 @Component({
   selector: 'app-masters',
   standalone: true,
-  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, RouterLink, DdMmYyyyDateInputDirective, SummaryChartComponent],
   templateUrl: './masters.component.html',
   styleUrls: ['./masters.component.scss']
 })
@@ -36,7 +45,7 @@ export class MastersComponent implements OnInit {
   activeTab = signal<MasterTab>('employees');
   isLoading = signal<boolean>(false);
   filterSearch = signal<string>('');
-  paramCategory = signal<string>('ALL');
+  paramCategory = signal('');
 
   // Employee Roster Filter Panel State (From JSF Employee Master)
   empFilterDept = signal<number | null>(null);
@@ -63,6 +72,7 @@ export class MastersComponent implements OnInit {
       case 'locations': return this.statusBars(this.filteredLocations());
       case 'dept-locations': return this.statusBars(this.filteredDeptLocations());
       case 'parameters': return this.statusBars(this.filteredParameters());
+      case 'parameter-types': return this.statusBars(this.filteredParameterCategories());
       case 'pins': return this.statusBars(this.filteredPins());
       case 'shifts': return countBars(this.filteredShifts(), shift => Boolean(shift.shift2FromStr || shift.shift2From), [
         { key: false, label: 'Single shift', tone: 'blue' },
@@ -84,23 +94,34 @@ export class MastersComponent implements OnInit {
     return this.parameters().filter(p => (p.recdId === 'SGRP' || p.paraType === 'SGRP') && p.parmCd !== '999');
   });
 
-  // Distinct parameter categories (parmCd === '999')
-  paramCategories = computed(() => {
-    const cats: { id: string; name: string }[] = [];
-    const seen = new Set<string>();
-    for (const p of this.parameters()) {
-      const type = p.recdId || p.paraType || '';
-      if (type && !seen.has(type)) {
-        seen.add(type);
-        const parent = this.parameters().find(x => (x.recdId === type || x.paraType === type) && x.parmCd === '999');
-        cats.push({
-          id: type,
-          name: parent?.lngDesc || parent?.paraDesc || type
-        });
+  readonly parameterEntries = computed(() => this.parameters().filter(p => !this.isTypeHeader(p)));
+  readonly paramCategories = computed(() => {
+    const categories = new Map<string, ParameterCategory>();
+    for (const parameter of this.parameters()) {
+      if ((parameter.cntryCd ?? 1) !== 1) continue;
+      const code = parameter.recdId || parameter.paraType;
+      if (!code) continue;
+      const category = categories.get(code) ?? { code, name: '', entryCount: 0, status: 'A' };
+      if (this.isTypeHeader(parameter)) {
+        category.name = parameter.lngDesc || parameter.paraDesc || '';
+        category.status = parameter.status ?? '';
+      } else {
+        category.entryCount++;
       }
+      categories.set(code, category);
     }
-    return cats;
+    return Array.from(categories.values()).sort((a, b) => a.code.localeCompare(b.code));
   });
+  readonly activeParameterCategories = computed(() => this.paramCategories().filter(category => category.status === 'A'));
+  readonly filteredParameterCategories = computed(() => {
+    const search = this.filterSearch().trim().toLowerCase();
+    return this.paramCategories().filter(category => category.code.toLowerCase().includes(search)
+      || category.name.toLowerCase().includes(search));
+  });
+
+  private isTypeHeader(parameter: Parameter): boolean {
+    return (parameter.parmCd || parameter.paraCode) === TYPE_HEADER_CODE;
+  }
 
   // Modal / Form state
   showModal = signal<boolean>(false);
@@ -108,6 +129,8 @@ export class MastersComponent implements OnInit {
   modalTitle = signal<string>('');
   saveError = signal<string>('');
   saveSuccess = signal<string>('');
+  savingParameterType = signal(false);
+  parameterTypeForm = { code: '', name: '' };
 
   // Form Models - Comprehensive Employee Master matching JSF
   newEmp: Partial<Employee> = {
@@ -151,9 +174,10 @@ export class MastersComponent implements OnInit {
   ngOnInit(): void {
     this.route.queryParams.subscribe(params => {
       const tab = params['tab'] as MasterTab | undefined;
-      if (tab && ['employees', 'departments', 'companies', 'locations', 'dept-locations', 'shifts', 'parameters', 'pins'].includes(tab)) {
+      if (tab && ['employees', 'departments', 'companies', 'locations', 'dept-locations', 'shifts', 'parameters', 'parameter-types', 'pins'].includes(tab)) {
         this.setTab(tab);
       }
+      if (tab === 'parameters' && typeof params['category'] === 'string') this.paramCategory.set(params['category']);
     });
     this.loadAllMasters();
   }
@@ -388,8 +412,12 @@ export class MastersComponent implements OnInit {
       };
     } else if (tab === 'parameters') {
       this.modalTitle.set('Add Parameter Record');
-      const curCat = this.paramCategory() !== 'ALL' ? this.paramCategory() : 'DESG';
+      const selected = this.paramCategory() || 'DESG';
+      const curCat = this.activeParameterCategories().some(category => category.code === selected) ? selected : '';
       this.newParam = { recdId: curCat, parmCd: '', lngDesc: '', shtDesc: '', string1: '', string2: '', number1: undefined, number2: undefined, date1Str: '', date2Str: '', date3Str: '', date4Str: '', status: 'A' };
+    } else if (tab === 'parameter-types') {
+      this.modalTitle.set('Add Parameter Type');
+      this.parameterTypeForm = { code: '', name: '' };
     } else if (tab === 'pins') {
       this.modalTitle.set('Add GPS Geo-Fence Pin');
       this.newPin = {
@@ -476,7 +504,16 @@ export class MastersComponent implements OnInit {
     this.showModal.set(true);
   }
 
+  editParameterType(category: ParameterCategory): void {
+    this.isEditMode.set(true);
+    this.saveError.set('');
+    this.modalTitle.set('Edit Parameter Type');
+    this.parameterTypeForm = { code: category.code, name: category.name };
+    this.showModal.set(true);
+  }
+
   closeModal(): void {
+    if (this.savingParameterType()) return;
     this.showModal.set(false);
     this.saveError.set('');
   }
@@ -629,6 +666,8 @@ export class MastersComponent implements OnInit {
         },
         error: err => this.saveError.set('Failed to save shift: ' + (err.error?.message || err.message))
       });
+    } else if (tab === 'parameter-types') {
+      this.saveParameterType();
     } else if (tab === 'parameters') {
       const recdId = (this.newParam.recdId || this.newParam.paraType || '').trim();
       const parmCd = (this.newParam.parmCd || this.newParam.paraCode || '').trim();
@@ -643,6 +682,14 @@ export class MastersComponent implements OnInit {
       }
       if (parmCd.length > 3) {
         this.saveError.set('Param Code must not exceed 3 characters.');
+        return;
+      }
+      if (parmCd === TYPE_HEADER_CODE) {
+        this.saveError.set('Code 999 is reserved for the parameter type name.');
+        return;
+      }
+      if (!this.isEditMode() && !this.activeParameterCategories().some(category => category.code === recdId)) {
+        this.saveError.set('Select an active record type.');
         return;
       }
       const shortDesc = this.newParam.shtDesc ?? '';
@@ -889,10 +936,39 @@ export class MastersComponent implements OnInit {
     );
   }
 
+  private saveParameterType(): void {
+    if (this.savingParameterType()) return;
+    const editing = this.isEditMode();
+    const code = this.parameterTypeForm.code.trim().toUpperCase();
+    const name = this.parameterTypeForm.name.trim();
+    if (!editing && !/^[A-Z0-9]{1,4}$/.test(code)) {
+      this.saveError.set('Enter a record type code with 1 to 4 letters or digits.');
+      return;
+    }
+    if (!name || name.length > 250) {
+      this.saveError.set('Enter a parameter type name up to 250 characters.');
+      return;
+    }
+    this.savingParameterType.set(true);
+    this.apiService.saveParameterType(code, name, editing).subscribe({
+      next: saved => {
+        this.parameters.update(rows => [...rows.filter(row =>
+          !((row.cntryCd ?? 1) === 1 && (row.recdId || row.paraType) === code && this.isTypeHeader(row))), saved]);
+        this.savingParameterType.set(false);
+        this.closeModal();
+        this.saveSuccess.set('Parameter type saved.');
+      },
+      error: err => {
+        this.savingParameterType.set(false);
+        this.saveError.set(err.error?.message || 'The parameter type could not be saved. Refresh and try again.');
+      }
+    });
+  }
+
   filteredParameters(): Parameter[] {
-    let list = this.parameters();
+    let list = this.parameterEntries();
     const cat = this.paramCategory();
-    if (cat !== 'ALL') {
+    if (cat) {
       list = list.filter(p => (p.recdId || p.paraType) === cat);
     }
     const query = this.filterSearch().toLowerCase();

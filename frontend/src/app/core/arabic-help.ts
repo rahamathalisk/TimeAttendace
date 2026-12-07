@@ -91,7 +91,7 @@ export const ARABIC_HELP: Readonly<Record<string, string>> = {
   "Choose an employee and shift group. Enter Shift 1 start and end, optional Shift 2 start and end, and grace minutes.": "اختر الموظف ومجموعة الورديات. أدخل بداية الوردية الأولى ونهايتها، وبداية الثانية ونهايتها اختياريًا، ودقائق السماح.",
   "Save and check the assigned shift in the list. Use Delete Shift on the intended row if needed.": "احفظ وتحقّق من الوردية في القائمة. استخدم حذف الوردية في الصف المقصود عند الحاجة.",
   "Parameters": "المعلمات",
-  "Select Add Entry or Edit Parameter. Enter the record type, parameter code and long description.": "اختر إضافة سجل أو تعديل المعلمة. أدخل نوع السجل ورمز المعلمة والوصف الكامل.",
+  "Select Add Entry or Edit Parameter. Choose a record type, then enter the parameter code and long description. Use Manage Parameter Types to add or rename categories.": "اختر إضافة سجل أو تعديل المعلمة. اختر نوع السجل ثم أدخل رمز المعلمة والوصف الكامل. استخدم إدارة أنواع المعلمات لإضافة الفئات أو تعديل أسمائها.",
   "Review the short description, status and applicable string, number or time fields for that parameter.": "راجع الوصف المختصر والحالة وحقول النص أو الرقم أو الوقت الخاصة بالمعلمة.",
   "Save and verify the row. Use Delete Parameter on the intended row if it should be removed.": "احفظ وتحقّق من الصف. استخدم حذف المعلمة في الصف المقصود عند الحاجة.",
   "GPS Pins": "نقاط GPS",

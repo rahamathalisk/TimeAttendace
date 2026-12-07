@@ -77,6 +77,10 @@
               <i class="pi pi-sliders-h" aria-hidden="true"></i>
               <span>{{ &quot;Parameters&quot; | tr }}</span>
             </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'parameter-types' })">
+              <i class="pi pi-tags" aria-hidden="true"></i>
+              <span>{{ 'Parameter Types' | tr }}</span>
+            </button>
             <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'pins' })">
               <i class="pi pi-compass" aria-hidden="true"></i>
               <span>{{ &quot;GPS Pins&quot; | tr }}</span>

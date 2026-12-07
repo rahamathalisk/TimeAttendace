@@ -90,6 +90,7 @@ export interface DeptLocation {
 }
 
 export interface Parameter {
+  cntryCd?: number;
   recdId?: string;
   parmCd?: string;
   lngDesc?: string;

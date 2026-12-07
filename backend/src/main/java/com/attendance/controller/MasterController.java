@@ -3,7 +3,10 @@ package com.attendance.controller;
 import com.attendance.entity.*;
 import com.attendance.security.UserPrincipal;
 import com.attendance.service.MasterService;
+import jakarta.persistence.EntityExistsException;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -150,6 +153,32 @@ public class MasterController {
     @GetMapping("/parameters/types")
     public List<TAParameter> getRecordTypes() {
         return masterService.getRecordTypes();
+    }
+
+    public record ParameterTypeInput(String code, String name) {}
+
+    @PostMapping("/parameter-types")
+    public ResponseEntity<?> createParameterType(@RequestBody ParameterTypeInput input,
+                                                 @AuthenticationPrincipal UserPrincipal user) {
+        if (!isAdmin(user)) return forbiddenResponse();
+        return saveParameterType(input.code(), input.name(), true);
+    }
+
+    @PutMapping("/parameter-types/{code}")
+    public ResponseEntity<?> updateParameterType(@PathVariable String code, @RequestBody ParameterTypeInput input,
+                                                 @AuthenticationPrincipal UserPrincipal user) {
+        if (!isAdmin(user)) return forbiddenResponse();
+        return saveParameterType(code, input.name(), false);
+    }
+
+    private ResponseEntity<?> saveParameterType(String code, String name, boolean create) {
+        try {
+            return ResponseEntity.ok(masterService.saveParameterType(code, name, create));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        } catch (DataIntegrityViolationException | EntityExistsException | ConstraintViolationException ex) {
+            return ResponseEntity.status(409).body(Map.of("message", "The parameter type could not be saved. Refresh and try again."));
+        }
     }
 
     @GetMapping("/shift-groups")

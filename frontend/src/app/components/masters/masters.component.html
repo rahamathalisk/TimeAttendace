@@ -7,7 +7,7 @@
     [class.page-artwork--locations]="activeTab() === 'locations'"
     [class.page-artwork--mappings]="activeTab() === 'dept-locations'"
     [class.page-artwork--shifts]="activeTab() === 'shifts'"
-    [class.page-artwork--parameters]="activeTab() === 'parameters'"
+    [class.page-artwork--parameters]="activeTab() === 'parameters' || activeTab() === 'parameter-types'"
     [class.page-artwork--pins]="activeTab() === 'pins'">
     <div>
       <h1 class="page-title">
@@ -19,14 +19,21 @@
           @case ('dept-locations') { {{ &quot;Master Setup — Department Locations&quot; | tr }} }
           @case ('shifts') { {{ &quot;Master Setup — Shifts&quot; | tr }} }
           @case ('parameters') { {{ &quot;Master Setup — Parameters&quot; | tr }} }
+          @case ('parameter-types') { {{ 'Master Setup — Parameter Types' | tr }} }
           @case ('pins') { {{ &quot;Master Setup — GPS Pins&quot; | tr }} }
         }
       </h1>
     </div>
     <div class="header-actions">
+      @if (activeTab() === 'parameters' || activeTab() === 'parameter-types') {
+        <a class="btn btn-secondary" routerLink="/masters"
+          [queryParams]="{ tab: activeTab() === 'parameters' ? 'parameter-types' : 'parameters' }">
+          {{ (activeTab() === 'parameters' ? 'Manage Parameter Types' : 'Parameters') | tr }}
+        </a>
+      }
       <button class="btn btn-primary" (click)="openAddModal()" id="btn-add-master">
         <i class="pi pi-plus"></i>
-        <span>{{ &quot;Add Entry&quot; | tr }}</span>
+        <span>{{ (activeTab() === 'parameter-types' ? 'Add Parameter Type' : 'Add Entry') | tr }}</span>
       </button>
     </div>
   </div>
@@ -563,10 +570,11 @@
             [ngModel]="paramCategory()"
             (ngModelChange)="paramCategory.set($event)"
             id="param-category-select"
+            [attr.aria-label]="'Record Type' | tr"
           >
-            <option value="ALL">{{ &quot;All Categories (&quot; | tr }}{{ parameters().length }})</option>
-            @for (cat of paramCategories(); track cat.id) {
-              <option [value]="cat.id">{{ cat.name }} ({{ cat.id }})</option>
+            <option value="">{{ &quot;All Categories (&quot; | tr }}{{ parameterEntries().length }})</option>
+            @for (cat of paramCategories(); track cat.code) {
+              <option [value]="cat.code">{{ cat.name ? (cat.name | tr) + ' (' + cat.code + ')' : cat.code }}</option>
             }
           </select>
 
@@ -582,7 +590,7 @@
         </div>
 
         <div class="total-counter">
-          {{ &quot;Showing&quot; | tr }} {{ filteredParameters().length }} {{ &quot;of&quot; | tr }} {{ parameters().length }} {{ &quot;Parameters&quot; | tr }}
+          {{ &quot;Showing&quot; | tr }} {{ filteredParameters().length }} {{ &quot;of&quot; | tr }} {{ parameterEntries().length }} {{ &quot;Parameters&quot; | tr }}
         </div>
       </div>
 
@@ -625,6 +633,50 @@
                   </div>
                 </td>
               </tr>
+            } @empty {
+              <tr><td colspan="7">{{ 'No parameters match the selected filters.' | tr }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+
+    @if (activeTab() === 'parameter-types') {
+      <div class="card-header">
+        <div class="search-box">
+          <i class="pi pi-search search-icon" aria-hidden="true"></i>
+          <input type="search" [placeholder]="'Search parameter types' | tr" [attr.aria-label]="'Search parameter types' | tr"
+            [ngModel]="filterSearch()" (ngModelChange)="filterSearch.set($event)" />
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">{{ 'Record Type' | tr }}</th>
+              <th scope="col">{{ 'Category Name' | tr }}</th>
+              <th scope="col">{{ 'Parameters' | tr }}</th>
+              <th scope="col">{{ 'Status' | tr }}</th>
+              <th scope="col">{{ 'Actions' | tr }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (category of filteredParameterCategories(); track category.code) {
+              <tr>
+                <td><code>{{ category.code }}</code></td>
+                <td>{{ category.name | tr }}</td>
+                <td><a routerLink="/masters" [queryParams]="{ tab: 'parameters', category: category.code }"
+                  [attr.aria-label]="('View Parameters' | tr) + ' ' + category.code">{{ category.entryCount }}</a></td>
+                <td><span class="badge" [class.badge-success]="category.status === 'A'" [class.badge-danger]="category.status !== 'A'">
+                  {{ (category.status === 'A' ? 'Active' : 'Inactive') | tr }}
+                </span></td>
+                <td><button type="button" class="btn-icon btn-edit" (click)="editParameterType(category)"
+                  [title]="'Edit Parameter Type' | tr" [attr.aria-label]="('Edit Parameter Type' | tr) + ' ' + category.code">
+                  <i class="pi pi-pencil" aria-hidden="true"></i>
+                </button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5">{{ 'No parameter types found.' | tr }}</td></tr>
             }
           </tbody>
         </table>
@@ -1033,21 +1085,42 @@
             </div>
           }
 
+          @if (activeTab() === 'parameter-types') {
+            <div class="form-group">
+              <label for="parameter-type-code">{{ 'Record Type (Max 4 chars) *' | tr }}</label>
+              <input id="parameter-type-code" type="text" maxlength="4" [(ngModel)]="parameterTypeForm.code"
+                [readOnly]="isEditMode()" required />
+            </div>
+            <div class="form-group">
+              <label for="parameter-type-name">{{ 'Category Name *' | tr }}</label>
+              <input id="parameter-type-name" type="text" maxlength="250" [(ngModel)]="parameterTypeForm.name" required />
+            </div>
+          }
+
           <!-- PARAMETERS FORM -->
           @if (activeTab() === 'parameters') {
             <div class="form-row">
               <div class="form-group">
-                <label>{{ &quot;Record Type (Max 4 chars) *&quot; | tr }}</label>
-                <input type="text" maxlength="4" [(ngModel)]="newParam.recdId" [placeholder]="&quot;e.g. DESG, EMPS, SGRP, NAT&quot; | tr" [readonly]="isEditMode()" required />
+                <label for="parameter-record-type">{{ 'Record Type *' | tr }}</label>
+                <select id="parameter-record-type" [(ngModel)]="newParam.recdId" [disabled]="isEditMode()" required>
+                  @if (isEditMode()) {
+                    <option [value]="newParam.recdId">{{ newParam.recdId }}</option>
+                  } @else {
+                    <option value="" disabled>{{ 'Select a record type' | tr }}</option>
+                    @for (cat of activeParameterCategories(); track cat.code) {
+                      <option [value]="cat.code">{{ cat.name ? (cat.name | tr) + ' (' + cat.code + ')' : cat.code }}</option>
+                    }
+                  }
+                </select>
               </div>
               <div class="form-group">
-                <label>{{ &quot;Param Code (Max 3 chars) *&quot; | tr }}</label>
-                <input type="text" maxlength="3" [(ngModel)]="newParam.parmCd" [placeholder]="&quot;e.g. 1, 2, 3...&quot; | tr" [readonly]="isEditMode()" required />
+                <label for="parameter-code">{{ &quot;Param Code (Max 3 chars) *&quot; | tr }}</label>
+                <input id="parameter-code" type="text" maxlength="3" [(ngModel)]="newParam.parmCd" [placeholder]="&quot;e.g. 1, 2, 3...&quot; | tr" [readonly]="isEditMode()" required />
               </div>
             </div>
             <div class="form-group">
-              <label>{{ &quot;Parameter Description (Long Desc) *&quot; | tr }}</label>
-              <input type="text" [(ngModel)]="newParam.lngDesc" [placeholder]="&quot;e.g. Senior Representative&quot; | tr" required />
+              <label for="parameter-description">{{ &quot;Parameter Description (Long Desc) *&quot; | tr }}</label>
+              <input id="parameter-description" type="text" [(ngModel)]="newParam.lngDesc" [placeholder]="&quot;e.g. Senior Representative&quot; | tr" required />
             </div>
             <div class="form-row">
               <div class="form-group">
@@ -1158,7 +1231,7 @@
             </span>
           }
           <button class="btn btn-secondary" (click)="closeModal()">{{ &quot;Cancel&quot; | tr }}</button>
-          <button class="btn btn-primary" (click)="saveMaster()" id="btn-save-master">
+          <button class="btn btn-primary" (click)="saveMaster()" id="btn-save-master" [disabled]="savingParameterType()">
             <i class="pi pi-check"></i>
             <span>{{ (isEditMode() ? 'Save Changes' : 'Save Record') | tr }}</span>
           </button>
