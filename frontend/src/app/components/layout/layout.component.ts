@@ -4,17 +4,16 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterOutlet } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { AuthService } from '../../core/services/auth.service';
+import { MainNavigationComponent } from './main-navigation/main-navigation.component';
 
 @Component({
   selector: 'app-layout',
   standalone: true,
-  imports: [LanguageSwitchComponent, TranslatePipe, CommonModule, RouterOutlet],
+  imports: [LanguageSwitchComponent, TranslatePipe, CommonModule, RouterOutlet, MainNavigationComponent],
   templateUrl: './layout.component.html',
   styleUrls: ['./layout.component.scss']
 })
 export class LayoutComponent {
-  mobileMenuOpen = signal<boolean>(false);
-  openDropdown = signal<string | null>(null);
   userMenuOpen = signal<boolean>(false);
 
   constructor(
@@ -27,46 +26,12 @@ export class LayoutComponent {
     });
   }
 
-  toggleMobileMenu(): void {
-    this.mobileMenuOpen.update(v => !v);
+  navigateTo(path: string): void {
+    this.router.navigateByUrl(path);
   }
 
-  closeMobileMenu(): void {
-    this.mobileMenuOpen.set(false);
-    this.openDropdown.set(null);
-  }
-
-  setDropdown(menuName: string | null): void {
-    this.openDropdown.set(menuName);
-  }
-
-  toggleDropdown(menuName: string, event?: MouseEvent): void {
-    if (event) {
-      event.stopPropagation();
-    }
-    this.openDropdown.update(cur => (cur === menuName ? null : menuName));
-  }
-
-  navigateTo(path: string, queryParams?: Record<string, any>): void {
-    this.openDropdown.set(null);
-    this.mobileMenuOpen.set(false);
-    if (queryParams && Object.keys(queryParams).length > 0) {
-      this.router.navigate([path], { queryParams });
-    } else {
-      this.router.navigateByUrl(path);
-    }
-  }
-
-  isRouteActive(paths: string[]): boolean {
-    const currentUrl = this.router.url.split('?')[0];
-    return paths.some(p => currentUrl.startsWith(p));
-  }
-
-  toggleUserMenu(event?: MouseEvent): void {
-    if (event) {
-      event.stopPropagation();
-    }
-    this.userMenuOpen.update(v => !v);
+  toggleUserMenu(): void {
+    this.userMenuOpen.update(open => !open);
   }
 
   closeUserMenu(): void {
@@ -78,10 +43,6 @@ export class LayoutComponent {
     const userContainer = this.elementRef.nativeElement.querySelector('.user-dropdown-container');
     if (userContainer && !userContainer.contains(event.target as Node)) {
       this.closeUserMenu();
-    }
-    const navBar = this.elementRef.nativeElement.querySelector('.top-nav-menu');
-    if (navBar && !navBar.contains(event.target as Node)) {
-      this.openDropdown.set(null);
     }
   }
 

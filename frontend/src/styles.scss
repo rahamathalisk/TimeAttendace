@@ -130,15 +130,17 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .page-artwork {
-  --art-width: clamp(6.5rem, 10vw, 10rem);
+  --art-width: var(--header-art-width, clamp(6.5rem, 10vw, 10rem));
+  --art-gradient-angle: 105deg;
+  --art-mask-angle: 90deg;
   position: relative;
   isolation: isolate;
   min-height: 3.375rem;
-  padding-block: 0.45rem;
-  padding-inline: 0.8rem calc(var(--art-width) + 0.55rem);
+  padding-block: var(--header-art-block-padding, 0.45rem);
+  padding-inline: var(--header-art-start-padding, 0.8rem) calc(var(--art-width) + 0.55rem);
   border: 1px solid #dce8f3;
   border-radius: var(--border-radius-lg);
-  background: linear-gradient(105deg, #fff 8%, #f4f9fd 70%, #e5f1fb);
+  background: var(--header-art-surface, linear-gradient(var(--art-gradient-angle), #fff 8%, #f4f9fd 70%, #e5f1fb));
 
   &::after {
     position: absolute;
@@ -147,8 +149,8 @@ h1, h2, h3, h4, h5, h6 {
     inset-inline-end: 0;
     width: var(--art-width);
     border-radius: inherit;
-    background: var(--section-art) center / 100% auto no-repeat;
-    mask-image: linear-gradient(90deg, transparent, #000 19%, #000 94%, transparent);
+    background: var(--section-art) var(--header-art-position, center) / var(--header-art-size, 100% auto) no-repeat;
+    mask-image: linear-gradient(var(--art-mask-angle), transparent, #000 19%, #000 94%, transparent);
     content: '';
     pointer-events: none;
   }
@@ -180,18 +182,17 @@ h1, h2, h3, h4, h5, h6 {
 .page-artwork--pins { --section-art: url('/section-pins.jpg'); }
 
 :root[dir='rtl'] .page-artwork {
-  background: linear-gradient(255deg, #fff 8%, #f4f9fd 70%, #e5f1fb);
-
-  &::after { mask-image: linear-gradient(270deg, transparent, #000 19%, #000 94%, transparent); }
+  --art-gradient-angle: 255deg;
+  --art-mask-angle: 270deg;
 }
 .page-artwork--help { --section-art: url('/section-help.jpg'); }
 
 @media (max-width: 640px) {
   .page-artwork {
-    --art-width: 5rem;
+    --art-width: clamp(3.5rem, 20vw, 5rem);
     column-gap: 0.4rem;
 
-    &::after { background-size: 108% auto; }
+    &::after { background-size: var(--header-art-size, 108% auto); }
     .header-actions {
       max-width: 100%;
       gap: 0.35rem;

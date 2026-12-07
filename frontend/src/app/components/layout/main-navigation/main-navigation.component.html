@@ -1,0 +1,250 @@
+<button type="button" class="mobile-menu-toggle" (click)="toggleMobileMenu()"
+  [attr.aria-expanded]="mobileMenuOpen()" aria-controls="main-navigation">
+  <i class="pi" [class.pi-times]="mobileMenuOpen()" [class.pi-bars]="!mobileMenuOpen()" aria-hidden="true"></i>
+  <span>{{ 'Menu' | tr }}</span>
+</button>
+
+<nav id="main-navigation" class="top-nav-menu" [class.mobile-open]="mobileMenuOpen()"
+    [attr.aria-label]="'Main navigation' | tr">
+  @if (authService.isAdmin()) {
+    <!-- 1. Dashboard -->
+    <div class="nav-menu-group">
+      <button
+        type="button"
+        class="top-nav-link"
+        [class.active]="isRouteActive(['/dashboard'])"
+        [attr.aria-current]="isRouteActive(['/dashboard']) ? 'page' : null"
+        (click)="navigateTo('/dashboard')"
+      >
+        <i class="pi pi-chart-bar" aria-hidden="true"></i>
+        <span>{{ &quot;Dashboard&quot; | tr }}</span>
+      </button>
+    </div>
+
+    <!-- 2. Master Setup (Full Admin) -->
+    @if (authService.isFullAdmin()) {
+      <div
+        class="nav-menu-group has-dropdown"
+        (pointerenter)="hoverDropdown('masters', $event)" (pointerleave)="leaveDropdown($event)"
+      >
+        <button
+          type="button"
+          class="top-nav-link"
+          [class.active]="isRouteActive(['/masters', '/leave-workflow', '/holiday-master'])"
+          [attr.aria-expanded]="openDropdown() === 'masters'"
+          (click)="toggleDropdown('masters')"
+        >
+          <i class="pi pi-building" aria-hidden="true"></i>
+          <span>{{ &quot;Master Setup&quot; | tr }}</span>
+          <i class="pi pi-chevron-down caret-icon" [class.rotated]="openDropdown() === 'masters'" aria-hidden="true"></i>
+        </button>
+
+        @if (openDropdown() === 'masters') {
+          <div class="top-dropdown-panel">
+            <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'employees' })">
+              <i class="pi pi-users" aria-hidden="true"></i>
+              <span>{{ &quot;Employee&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/leave-workflow')">
+              <i class="pi pi-sitemap" aria-hidden="true"></i>
+              <span>{{ &quot;Leave Approval Hierarchy&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/holiday-master')">
+              <i class="pi pi-calendar-plus" aria-hidden="true"></i>
+              <span>{{ &quot;Holiday Master&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'departments' })">
+              <i class="pi pi-sitemap" aria-hidden="true"></i>
+              <span>{{ &quot;Departments&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'companies' })">
+              <i class="pi pi-building" aria-hidden="true"></i>
+              <span>{{ &quot;Company&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'locations' })">
+              <i class="pi pi-map-marker" aria-hidden="true"></i>
+              <span>{{ &quot;Locations&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'dept-locations' })">
+              <i class="pi pi-link" aria-hidden="true"></i>
+              <span>{{ &quot;Department Locations&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'shifts' })">
+              <i class="pi pi-clock" aria-hidden="true"></i>
+              <span>{{ &quot;Shifts&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'parameters' })">
+              <i class="pi pi-sliders-h" aria-hidden="true"></i>
+              <span>{{ &quot;Parameters&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/masters', { tab: 'pins' })">
+              <i class="pi pi-compass" aria-hidden="true"></i>
+              <span>{{ &quot;GPS Pins&quot; | tr }}</span>
+            </button>
+          </div>
+        }
+      </div>
+    }
+
+    @if (authService.isFullAdmin()) {
+      <div class="nav-menu-group has-dropdown"
+        (pointerenter)="hoverDropdown('users', $event)" (pointerleave)="leaveDropdown($event)">
+        <button type="button" class="top-nav-link" [class.active]="isRouteActive(['/users', '/audit-logs'])"
+          [attr.aria-expanded]="openDropdown() === 'users'" (click)="toggleDropdown('users')">
+          <i class="pi pi-users" aria-hidden="true"></i>
+          <span>{{ &quot;User Management&quot; | tr }}</span>
+          <i class="pi pi-chevron-down caret-icon" [class.rotated]="openDropdown() === 'users'" aria-hidden="true"></i>
+        </button>
+        @if (openDropdown() === 'users') {
+          <div class="top-dropdown-panel">
+            <button type="button" class="dropdown-option" (click)="navigateTo('/users', { action: 'register' })">
+              <i class="pi pi-user-plus" aria-hidden="true"></i> <span>{{ &quot;Register New User&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/users', { action: 'password' })">
+              <i class="pi pi-key" aria-hidden="true"></i> <span>{{ &quot;Change / Reset Password&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/users', { action: 'role' })">
+              <i class="pi pi-user-edit" aria-hidden="true"></i> <span>{{ &quot;Assign Role&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/audit-logs')">
+              <i class="pi pi-history" aria-hidden="true"></i> <span>{{ &quot;Audit Logs&quot; | tr }}</span>
+            </button>
+          </div>
+        }
+      </div>
+    }
+
+    <!-- 3. Time Attendance -->
+    <div
+      class="nav-menu-group has-dropdown"
+      (pointerenter)="hoverDropdown('attendance', $event)" (pointerleave)="leaveDropdown($event)"
+    >
+      <button
+        type="button"
+        class="top-nav-link"
+        [class.active]="isRouteActive(['/attendance', '/reports'])"
+        [attr.aria-expanded]="openDropdown() === 'attendance'"
+        (click)="toggleDropdown('attendance')"
+      >
+        <i class="pi pi-stopwatch" aria-hidden="true"></i>
+        <span>{{ &quot;Time Attendance&quot; | tr }}</span>
+        <i class="pi pi-chevron-down caret-icon" [class.rotated]="openDropdown() === 'attendance'" aria-hidden="true"></i>
+      </button>
+
+      @if (openDropdown() === 'attendance') {
+        <div class="top-dropdown-panel wide">
+          <button type="button" class="dropdown-option" (click)="navigateTo('/reports', { mode: 'enquiry' })">
+            <i class="pi pi-file-pdf" aria-hidden="true"></i>
+            <span>{{ &quot;Reports &amp; Attendance Enquiry&quot; | tr }}</span>
+          </button>
+          @if (authService.isFullAdmin()) {
+            <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'adjustments' })">
+              <i class="pi pi-pencil" aria-hidden="true"></i>
+              <span>{{ &quot;Adjustments (Missed IN/OUT)&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'devices' })">
+              <i class="pi pi-mobile" aria-hidden="true"></i>
+              <span>{{ &quot;Registered Devices&quot; | tr }}</span>
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- 4. Leave Administration -->
+    <div
+      class="nav-menu-group has-dropdown"
+      (pointerenter)="hoverDropdown('leave', $event)" (pointerleave)="leaveDropdown($event)"
+    >
+      <button
+        type="button"
+        class="top-nav-link"
+        [class.active]="isRouteActive(['/leave'])"
+        [attr.aria-expanded]="openDropdown() === 'leave'"
+        (click)="toggleDropdown('leave')"
+      >
+        <i class="pi pi-calendar-plus" aria-hidden="true"></i>
+        <span>{{ &quot;Leave Administration&quot; | tr }}</span>
+        <i class="pi pi-chevron-down caret-icon" [class.rotated]="openDropdown() === 'leave'" aria-hidden="true"></i>
+      </button>
+
+      @if (openDropdown() === 'leave') {
+        <div class="top-dropdown-panel wide">
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'apply' })">
+            <i class="pi pi-send" aria-hidden="true"></i>
+            <span>{{ &quot;Apply Leave&quot; | tr }}</span>
+          </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'history' })">
+            <i class="pi pi-sign-in" aria-hidden="true"></i>
+            <span>{{ &quot;Apply Leave Resumption&quot; | tr }}</span>
+          </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance' })">
+            <i class="pi pi-chart-pie" aria-hidden="true"></i>
+            <span>{{ &quot;Leave Tracking &amp; Balances&quot; | tr }}</span>
+          </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'approve' })">
+            <i class="pi pi-check-square" aria-hidden="true"></i>
+            <span>{{ &quot;Approval Inbox (Leave and Resumptions)&quot; | tr }}</span>
+          </button>
+          <div class="dropdown-sep"></div>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance', action: 'initial-setup' })">
+            <i class="pi pi-plus-circle" aria-hidden="true"></i>
+            <span>{{ &quot;Update Initial Leave&quot; | tr }}</span>
+          </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance', action: 'monthly-accrual' })">
+            <i class="pi pi-sync" aria-hidden="true"></i>
+            <span>{{ &quot;Run Monthly Leave Accrual&quot; | tr }}</span>
+          </button>
+        </div>
+      }
+    </div>
+  } @else {
+    <!-- Employee Portal Top Menu -->
+    <div class="nav-menu-group">
+      <button
+        type="button"
+        class="top-nav-link"
+        [class.active]="isRouteActive(['/reports'])"
+        [attr.aria-current]="isRouteActive(['/reports']) ? 'page' : null"
+        (click)="navigateTo('/reports')"
+      >
+        <i class="pi pi-clock" aria-hidden="true"></i>
+        <span>{{ &quot;Time Attendance Reports&quot; | tr }}</span>
+      </button>
+    </div>
+
+    <div
+      class="nav-menu-group has-dropdown"
+      (pointerenter)="hoverDropdown('leave', $event)" (pointerleave)="leaveDropdown($event)"
+    >
+      <button
+        type="button"
+        class="top-nav-link"
+        [class.active]="isRouteActive(['/leave'])"
+        [attr.aria-expanded]="openDropdown() === 'leave'"
+        (click)="toggleDropdown('leave')"
+      >
+        <i class="pi pi-calendar-plus" aria-hidden="true"></i>
+        <span>{{ &quot;Leave Portal&quot; | tr }}</span>
+        <i class="pi pi-chevron-down caret-icon" [class.rotated]="openDropdown() === 'leave'" aria-hidden="true"></i>
+      </button>
+
+      @if (openDropdown() === 'leave') {
+        <div class="top-dropdown-panel wide">
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'apply' })">
+            <i class="pi pi-send" aria-hidden="true"></i>
+            <span>{{ &quot;Apply Leave&quot; | tr }}</span>
+          </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'history' })">
+            <i class="pi pi-sign-in" aria-hidden="true"></i>
+            <span>{{ &quot;Apply Leave Resumption&quot; | tr }}</span>
+          </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance' })">
+            <i class="pi pi-chart-pie" aria-hidden="true"></i>
+            <span>{{ &quot;Leave Tracking &amp; Balances&quot; | tr }}</span>
+          </button>
+        </div>
+      }
+    </div>
+  }
+</nav>
