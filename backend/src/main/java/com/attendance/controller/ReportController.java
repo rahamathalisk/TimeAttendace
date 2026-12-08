@@ -24,7 +24,8 @@ public class ReportController {
     private ReportService reportService;
 
     private String resolveEffectiveEmpNo(String requestedEmpNo, UserPrincipal user) {
-        if (user != null && user.getRole() != null && user.getRole() == 1) {
+        if (user == null || user.isEmployeeScoped()) {
+            if (user == null) throw new AccessDeniedException("Not authenticated.");
             if (user.getEmpNo() == null || user.getEmpNo().isBlank()) throw new AccessDeniedException("No employee is linked to this account.");
             return user.getEmpNo();
         }
@@ -152,8 +153,10 @@ public class ReportController {
                 return ResponseEntity.ok(reportService.getTransactionEnquiryList(targetEmpNo, deptCode, locCode, jrsrInd, filterType.trim(), fromDate, toDate));
             }
             return ResponseEntity.ok(reportService.getAttendanceEnquiryList(targetEmpNo, deptCode, locCode, jrsrInd, fromDate, toDate));
+        } catch (AccessDeniedException ex) {
+            throw ex;
         } catch (Exception ex) {
-            return ResponseEntity.internalServerError().body(Map.of("message", ex.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("message", "The report could not be generated."));
         }
     }
 
@@ -171,8 +174,10 @@ public class ReportController {
         try {
             String targetEmpNo = resolveEffectiveEmpNo(empNo, user);
             return ResponseEntity.ok(reportService.getTransactionEnquiryList(targetEmpNo, deptCode, locCode, jrsrInd, filterType, fromDate, toDate));
+        } catch (AccessDeniedException ex) {
+            throw ex;
         } catch (Exception ex) {
-            return ResponseEntity.internalServerError().body(Map.of("message", ex.getMessage()));
+            return ResponseEntity.internalServerError().body(Map.of("message", "The report could not be generated."));
         }
     }
 }

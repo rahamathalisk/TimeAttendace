@@ -205,6 +205,7 @@ public class MasterController {
 
     // Employees
     @GetMapping("/employees")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
     public List<TAEmployee> getEmployees(
             @RequestParam(required = false) Integer deptCode,
             @RequestParam(required = false) Integer locCode,
@@ -214,7 +215,11 @@ public class MasterController {
     }
 
     @GetMapping("/employees/{empNo}")
-    public ResponseEntity<TAEmployee> getEmployeeByNo(@PathVariable String empNo) {
+    public ResponseEntity<TAEmployee> getEmployeeByNo(@PathVariable String empNo,
+                                                      @AuthenticationPrincipal UserPrincipal user) {
+        if (user == null || !user.canAccessEmployee(empNo)) {
+            return ResponseEntity.status(403).build();
+        }
         return masterService.getEmployeeByEmpNo(empNo)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -258,7 +263,11 @@ public class MasterController {
     }
 
     @GetMapping("/shifts/{empNo}")
-    public ResponseEntity<TAShift> getShiftByEmpNo(@PathVariable String empNo) {
+    public ResponseEntity<TAShift> getShiftByEmpNo(@PathVariable String empNo,
+                                                   @AuthenticationPrincipal UserPrincipal user) {
+        if (user == null || !user.canAccessEmployee(empNo)) {
+            return ResponseEntity.status(403).build();
+        }
         return masterService.getShiftByEmpNo(empNo)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());

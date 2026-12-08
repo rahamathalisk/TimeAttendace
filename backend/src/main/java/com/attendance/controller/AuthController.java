@@ -2,6 +2,8 @@ package com.attendance.controller;
 
 import com.attendance.dto.*;
 import com.attendance.security.JwtAuthenticationFilter;
+import com.attendance.security.LoginThrottle;
+import jakarta.servlet.http.HttpServletRequest;
 import com.attendance.security.UserPrincipal;
 import com.attendance.service.AuthService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,13 +20,26 @@ public class AuthController {
     @Autowired
     private AuthService authService;
 
+    @Autowired
+    private LoginThrottle loginThrottle;
+
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest, HttpServletRequest http) {
+        String address = http.getRemoteAddr();
+        String userId = loginRequest.getUserId();
+        if (loginThrottle.isBlocked(userId, address)) {
+            return ResponseEntity.status(429)
+                    .body(Map.of("message", "Too many failed sign-in attempts. Try again in 15 minutes."));
+        }
         try {
             JwtAuthResponse response = authService.authenticate(loginRequest);
+            loginThrottle.recordSuccess(userId, address);
             return ResponseEntity.ok(response);
-        } catch (Exception ex) {
+        } catch (IllegalArgumentException ex) {
+            loginThrottle.recordFailure(userId, address);
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        } catch (Exception ex) {
+            return ResponseEntity.internalServerError().body(Map.of("message", "Sign-in is unavailable. Try again later."));
         }
     }
 

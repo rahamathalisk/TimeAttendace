@@ -35,16 +35,22 @@ public class LeaveController {
         return role != null && (role == 2 || role == 3);
     }
 
+    private boolean isAdmin(UserPrincipal userPrincipal) {
+        return userPrincipal != null && userPrincipal.isAdminRole();
+    }
+
     private String resolveEffectiveEmpNo(String requestedEmpNo, UserPrincipal userPrincipal) {
-        if (isManagerOrAdmin(userPrincipal)) {
-            if (requestedEmpNo != null && !requestedEmpNo.trim().isEmpty()) {
-                return requestedEmpNo.trim();
-            }
+        if (userPrincipal == null) {
+            throw new AccessDeniedException("Not authenticated.");
         }
-        if (userPrincipal != null && userPrincipal.getEmpNo() != null && !userPrincipal.getEmpNo().isEmpty()) {
-            return userPrincipal.getEmpNo();
+        if (isManagerOrAdmin(userPrincipal) && requestedEmpNo != null && !requestedEmpNo.trim().isEmpty()) {
+            return requestedEmpNo.trim();
         }
-        return (requestedEmpNo != null && !requestedEmpNo.trim().isEmpty()) ? requestedEmpNo.trim() : "101";
+        String own = userPrincipal.getEmpNo();
+        if (own == null || own.isBlank()) {
+            throw new AccessDeniedException("No employee is linked to this account.");
+        }
+        return own;
     }
 
     // Get Active Leave Types
@@ -77,9 +83,9 @@ public class LeaveController {
     public ResponseEntity<?> saveBalance(
             @RequestBody LeaveBalanceRequest req,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
-        if (!isManagerOrAdmin(userPrincipal)) {
+        if (!isAdmin(userPrincipal)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("message", "Access denied: Manager or Admin role is required to update leave balances."));
+                    .body(Map.of("message", "Access denied: Administrator role is required to update leave balances."));
         }
         try {
             String username = userPrincipal.getUsername();
@@ -95,9 +101,9 @@ public class LeaveController {
     public ResponseEntity<?> runMonthlyAccrual(
             @RequestParam(required = false) String month,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
-        if (!isManagerOrAdmin(userPrincipal)) {
+        if (!isAdmin(userPrincipal)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
-                    .body(Map.of("message", "Access denied: Manager or Admin role is required to run monthly accrual."));
+                    .body(Map.of("message", "Access denied: Administrator role is required to run monthly accrual."));
         }
         try {
             String username = userPrincipal.getUsername();
@@ -234,7 +240,7 @@ public class LeaveController {
     // Employee's Own Application History
     @GetMapping("/my-applications")
     public List<TALeaveApply> getMyApplications(@AuthenticationPrincipal UserPrincipal userPrincipal) {
-        String empNo = userPrincipal != null ? userPrincipal.getEmpNo() : "999";
+        String empNo = resolveEffectiveEmpNo(null, userPrincipal);
         return leaveService.getEmployeeApplications(empNo);
     }
 

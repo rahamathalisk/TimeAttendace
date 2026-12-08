@@ -28,6 +28,13 @@ public class AttendanceController {
     @Autowired
     private MasterService masterService;
 
+    private String ownEmpNo(UserPrincipal user) {
+        if (user == null || user.getEmpNo() == null || user.getEmpNo().isBlank()) {
+            throw new org.springframework.security.access.AccessDeniedException("No employee is linked to this account.");
+        }
+        return user.getEmpNo();
+    }
+
     private boolean isAdmin(UserPrincipal user) {
         return user != null && user.getRole() != null && user.getRole() == 2;
     }
@@ -47,8 +54,8 @@ public class AttendanceController {
             @RequestParam(required = false) Integer inOrOut,
             @AuthenticationPrincipal UserPrincipal user) {
         String effectiveEmpNo = empNo;
-        if (user != null && user.getRole() != null && user.getRole() == 1) {
-            effectiveEmpNo = user.getEmpNo();
+        if (user == null || user.isEmployeeScoped()) {
+            effectiveEmpNo = ownEmpNo(user);
         }
         return attendanceService.searchPunchedDetails(effectiveEmpNo, shop, location, fromDate, toDate, inOrOut);
     }
@@ -116,8 +123,8 @@ public class AttendanceController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date toDate,
             @AuthenticationPrincipal UserPrincipal user) {
         String effectiveEmpNo = empNo;
-        if (user != null && user.getRole() != null && user.getRole() == 1) {
-            effectiveEmpNo = user.getEmpNo();
+        if (user == null || user.isEmployeeScoped()) {
+            effectiveEmpNo = ownEmpNo(user);
         }
         List<TATimeAttendEntry> entries = attendanceService.searchAttendanceEntries(effectiveEmpNo, type, fromDate, toDate);
         List<Map<String, Object>> list = new ArrayList<>();
@@ -167,7 +174,7 @@ public class AttendanceController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date endDate,
             @AuthenticationPrincipal UserPrincipal user) {
-        String effectiveEmpNo = (user != null && user.getRole() != null && user.getRole() == 1) ? user.getEmpNo() : empNo;
+        String effectiveEmpNo = (user == null || user.isEmployeeScoped()) ? ownEmpNo(user) : empNo;
         return attendanceService.getAttendanceSummary(effectiveEmpNo, startDate, endDate);
     }
 

@@ -17,6 +17,19 @@ public class UserPrincipal implements UserDetails {
     private String status;
     private Collection<? extends GrantedAuthority> authorities;
 
+    /** True for ordinary employees, including accounts with a missing or unknown role (deny by default). */
+    public boolean isEmployeeScoped() {
+        return !isAdminRole() && !isManagerRole();
+    }
+
+    public boolean isAdminRole() {
+        return Integer.valueOf(2).equals(role);
+    }
+
+    public boolean isManagerRole() {
+        return Integer.valueOf(3).equals(role);
+    }
+
     public boolean canAccessEmployee(String employeeNumber) {
         return Integer.valueOf(2).equals(role) || Integer.valueOf(3).equals(role)
                 || (empNo != null && !empNo.isBlank() && empNo.equalsIgnoreCase(employeeNumber));
