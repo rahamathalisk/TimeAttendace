@@ -1,9 +1,11 @@
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, computed, signal, inject } from '@angular/core';
+import { Component, DOCUMENT, DestroyRef, OnInit, computed, signal, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Observable, Subscription, finalize, interval, tap } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ChartBar, SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
@@ -17,6 +19,8 @@ import {
   AttendanceReportType,
   AttendanceTransactionItem
 } from '../../core/models/models';
+
+const REPORT_REFRESH_MS = 30_000;
 
 @Component({
   selector: 'app-reports',
@@ -35,7 +39,9 @@ export class ReportsComponent implements OnInit {
   shifts = signal<Shift[]>([]);
   report = signal<AttendanceReport | null>(null);
   readonly selectedReportEmployeeId = signal<number | null>(null);
-  private queryVersion = 0;
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
+  private enquiry?: Subscription;
   transactionResults = signal<AttendanceTransactionItem[]>([]);
   readonly reportChart = computed<ChartBar[]>(() => {
     const total = this.report()?.totals;
@@ -56,7 +62,9 @@ export class ReportsComponent implements OnInit {
   });
   isLoading = signal<boolean>(false);
   isExporting = signal<boolean>(false);
-  errorMessage = signal<string>('');
+  private readonly enquiryError = signal('');
+  private readonly exportError = signal('');
+  readonly errorMessage = computed(() => this.enquiryError() || this.exportError());
 
   // Filters (Matching legacy time-attendance-enquiry.xhtml & dept-attendace-list.xhtml)
   selectedDeptCode: number | null = null;
@@ -93,6 +101,9 @@ export class ReportsComponent implements OnInit {
     }
     this.runEnquiry();
     this.loadFilters();
+    interval(REPORT_REFRESH_MS).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.document.visibilityState === 'visible') this.runEnquiry(true);
+    });
   }
 
   loadFilters(): void {
@@ -160,50 +171,50 @@ export class ReportsComponent implements OnInit {
 
   private datesValid(): boolean {
     if (!this.fromDate || !this.toDate || this.fromDate > this.toDate) {
-      this.errorMessage.set('Choose a valid start and end date.');
+      this.enquiryError.set('Choose a valid start and end date.');
       return false;
     }
     return true;
   }
 
-  runEnquiry(): void {
-    const version = ++this.queryVersion;
-    this.errorMessage.set('');
-    this.report.set(null);
-    this.transactionResults.set([]);
-    this.isLoading.set(false);
+  runEnquiry(background = false): void {
+    if (background) {
+      if (this.enquiry && !this.enquiry.closed) return;
+    } else {
+      this.enquiry?.unsubscribe();
+      this.enquiryError.set('');
+      this.exportError.set('');
+      this.report.set(null);
+      this.transactionResults.set([]);
+    }
     if (!this.datesValid()) return;
-    this.isLoading.set(true);
+    if (!background) this.isLoading.set(true);
+
     const reportType = this.reportType;
-    const failed = (err: { error?: { message?: string } }) => {
-      if (version !== this.queryVersion) return;
-      this.isLoading.set(false);
-      this.errorMessage.set(err.error?.message || 'Could not load attendance records.');
-    };
-    if (reportType) {
-      this.apiService.getAttendanceReport(reportType, this.filters()).subscribe({
-        next: report => {
-          if (version !== this.queryVersion) return;
+    const enquiry: Observable<unknown> = reportType
+      ? this.apiService.getAttendanceReport(reportType, this.filters()).pipe(
+        tap(report => {
           if (!report.employees.some(group => group.employee.id === this.selectedReportEmployeeId())) {
             this.selectedReportEmployeeId.set(report.employees[0]?.employee.id ?? null);
           }
           this.report.set(report);
-          this.isLoading.set(false);
-        },
-        error: failed
-      });
-    } else {
-      this.apiService.getTransactionEnquiry(this.filterType, this.selectedEmpNo || undefined,
+        })
+      )
+      : this.apiService.getTransactionEnquiry(this.filterType, this.selectedEmpNo || undefined,
         this.selectedDeptCode ?? undefined, this.fromDate, this.toDate, this.selectedLocCode ?? undefined,
-        this.selectedJrsrInd || undefined).subscribe({
-        next: results => {
-          if (version !== this.queryVersion) return;
-          this.transactionResults.set(results);
-          this.isLoading.set(false);
-        },
-        error: failed
-      });
-    }
+        this.selectedJrsrInd || undefined).pipe(tap(results => this.transactionResults.set(results)));
+
+    this.enquiry = enquiry.pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        if (!background) this.isLoading.set(false);
+      })
+    ).subscribe({
+      next: () => this.enquiryError.set(''),
+      error: (err: { error?: { message?: string } }) => {
+        if (!background) this.enquiryError.set(err.error?.message || 'Could not load attendance records.');
+      }
+    });
   }
 
   moveEmployeeTab(event: KeyboardEvent, index: number, employees: AttendanceReport['employees']): void {
@@ -258,7 +269,7 @@ export class ReportsComponent implements OnInit {
     const reportName = format === 'pdf' ? 'attendance' : `attendance_${type.toLowerCase()}`;
     const filename = `${reportName}_${this.fromDate}_${this.toDate}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
     this.isExporting.set(true);
-    this.errorMessage.set('');
+    this.exportError.set('');
     this.apiService.downloadAttendanceReport(type, this.filters(), format).subscribe({
       next: blob => {
         const url = URL.createObjectURL(blob);
@@ -271,7 +282,7 @@ export class ReportsComponent implements OnInit {
       },
       error: () => {
         this.isExporting.set(false);
-        this.errorMessage.set('Could not download the attendance report.');
+        this.exportError.set('Could not download the attendance report.');
       }
     });
   }
