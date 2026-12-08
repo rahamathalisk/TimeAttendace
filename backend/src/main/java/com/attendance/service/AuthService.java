@@ -6,7 +6,7 @@ import com.attendance.entity.TAEmployee;
 import com.attendance.repository.TAAppRegRepository;
 import com.attendance.repository.TAEmployeeRepository;
 import com.attendance.security.JwtTokenProvider;
-import com.attendance.security.LegacyPasswordEncoder;
+import com.attendance.security.PasswordHasher;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -29,7 +29,7 @@ public class AuthService {
     private TAEmployeeRepository employeeRepository;
 
     @Autowired
-    private LegacyPasswordEncoder passwordEncoder;
+    private PasswordHasher passwordEncoder;
 
     @Autowired
     private JwtTokenProvider tokenProvider;
@@ -44,8 +44,13 @@ public class AuthService {
         }
         TAAppReg account = appRegRepository.lockByUserId(request.getUserId().trim())
                 .orElseThrow(() -> new IllegalArgumentException("Invalid username or password"));
-        if (!passwordEncoder.matchesWithSalt(request.getPassword().trim(), account.getPassword(), account.getUserId())) {
+        if (!passwordEncoder.matches(request.getPassword().trim(), account.getPassword(), account.getUserId())) {
             throw new IllegalArgumentException("Invalid username or password");
+        }
+        if (passwordEncoder.needsUpgrade(account.getPassword()) && "A".equalsIgnoreCase(account.getStatus())) {
+            // Replace the legacy SHA-256 hash now that the plaintext is known to be correct.
+            account.setPassword(passwordEncoder.hash(request.getPassword().trim()));
+            appRegRepository.save(account);
         }
         JwtAuthResponse profile = profile(account);
         var issued = tokenProvider.generateToken(profile.getUserId(), profile.getEmpNo(), profile.getName(), profile.getRole());
@@ -145,7 +150,7 @@ public class AuthService {
         appReg.setStatus("A");
         appReg.setCntryCd(1);
         appReg.setCompCd(1);
-        appReg.setPassword(passwordEncoder.encodeWithSalt(req.getPassword().trim(), chosenUserId));
+        appReg.setPassword(passwordEncoder.hash(req.getPassword().trim()));
         appReg.setCreBy(adminUser);
         appReg.setCreDt(new Date());
         appRegRepository.save(appReg);
@@ -196,7 +201,7 @@ public class AuthService {
         if (!"A".equalsIgnoreCase(account.getStatus()) || !sessions.isActive(sessionId, account.getUserId())) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
         }
-        if (currentPassword == null || !passwordEncoder.matchesWithSalt(currentPassword.trim(),
+        if (currentPassword == null || !passwordEncoder.matches(currentPassword.trim(),
                 account.getPassword(), account.getUserId())) {
             throw new IllegalArgumentException("Current password is incorrect.");
         }
@@ -215,7 +220,7 @@ public class AuthService {
     }
 
     private void savePassword(TAAppReg account, String password, String updatedBy) {
-        account.setPassword(passwordEncoder.encodeWithSalt(password, account.getUserId()));
+        account.setPassword(passwordEncoder.hash(password));
         account.setUpdBy(updatedBy.substring(0, Math.min(updatedBy.length(), 30)));
         account.setUpdDt(new Date());
         appRegRepository.save(account);
