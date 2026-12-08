@@ -8,7 +8,7 @@
 }
 
 .dashboard-banner {
-  --section-art: url('/attendance-dashboard.jpg');
+  --section-art: url('../../../../public/attendance-dashboard.jpg');
   --header-art-surface: #102946;
   --header-art-width: clamp(8rem, 20vw, 16rem);
   --header-art-size: min(175%, 21rem) auto;

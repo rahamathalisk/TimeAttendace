@@ -43,11 +43,13 @@ class JwtAuthenticationFilterCookieTest {
 
     @Test
     void issuedCookieIsHttpOnlyAndCleared() {
-        AuthCookies cookies = new AuthCookies(true, "Lax");
+        AuthCookies cookies = new AuthCookies(true, "Lax", "/portal/");
         String issued = cookies.issue("jwt", System.currentTimeMillis() + 60_000);
         assertTrue(issued.contains("HttpOnly"));
         assertTrue(issued.contains("Secure"));
         assertTrue(issued.contains("SameSite=Lax"));
+        assertTrue(issued.contains("Path=/portal/"));
+        assertTrue(cookies.clear().contains("Path=/portal/"));
         assertTrue(cookies.clear().contains("Max-Age=0"));
     }
 }

@@ -47,7 +47,7 @@ export class AuthService {
         }
         this.scheduleAutoLogout(updated.sessionId);
         if (previous && previous.userId !== updated.userId) {
-          window.location.replace(this.isAdmin() ? '/dashboard' : '/leave');
+          window.location.replace(new URL(this.isAdmin() ? 'dashboard' : 'leave', document.baseURI).href);
         } else if (!previous || previous.role !== updated.role) {
           this.navigateToLanding();
         }
