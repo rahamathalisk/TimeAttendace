@@ -1,6 +1,7 @@
 package com.attendance.service;
 
 import com.attendance.entity.TALeaveApply;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -24,6 +25,9 @@ public class LeaveWorkflowService {
 
     private final JdbcTemplate jdbc;
     private final ManualAudit audit;
+
+    @Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
 
     public LeaveWorkflowService(JdbcTemplate jdbc, ManualAudit audit) {
         this.jdbc = jdbc;
@@ -80,7 +84,18 @@ public class LeaveWorkflowService {
     }
 
     public String lockEmployee(int employeeId) {
-        return jdbc.queryForList("SELECT EmpNo FROM ta_employee WHERE EmpSeq = ? FOR UPDATE",
+        if (legacyReadOnly) {
+            jdbc.update("""
+                    INSERT INTO ta_portal_leave_lock (EMP_SEQ)
+                    SELECT EmpSeq FROM ta_employee WHERE EmpSeq = ?
+                    ON DUPLICATE KEY UPDATE EMP_SEQ = ta_portal_leave_lock.EMP_SEQ
+                    """, employeeId);
+        }
+        String query = "SELECT EmpNo FROM ta_employee WHERE EmpSeq = ?";
+        if (!legacyReadOnly) {
+            query += " FOR UPDATE";
+        }
+        return jdbc.queryForList(query,
                 String.class, employeeId).stream().findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Employee was not found."));
     }

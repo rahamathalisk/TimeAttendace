@@ -5,6 +5,7 @@ import com.attendance.security.JwtAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -39,6 +40,9 @@ public class SecurityConfig {
     @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:4200}")
     private List<String> allowedOrigins;
 
+    @org.springframework.beans.factory.annotation.Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
+
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
@@ -70,8 +74,19 @@ public class SecurityConfig {
                     response.getWriter().write("{\"message\":\"Access denied: insufficient role privileges.\"}");
                 })
             )
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/login").permitAll()
+            .authorizeHttpRequests(auth -> {
+                if (legacyReadOnly) {
+                    auth.requestMatchers("/api/auth/register", "/api/auth/profile/password", "/api/auth/users/*/password").denyAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/auth/profile").denyAll()
+                        .requestMatchers(HttpMethod.POST, "/api/masters/holidays").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/masters/holidays/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/masters/holidays/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/masters/**", "/api/attendance/**").denyAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/masters/**", "/api/attendance/**").denyAll()
+                        .requestMatchers(HttpMethod.PATCH, "/api/masters/**", "/api/attendance/**").denyAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/masters/**", "/api/attendance/**").denyAll();
+                }
+                auth.requestMatchers("/api/auth/login").permitAll()
                 .requestMatchers("/api/auth/register", "/api/auth/validate-emp/**",
                         "/api/auth/users/*/password").hasRole("ADMIN")
                 .requestMatchers("/api/audit-logs").hasRole("ADMIN")
@@ -80,8 +95,8 @@ public class SecurityConfig {
                 .requestMatchers("/favicon.ico", "/favicon.png", "/app-icon.png").permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                .anyRequest().authenticated()
-            );
+                .anyRequest().authenticated();
+            });
 
         http.authenticationProvider(authenticationProvider());
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

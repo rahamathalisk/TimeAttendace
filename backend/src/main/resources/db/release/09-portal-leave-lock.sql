@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS ta_portal_leave_lock (
+    EMP_SEQ int NOT NULL,
+    PRIMARY KEY (EMP_SEQ)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

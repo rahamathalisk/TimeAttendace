@@ -1,0 +1,5 @@
+app:
+  legacy-read-only: true
+spring:
+  jpa:
+    mapping-resources: META-INF/shared-tadb.xml
