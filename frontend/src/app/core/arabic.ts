@@ -287,7 +287,6 @@
   "Time Attendance & Leave Management Portal": "بوابة الدوام وإدارة الإجازات",
   "Password changed. Sign in with your new password.": "تم تغيير كلمة المرور. سجّل الدخول بكلمة المرور الجديدة.",
   "User ID / Employee No": "معرّف المستخدم أو رقم الموظف",
-  "e.g. 999 or 101": "مثال: 999 أو 101",
   "Password": "كلمة المرور",
   "Signing In...": "جارٍ تسجيل الدخول…",
   "Sign In": "تسجيل الدخول",
