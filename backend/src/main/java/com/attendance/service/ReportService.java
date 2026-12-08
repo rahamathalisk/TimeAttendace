@@ -63,6 +63,7 @@ public class ReportService {
 
     private static final ReportLanguage ENGLISH = ReportLanguage.from("en");
     private static final ReportLanguage ARABIC = ReportLanguage.from("ar");
+    private static final float ATTENDANCE_ROW_PADDING = 1.5f;
 
     public byte[] generateLeavePrintPdf(Integer leaveAppId, UserPrincipal user) throws Exception {
         TALeaveApply app = leaveService.getLeaveApplication(leaveAppId, user);
@@ -75,9 +76,9 @@ public class ReportService {
         Document document = new Document(PageSize.A4, 36, 36, 36, 36);
         PdfWriter.getInstance(document, out);
         document.open();
-        addBilingualHeader(document, "LEAVE APPLICATION FORM", ARABIC.label("LEAVE APPLICATION FORM"),
+        addBilingualHeader(document, "LEAVE APPLICATION FORM",
                 "Doc No: " + app.getDocNo() + "  |  Date: " + date.format(app.getCreDt()),
-                ARABIC.label("Doc No:") + " " + app.getDocNo() + "  |  " + ARABIC.label("Date:") + " " + date.format(app.getCreDt()));
+                ARABIC.label("Doc No:") + " " + app.getDocNo() + "  |  " + ARABIC.label("Date:") + " " + date.format(app.getCreDt()), false);
 
         PdfPTable fields = new PdfPTable(new float[]{1.25f, 2.5f, 1.25f});
         fields.setWidthPercentage(100);
@@ -178,15 +179,16 @@ public class ReportService {
     public byte[] generateAttendancePdf(LiveAttendanceReport.Report report) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A4.rotate(), 28, 28, 24, 24);
-        PdfWriter.getInstance(document, out);
+        PdfWriter writer = PdfWriter.getInstance(document, out);
         document.open();
-        addBilingualHeader(document, "Time & Attendance", "الحضور والانصراف",
-                ARABIC.date(report.from()) + " - " + ARABIC.date(report.to()), null);
+        addBilingualHeader(document, "Time & Attendance",
+                ARABIC.date(report.from()) + " - " + ARABIC.date(report.to()), null, true);
         if (report.employees().isEmpty()) {
             String message = "No records match the selected period and filters.";
             reportParagraph(document, message, 11, false, ENGLISH);
             reportParagraph(document, ARABIC.label(message), 11, false, ARABIC);
         }
+        PdfPTable totals = bilingualTotals(report.totals());
         boolean firstEmployee = true;
         for (LiveAttendanceReport.EmployeeReport group : report.employees()) {
             var employee = group.employee();
@@ -217,19 +219,43 @@ public class ReportService {
                 for (int col = 0; col < values.length; col++) {
                     boolean emphasis = col == 10 && day.shortage() > 0;
                     Color ink = emphasis ? new Color(146, 55, 12) : new Color(31, 48, 62);
-                    PdfPCell cell = bilingualCell(values[col], 8, emphasis, ink, Element.ALIGN_CENTER);
+                    PdfPCell cell = bilingualCell(values[col], 8, emphasis, ink,
+                            col == 0 ? Element.ALIGN_LEFT : Element.ALIGN_CENTER);
                     cell.setPadding(4);
-                    cell.setPaddingTop(1.5f);
-                    cell.setPaddingBottom(1.5f);
+                    cell.setPaddingTop(ATTENDANCE_ROW_PADDING);
+                    cell.setPaddingBottom(ATTENDANCE_ROW_PADDING);
+                    cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
                     cell.setBorderColor(new Color(211, 224, 228));
                     table.addCell(cell);
                 }
             }
+            int days = group.days().size();
+            if (report.employees().size() == 1 && days >= 28 && days <= 31) {
+                fitMonthlyAttendanceRows(document, writer, table, totals, days);
+            }
             document.add(table);
         }
-        document.add(bilingualTotals(report.totals()));
+        document.add(totals);
         document.close();
         return out.toByteArray();
+    }
+
+    private static void fitMonthlyAttendanceRows(Document document, PdfWriter writer,
+            PdfPTable table, PdfPTable totals, int days) {
+        float width = document.right() - document.left();
+        table.setTotalWidth(width);
+        totals.setTotalWidth(width);
+        float available = writer.getVerticalPosition(true) - document.bottom()
+                - totals.getTotalHeight() - totals.spacingBefore() - 3;
+        float padding = ATTENDANCE_ROW_PADDING + (available - table.getTotalHeight()) / (2 * days);
+        padding = Math.max(0.75f, Math.min(4, padding));
+        for (int row = table.getHeaderRows(); row < table.size(); row++) {
+            for (PdfPCell cell : table.getRow(row).getCells()) {
+                cell.setPaddingTop(padding);
+                cell.setPaddingBottom(padding);
+            }
+        }
+        table.calculateHeights(true);
     }
 
     private static PdfPTable bilingualTotals(LiveAttendanceReport.Totals totals) {
@@ -355,40 +381,44 @@ public class ReportService {
                 + "  |  " + lang.label("Shortage") + " " + lang.shortage(totals.shortage());
     }
 
-    private void addBilingualHeader(Document document, String title, String titleArabic,
-            String subtitle, String subtitleArabic) throws Exception {
+    private void addBilingualHeader(Document document, String title, String subtitle,
+            String subtitleArabic, boolean compact) throws Exception {
         PdfPTable titles = new PdfPTable(1);
         titles.setWidthPercentage(100);
         String company = "UNION OF AUTOMOBILE AGENTS - KUWAIT";
-        PdfPCell companyCell = bilingualCell(paired(company, ARABIC.label(company)), 9, true,
-                new Color(30, 58, 138), Element.ALIGN_CENTER);
+        Color companyInk = new Color(30, 58, 138);
+        PdfPCell companyCell = compact ? inlineBilingualLabel(company, 9, companyInk, Element.ALIGN_CENTER)
+                : bilingualCell(paired(company, ARABIC.label(company)), 9, true, companyInk, Element.ALIGN_CENTER);
         companyCell.setBorder(Rectangle.NO_BORDER);
-        companyCell.setPaddingBottom(3);
+        companyCell.setPaddingBottom(compact ? 2 : 3);
         titles.addCell(companyCell);
-        PdfPCell heading = bilingualCell(paired(title, titleArabic), 15, true, Color.DARK_GRAY, Element.ALIGN_CENTER);
+        PdfPCell heading = compact ? inlineBilingualLabel(title, 14, Color.DARK_GRAY, Element.ALIGN_CENTER)
+                : bilingualCell(paired(title, ARABIC.label(title)), 15, true, Color.DARK_GRAY, Element.ALIGN_CENTER);
         heading.setBorder(Rectangle.NO_BORDER);
         titles.addCell(heading);
         PdfPCell dates = bilingualCell(paired(subtitle, subtitleArabic), 9, false, Color.GRAY, Element.ALIGN_CENTER);
         dates.setBorder(Rectangle.NO_BORDER);
-        dates.setPaddingTop(5);
+        dates.setPaddingTop(compact ? 3 : 5);
         titles.addCell(dates);
         PdfPTable headerTable = new PdfPTable(3);
         headerTable.setWidthPercentage(100);
         headerTable.setWidths(new float[]{1.6f, 6.8f, 1.6f});
         headerTable.setSpacingAfter(8);
 
+        int bottomPadding = compact ? 5 : 8;
         // Left Cell: Company Logo
         PdfPCell logoCell = new PdfPCell();
         logoCell.setBorder(Rectangle.BOTTOM);
         logoCell.setBorderColor(new Color(209, 213, 219));
         logoCell.setBorderWidthBottom(1f);
-        logoCell.setPaddingBottom(8);
+        logoCell.setPaddingBottom(bottomPadding);
         logoCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
         logoCell.setHorizontalAlignment(Element.ALIGN_LEFT);
 
         Image logoImg = loadCompanyLogo();
         if (logoImg != null) {
-            logoImg.scaleToFit(56, 56);
+            int logoSize = compact ? 40 : 56;
+            logoImg.scaleToFit(logoSize, logoSize);
             logoCell.addElement(logoImg);
         } else {
             logoCell.addElement(new Phrase(""));
@@ -400,7 +430,7 @@ public class ReportService {
         titleCell.setBorder(Rectangle.BOTTOM);
         titleCell.setBorderColor(new Color(209, 213, 219));
         titleCell.setBorderWidthBottom(1f);
-        titleCell.setPaddingBottom(8);
+        titleCell.setPaddingBottom(bottomPadding);
         titleCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
         titleCell.setHorizontalAlignment(Element.ALIGN_CENTER);
 
@@ -412,7 +442,7 @@ public class ReportService {
         rightCell.setBorder(Rectangle.BOTTOM);
         rightCell.setBorderColor(new Color(209, 213, 219));
         rightCell.setBorderWidthBottom(1f);
-        rightCell.setPaddingBottom(8);
+        rightCell.setPaddingBottom(bottomPadding);
         headerTable.addCell(rightCell);
 
         document.add(headerTable);

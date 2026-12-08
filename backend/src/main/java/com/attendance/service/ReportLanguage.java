@@ -27,6 +27,7 @@ record ReportLanguage(boolean arabic) {
     private static final Map<String, String> AR = Map.ofEntries(
             entry("UNION OF AUTOMOBILE AGENTS - KUWAIT", "اتحاد وكلاء السيارات - الكويت"),
             entry("LEAVE APPLICATION FORM", "نموذج طلب إجازة"),
+            entry("Time & Attendance", "الحضور والانصراف"),
             entry("Doc No:", "رقم المستند:"), entry("Date:", "التاريخ:"),
             entry("Employee No:", "رقم الموظف:"), entry("Employee Name:", "اسم الموظف:"),
             entry("Department:", "القسم:"), entry("Leave Type:", "نوع الإجازة:"), entry("Status:", "الحالة:"),
