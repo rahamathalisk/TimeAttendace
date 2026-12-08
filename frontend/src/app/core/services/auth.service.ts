@@ -14,11 +14,11 @@ export class AuthService {
 
   private currentUserSignal = signal<User | null>(this.loadUserFromStorage());
   public currentUser = computed(() => this.currentUserSignal());
-  private profilePhotoSignal = signal<{ token: string; photo: string | null } | null>(null);
+  private profilePhotoSignal = signal<{ sessionId: string; photo: string | null } | null>(null);
   readonly profilePhoto = computed(() => {
     const profile = this.profilePhotoSignal();
-    const token = this.currentUserSignal()?.token;
-    return profile && profile.token === token ? profile.photo : null;
+    const sessionId = this.currentUserSignal()?.sessionId;
+    return profile && profile.sessionId === sessionId ? profile.photo : null;
   });
   private profileVersion = 0;
   private tokenExpiryTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -29,8 +29,8 @@ export class AuthService {
     private router: Router
   ) {
     const initialUser = this.currentUserSignal();
-    if (initialUser?.token) {
-      this.scheduleAutoLogout(initialUser.token);
+    if (initialUser?.sessionId) {
+      this.scheduleAutoLogout(initialUser.sessionId);
       setTimeout(() => this.refreshSession(), 0);
     }
 
@@ -45,7 +45,7 @@ export class AuthService {
           void this.router.navigate(['/login'], { replaceUrl: true });
           return;
         }
-        this.scheduleAutoLogout(updated.token);
+        this.scheduleAutoLogout(updated.sessionId);
         if (previous && previous.userId !== updated.userId) {
           window.location.replace(this.isAdmin() ? '/dashboard' : '/leave');
         } else if (!previous || previous.role !== updated.role) {
@@ -70,7 +70,8 @@ export class AuthService {
           name: res.name,
           role: res.role,
           roleName: res.roleName,
-          token: res.accessToken
+          sessionId: res.sessionId,
+          expiresAt: res.expiresAtMs
         };
         this.saveUser(user);
       })
@@ -78,21 +79,21 @@ export class AuthService {
   }
 
   refreshSession(): void {
-    const token = this.getToken();
+    const token = this.getSessionId();
     if (!token || this.refreshingToken === token || !this.isAuthenticated()) return;
     const profileVersion = this.profileVersion;
     this.refreshingToken = token;
-    this.http.get<Omit<AuthResponse, 'accessToken'>>(`${this.baseUrl}/me`).pipe(
+    this.http.get<Omit<AuthResponse, 'accessToken' | 'sessionId' | 'expiresAtMs'>>(`${this.baseUrl}/me`).pipe(
       finalize(() => {
         if (this.refreshingToken === token) this.refreshingToken = null;
       })
     ).subscribe({
       next: res => {
         const current = this.currentUserSignal();
-        if (current?.token !== token || current.userId !== res.userId) return;
+        if (current?.sessionId !== token || current.userId !== res.userId) return;
         const { userId, empNo, role, roleName } = res;
         const name = this.profileVersion === profileVersion ? res.name : current.name;
-        const updated = { userId, empNo, name, role, roleName, token };
+        const updated = { ...current, userId, empNo, name, role, roleName };
         if (current.empNo !== empNo || current.name !== name || current.role !== role || current.roleName !== roleName) {
           this.saveUser(updated);
           if (current.role !== role) this.navigateToLanding();
@@ -103,12 +104,12 @@ export class AuthService {
   }
 
   getProfile(): Observable<UserProfile> {
-    const token = this.getToken();
+    const token = this.getSessionId();
     const version = this.profileVersion;
     return this.http.get<UserProfile>(`${this.baseUrl}/profile`).pipe(
       tap(profile => {
-        if (token && token === this.getToken() && version === this.profileVersion) {
-          this.profilePhotoSignal.set({ token, photo: profile.photo });
+        if (token && token === this.getSessionId() && version === this.profileVersion) {
+          this.profilePhotoSignal.set({ sessionId: token, photo: profile.photo });
         }
       })
     );
@@ -116,26 +117,26 @@ export class AuthService {
 
   updateProfile(details: { name: string; email: string; mobile: string; removePhoto: boolean },
                 photo: File | null): Observable<UserProfile> {
-    const token = this.getToken();
+    const token = this.getSessionId();
     const formData = new FormData();
     formData.append('details', new Blob([JSON.stringify(details)], { type: 'application/json' }));
     if (photo) formData.append('photo', photo);
     return this.http.put<UserProfile>(`${this.baseUrl}/profile`, formData).pipe(
       tap(profile => {
         const current = this.currentUserSignal();
-        if (!token || current?.token !== token) return;
+        if (!token || current?.sessionId !== token) return;
         this.profileVersion++;
-        this.profilePhotoSignal.set({ token, photo: profile.photo });
+        this.profilePhotoSignal.set({ sessionId: token, photo: profile.photo });
         if (current.name !== profile.name) this.saveUser({ ...current, name: profile.name });
       })
     );
   }
 
   changeOwnPassword(currentPassword: string, newPassword: string): Observable<void> {
-    const token = this.getToken();
+    const token = this.getSessionId();
     return this.http.put<void>(`${this.baseUrl}/profile/password`, { currentPassword, newPassword }).pipe(
       tap(() => {
-        if (!token || this.getToken() !== token) return;
+        if (!token || this.getSessionId() !== token) return;
         this.clearSession();
         void this.router.navigate(['/login'], { replaceUrl: true, state: { passwordChanged: true } });
       })
@@ -143,18 +144,16 @@ export class AuthService {
   }
 
   logout(): void {
-    const token = this.getToken();
-    if (token) {
-      this.http.post<void>(`${this.baseUrl}/logout`, {}, {
-        headers: { Authorization: `Bearer ${token}` }
-      }).subscribe({ error: () => { /* Local sign-out also works when the server is unreachable. */ } });
+    if (this.getSessionId()) {
+      this.http.post<void>(`${this.baseUrl}/logout`, {})
+        .subscribe({ error: () => { /* Local sign-out also works when the server is unreachable. */ } });
     }
     this.clearSession();
     void this.router.navigate(['/login'], { replaceUrl: true });
   }
 
   expireSession(token: string): void {
-    if (this.getToken() !== token) return;
+    if (this.getSessionId() !== token) return;
     this.clearSession();
     void this.router.navigate(['/login'], { replaceUrl: true });
   }
@@ -163,23 +162,23 @@ export class AuthService {
     void this.router.navigate([this.isAdmin() ? '/dashboard' : '/leave'], { replaceUrl: true });
   }
 
-  getToken(): string | null {
-    return this.currentUserSignal()?.token || null;
+  getSessionId(): string | null {
+    return this.currentUserSignal()?.sessionId || null;
   }
 
   isAuthenticated(): boolean {
-    const token = this.getToken();
-    if (!token) return false;
-    if (!this.isTokenExpired(token)) return true;
+    const sessionId = this.getSessionId();
+    if (!sessionId) return false;
+    if (!this.isSessionExpired(this.currentUserSignal())) return true;
     this.clearSession();
     return false;
   }
 
   private clearSession(): void {
-    const token = this.getToken();
+    const token = this.getSessionId();
     this.clearExpiryTimer();
     // A different tab may have signed in since this tab sent its last request.
-    if (!token || this.loadUserFromStorage()?.token === token) localStorage.removeItem(this.USER_KEY);
+    if (!token || this.loadUserFromStorage()?.sessionId === token) localStorage.removeItem(this.USER_KEY);
     this.currentUserSignal.set(null);
     this.profilePhotoSignal.set(null);
   }
@@ -221,8 +220,8 @@ export class AuthService {
   private saveUser(user: User): void {
     localStorage.setItem(this.USER_KEY, JSON.stringify(user));
     this.currentUserSignal.set(user);
-    if (user.token) {
-      this.scheduleAutoLogout(user.token);
+    if (user.sessionId) {
+      this.scheduleAutoLogout(user.sessionId);
     }
   }
 
@@ -231,7 +230,7 @@ export class AuthService {
       const data = localStorage.getItem(this.USER_KEY);
       if (!data) return null;
       const user: User = JSON.parse(data);
-      if (typeof user?.token !== 'string' || this.isTokenExpired(user.token)) {
+      if (typeof user?.sessionId !== 'string' || this.isSessionExpired(user)) {
         localStorage.removeItem(this.USER_KEY);
         return null;
       }
@@ -242,44 +241,22 @@ export class AuthService {
     }
   }
 
-  public isTokenExpired(token: string): boolean {
-    const expMs = this.getTokenExpirationMs(token);
-    if (expMs === null) {
-      return true;
-    }
-    return Date.now() >= expMs;
+  private isSessionExpired(user: User | null): boolean {
+    return !user || typeof user.expiresAt !== 'number' || Date.now() >= user.expiresAt;
   }
 
-  private getTokenExpirationMs(token: string): number | null {
-    try {
-      const parts = token.split('.');
-      if (parts.length !== 3) return null;
-      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-      const jsonPayload = decodeURIComponent(
-        atob(base64)
-          .split('')
-          .map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-          .join('')
-      );
-      const payload = JSON.parse(jsonPayload);
-      return typeof payload.exp === 'number' && Number.isFinite(payload.exp * 1000) ? payload.exp * 1000 : null;
-    } catch {
-      return null;
-    }
-  }
-
-  private scheduleAutoLogout(token: string): void {
+  private scheduleAutoLogout(sessionId: string): void {
     this.clearExpiryTimer();
-    const expMs = this.getTokenExpirationMs(token);
-    const delay = expMs === null ? 0 : expMs - Date.now();
+    const user = this.currentUserSignal();
+    const delay = user && user.sessionId === sessionId ? user.expiresAt - Date.now() : 0;
     if (delay <= 0) {
-      this.expireSession(token);
+      this.expireSession(sessionId);
       return;
     }
     this.tokenExpiryTimeout = setTimeout(() => {
-      if (this.getToken() !== token) return;
-      if (this.isTokenExpired(token)) this.expireSession(token);
-      else this.scheduleAutoLogout(token);
+      if (this.getSessionId() !== sessionId) return;
+      if (this.isSessionExpired(this.currentUserSignal())) this.expireSession(sessionId);
+      else this.scheduleAutoLogout(sessionId);
     }, Math.min(delay, 2147483647));
   }
 

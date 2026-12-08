@@ -36,8 +36,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
+        String jwt = getJwtFromRequest(request);
+        boolean fromCookie = false;
+        if (!StringUtils.hasText(jwt) && !request.getRequestURI().endsWith("/api/auth/login")) {
+            jwt = AuthCookies.read(request);
+            fromCookie = jwt != null;
+        }
+        // Cookies ride along on cross-site requests, so state-changing calls must prove they come from our script.
+        if (fromCookie && isStateChanging(request.getMethod())
+                && !"XMLHttpRequest".equals(request.getHeader("X-Requested-With"))) {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType("application/json");
+            response.getWriter().write("{\"message\":\"Missing request verification header.\"}");
+            return;
+        }
         try {
-            String jwt = getJwtFromRequest(request);
 
             if (StringUtils.hasText(jwt)) {
                 Claims claims = tokenProvider.getClaimsFromToken(jwt);
@@ -59,6 +72,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private static boolean isStateChanging(String method) {
+        return !("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method) || "OPTIONS".equalsIgnoreCase(method));
     }
 
     private String getJwtFromRequest(HttpServletRequest request) {

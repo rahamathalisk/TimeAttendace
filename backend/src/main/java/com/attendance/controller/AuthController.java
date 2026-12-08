@@ -1,6 +1,7 @@
 package com.attendance.controller;
 
 import com.attendance.dto.*;
+import com.attendance.security.AuthCookies;
 import com.attendance.security.JwtAuthenticationFilter;
 import com.attendance.security.LoginThrottle;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,6 +24,9 @@ public class AuthController {
     @Autowired
     private LoginThrottle loginThrottle;
 
+    @Autowired
+    private AuthCookies authCookies;
+
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest, HttpServletRequest http) {
         String address = http.getRemoteAddr();
@@ -34,7 +38,9 @@ public class AuthController {
         try {
             JwtAuthResponse response = authService.authenticate(loginRequest);
             loginThrottle.recordSuccess(userId, address);
-            return ResponseEntity.ok(response);
+            String cookie = authCookies.issue(response.getAccessToken(), response.getExpiresAtMs());
+            response.setAccessToken(null); // the token travels only in the HttpOnly cookie
+            return ResponseEntity.ok().header(authCookies.headerName(), cookie).body(response);
         } catch (IllegalArgumentException ex) {
             loginThrottle.recordFailure(userId, address);
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
@@ -102,6 +108,6 @@ public class AuthController {
     public ResponseEntity<Void> logout(@AuthenticationPrincipal UserPrincipal user,
             @RequestAttribute(JwtAuthenticationFilter.SESSION_ID_ATTRIBUTE) String sessionId) {
         authService.logout(user.getUserId(), sessionId);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.noContent().header(authCookies.headerName(), authCookies.clear()).build();
     }
 }

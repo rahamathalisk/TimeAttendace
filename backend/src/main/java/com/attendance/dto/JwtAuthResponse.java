@@ -8,6 +8,8 @@ public class JwtAuthResponse {
     private String name;
     private Integer role; // 2 = Admin, 3 = Manager, 1 = Employee
     private String roleName;
+    private String sessionId;
+    private Long expiresAtMs;
 
     public JwtAuthResponse() {}
 
@@ -78,5 +80,21 @@ public class JwtAuthResponse {
 
     public void setRoleName(String roleName) {
         this.roleName = roleName;
+    }
+
+    public String getSessionId() {
+        return sessionId;
+    }
+
+    public void setSessionId(String sessionId) {
+        this.sessionId = sessionId;
+    }
+
+    public Long getExpiresAtMs() {
+        return expiresAtMs;
+    }
+
+    public void setExpiresAtMs(Long expiresAtMs) {
+        this.expiresAtMs = expiresAtMs;
     }
 }

@@ -17,8 +17,11 @@ export interface AuditLogPage {
 }
 
 export interface AuthResponse {
-  accessToken: string;
-  tokenType: string;
+  /** Always null: the session token lives in an HttpOnly cookie that scripts cannot read. */
+  accessToken?: string | null;
+  tokenType?: string;
+  sessionId: string;
+  expiresAtMs: number;
   userId: string;
   empNo: string;
   name: string;
@@ -32,7 +35,9 @@ export interface User {
   name: string;
   role: number;
   roleName: string;
-  token: string;
+  /** Non-secret session identifier used to tell sessions apart across tabs. */
+  sessionId: string;
+  expiresAt: number;
 }
 
 export interface UserProfile {

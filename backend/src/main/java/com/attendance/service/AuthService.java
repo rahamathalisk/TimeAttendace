@@ -56,6 +56,8 @@ public class AuthService {
         var issued = tokenProvider.generateToken(profile.getUserId(), profile.getEmpNo(), profile.getName(), profile.getRole());
         sessions.create(issued.sessionId(), profile.getUserId(), issued.expiresAtMs());
         profile.setAccessToken(issued.value());
+        profile.setSessionId(issued.sessionId());
+        profile.setExpiresAtMs(issued.expiresAtMs());
         return profile;
     }
 
