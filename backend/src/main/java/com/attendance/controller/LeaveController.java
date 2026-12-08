@@ -274,6 +274,20 @@ public class LeaveController {
         return getActionLogs(leaveAppId, user);
     }
 
+    // Employee cancels their own pending application
+    @PostMapping("/{leaveAppId:\\d+}/cancel")
+    public ResponseEntity<?> cancelOwnLeave(
+            @PathVariable Integer leaveAppId,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        try {
+            return ResponseEntity.ok(leaveService.cancelOwnPending(leaveAppId, userPrincipal));
+        } catch (AccessDeniedException ex) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
     // Approve Leave Directly
     @PostMapping("/{leaveAppId:\\d+}/approve")
     public ResponseEntity<?> approveLeave(

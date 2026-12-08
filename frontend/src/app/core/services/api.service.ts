@@ -1,4 +1,5 @@
 import { LanguageService } from '../i18n';
+import { environment } from '../../../environments/environment';
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -49,7 +50,7 @@ interface LeaveWorkflowConfiguration {
   providedIn: 'root'
 })
 export class ApiService {
-  private readonly baseUrl = 'http://localhost:8080/api';
+  private readonly baseUrl = `${environment.apiUrl}/api`;
 
   constructor(private http: HttpClient, private readonly language: LanguageService) {}
 
@@ -287,6 +288,10 @@ export class ApiService {
   approveLeave(id: number, comments?: string): Observable<LeaveApply> {
     const params = comments ? new HttpParams().set('comments', comments) : undefined;
     return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${id}/approve`, {}, { params });
+  }
+
+  cancelOwnLeave(id: number): Observable<LeaveApply> {
+    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${id}/cancel`, {});
   }
 
   rejectLeave(id: number, comments: string): Observable<LeaveApply> {

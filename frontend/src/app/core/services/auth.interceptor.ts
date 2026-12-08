@@ -1,11 +1,12 @@
 import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import { environment } from '../../../environments/environment';
 import { inject } from '@angular/core';
 import { catchError, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
 export const authInterceptor: HttpInterceptorFn = (req, next) => {
   const authService = inject(AuthService);
-  const isApiRequest = req.url.startsWith('http://localhost:8080/api/');
+  const isApiRequest = req.url.startsWith(`${environment.apiUrl}/api/`);
   const isPublicAuthUrl = req.url.endsWith('/api/auth/login');
   if (!isApiRequest || isPublicAuthUrl) return next(req);
 

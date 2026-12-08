@@ -1,4 +1,5 @@
 import { Injectable, signal, computed } from '@angular/core';
+import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { finalize, Observable, tap } from 'rxjs';
@@ -8,7 +9,7 @@ import { AuthResponse, User, UserProfile } from '../models/models';
   providedIn: 'root'
 })
 export class AuthService {
-  private readonly baseUrl = 'http://localhost:8080/api/auth';
+  private readonly baseUrl = `${environment.apiUrl}/api/auth`;
   private readonly USER_KEY = 'attendance_current_user';
 
   private currentUserSignal = signal<User | null>(this.loadUserFromStorage());

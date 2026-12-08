@@ -325,6 +325,10 @@ public class LeaveService {
         if (toDate.before(fromDate)) {
             throw new RuntimeException("To Date cannot be earlier than From Date.");
         }
+        if (HolidayService.calendarDate(fromDate).getYear() != HolidayService.calendarDate(toDate).getYear()) {
+            throw new IllegalArgumentException(
+                    "A leave request cannot span two calendar years. Submit one request for each year.");
+        }
 
         // Recalculate totalDays on server to prevent negative or tampered values
         var from = HolidayService.calendarDate(fromDate);
@@ -382,7 +386,7 @@ public class LeaveService {
             }
         }
 
-        Integer maxDocNo = leaveApplyRepository.findMaxDocNo();
+        Integer maxDocNo = leaveApplyRepository.lockMaxDocNo();
         int docNo = (maxDocNo != null) ? maxDocNo + 1 : 1001;
 
         TALeaveApply app = new TALeaveApply();
@@ -424,6 +428,48 @@ public class LeaveService {
         leaveActionLogRepository.save(actionLog);
 
         return enrichLeaveApplication(savedApp);
+    }
+
+    // Employee withdraws their own request while it is still waiting for a decision
+    public TALeaveApply cancelOwnPending(Integer leaveAppId, UserPrincipal user) {
+        TALeaveApply found = leaveApplyRepository.findForDecision(leaveAppId)
+                .orElseThrow(() -> new IllegalArgumentException("Leave application not found with ID: " + leaveAppId));
+        if (user == null || user.getEmpNo() == null || !user.getEmpNo().equalsIgnoreCase(found.getEmpNo())) {
+            throw new AccessDeniedException("You can only cancel your own leave applications.");
+        }
+        workflow.lockEmployee(found.getEmpSeq());
+        // Re-read under the employee lock so a concurrent approval cannot be overwritten.
+        final TALeaveApply app = leaveApplyRepository.findForDecision(leaveAppId).orElseThrow();
+        if (!"PENDING".equalsIgnoreCase(app.getApprovalStatus())) {
+            throw new IllegalArgumentException("Only pending leave applications can be cancelled. Current status: " + app.getApprovalStatus());
+        }
+        workflow.cancelPending(leaveAppId, LeaveWorkflowService.Type.LEAVE);
+
+        int leaveYear = HolidayService.calendarDate(app.getFromDate()).getYear();
+        leaveBalanceRepository
+                .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(app.getEmpSeq(), app.getLeaveType().getLeaveTypeId(), leaveYear, "A")
+                .ifPresent(balance -> {
+                    BigDecimal pending = balance.getPendingDays().subtract(app.getTotalDays());
+                    balance.setPendingDays(pending.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : pending);
+                    balance.setUpdBy(user.getUsername());
+                    balance.setUpdDt(new Date());
+                    leaveBalanceRepository.save(balance);
+                });
+
+        app.setApprovalStatus("CANCELLED");
+        app.setUpdBy(user.getUsername());
+        app.setUpdDt(new Date());
+        TALeaveApply saved = leaveApplyRepository.save(app);
+
+        TALeaveActionLog actionLog = new TALeaveActionLog();
+        actionLog.setLeaveApply(saved);
+        actionLog.setActionType("CANCEL");
+        actionLog.setActionBy(user.getUsername());
+        actionLog.setActionByName(user.getName());
+        actionLog.setActionDate(new Date());
+        actionLog.setComments("Cancelled by the employee");
+        leaveActionLogRepository.save(actionLog);
+        return enrichLeaveApplication(saved);
     }
 
     // Process Leave Approval or Rejection

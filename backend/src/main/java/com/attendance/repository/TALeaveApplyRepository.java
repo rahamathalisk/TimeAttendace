@@ -30,6 +30,10 @@ public interface TALeaveApplyRepository extends JpaRepository<TALeaveApply, Inte
     @Query("SELECT MAX(a.docNo) FROM TALeaveApply a")
     Integer findMaxDocNo();
 
+    /** Locks the highest document row so concurrent submissions queue up instead of reusing a number. */
+    @Query(value = "SELECT DOCNO FROM ta_leave_apply ORDER BY DOCNO DESC LIMIT 1 FOR UPDATE", nativeQuery = true)
+    Integer lockMaxDocNo();
+
     @Query("SELECT a FROM TALeaveApply a WHERE " +
            "(:empNo IS NULL OR a.empNo = :empNo) AND " +
            "(:status IS NULL OR a.approvalStatus = :status) AND " +

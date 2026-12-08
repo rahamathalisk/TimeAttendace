@@ -113,9 +113,9 @@ export class LeaveComponent implements OnInit {
 
   getEffectiveEmpNo(): string {
     if (this.authService.isEmployee()) {
-      return this.authService.currentUser()?.empNo || '101';
+      return this.authService.currentUser()?.empNo || '';
     }
-    return this.selectedEmpNo || this.authService.currentUser()?.empNo || '101';
+    return this.selectedEmpNo || this.authService.currentUser()?.empNo || '';
   }
 
   ngOnInit(): void {
@@ -403,6 +403,26 @@ export class LeaveComponent implements OnInit {
       error: (err) => {
         this.errorMsg.set(err.error?.message || 'Failed to approve leave application.');
       }
+    });
+  }
+
+  async onCancelOwn(appId: number, docNo?: number): Promise<void> {
+    const confirmed = await this.dialogService.confirm({
+      title: 'Cancel Leave Request',
+      message: `Cancel leave request #${docNo || appId}? The days held for it will be released.`,
+      confirmText: 'Cancel Request',
+      variant: 'warning'
+    });
+    if (!confirmed) return;
+    this.apiService.cancelOwnLeave(appId).subscribe({
+      next: () => {
+        this.successMsg.set(`Leave #${docNo || appId} cancelled.`);
+        this.errorMsg.set('');
+        this.loadBalances();
+        this.loadApplications();
+        setTimeout(() => this.successMsg.set(''), 5000);
+      },
+      error: err => this.errorMsg.set(err.error?.message || 'Failed to cancel the leave application.')
     });
   }
 

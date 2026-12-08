@@ -81,6 +81,7 @@ public class MasterService {
     public void deleteCompany(Integer compCd) {
         var before = audit.before(COMPANY, compCd);
         companyRepository.deleteById(compCd);
+        companyRepository.flush();
         audit.deleted(COMPANY, before, compCd);
     }
 
@@ -113,6 +114,7 @@ public class MasterService {
     public void deleteDepartment(Integer deptCode) {
         var before = audit.before(DEPARTMENT, deptCode);
         departmentRepository.deleteById(deptCode);
+        departmentRepository.flush();
         audit.deleted(DEPARTMENT, before, deptCode);
     }
 
@@ -145,6 +147,7 @@ public class MasterService {
     public void deleteLocation(Integer locCode) {
         var before = audit.before(LOCATION, locCode);
         locationRepository.deleteById(locCode);
+        locationRepository.flush();
         audit.deleted(LOCATION, before, locCode);
     }
 
@@ -220,6 +223,7 @@ public class MasterService {
     public void deleteDeptLocation(Integer deptLocSeq) {
         var before = audit.before(DEPARTMENT_LOCATION, deptLocSeq);
         deptLocationRepository.deleteById(deptLocSeq);
+        deptLocationRepository.flush();
         audit.deleted(DEPARTMENT_LOCATION, before, deptLocSeq);
     }
 
@@ -281,6 +285,7 @@ public class MasterService {
     public void deleteOfficeLocPin(Integer id) {
         var before = audit.before(GPS_PIN, id);
         officeLocPinsRepository.deleteById(id);
+        officeLocPinsRepository.flush();
         audit.deleted(GPS_PIN, before, id);
     }
 
@@ -390,6 +395,7 @@ public class MasterService {
     public void deleteParameter(String recdId, String parmCd) {
         var before = audit.before(PARAMETER, 1, recdId, parmCd);
         parameterRepository.deleteById(new TAParameterId(1, recdId, parmCd));
+        parameterRepository.flush();
         audit.deleted(PARAMETER, before, 1, recdId, parmCd);
     }
 
@@ -515,7 +521,10 @@ public class MasterService {
 
     public void deleteEmployee(String empNo) {
         var before = audit.before(EMPLOYEE, empNo);
-        employeeRepository.findByEmpNo(empNo).ifPresent(employeeRepository::delete);
+        var employee = employeeRepository.findByEmpNo(empNo)
+                .orElseThrow(() -> new IllegalArgumentException("Employee " + empNo + " was not found."));
+        employeeRepository.delete(employee);
+        employeeRepository.flush();
         audit.deleted(EMPLOYEE, before, empNo);
     }
 
@@ -723,6 +732,7 @@ public class MasterService {
     public void deleteShift(Integer shiftId) {
         var before = audit.before(SHIFT, shiftId);
         shiftRepository.deleteById(shiftId);
+        shiftRepository.flush();
         audit.deleted(SHIFT, before, shiftId);
     }
 }

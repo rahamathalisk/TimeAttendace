@@ -136,6 +136,14 @@ public class LeaveWorkflowService {
                 """, applicationId, type.name(), step.number() + 1) == 0;
     }
 
+    // The caller holds the employee lock. Withdraws every unfinished step of a pending request.
+    public void cancelPending(int applicationId, Type type) {
+        jdbc.update("""
+                UPDATE ta_leave_workflow_step SET STEP_STATUS = 'SKIPPED'
+                WHERE LEAVE_APP_ID = ? AND WORKFLOW_TYPE = ? AND STEP_STATUS IN ('PENDING', 'WAITING')
+                """, applicationId, type.name());
+    }
+
     public List<TALeaveApply> assignedTo(List<TALeaveApply> pending, Type type, String userId) {
         if (pending.isEmpty()) return pending;
         Map<Integer, InboxStep> inbox = new HashMap<>();

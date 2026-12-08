@@ -195,7 +195,7 @@
           <input id="leave-balance-year" type="number" min="1900" max="9999" [ngModel]="selectedLeaveYear"
             (change)="changeBalanceYear($event)" />
         </div>
-        @if (authService.isAdmin()) {
+        @if (authService.isFullAdmin()) {
           <div class="balance-actions">
             <button type="button" class="btn btn-secondary" (click)="onRunMonthlyAccrual()" [disabled]="isAccruing()">
               <i class="pi pi-calendar-plus" aria-hidden="true"></i>
@@ -553,6 +553,10 @@
                         <button class="btn btn-sm btn-secondary" (click)="printLeaveSlip(app.leaveAppId!)" [title]="&quot;Print Official PDF Slip&quot; | tr">
                           <i class="pi pi-print text-primary"></i>
                           <span>{{ &quot;PDF Slip&quot; | tr }}</span>
+                        </button>
+                      } @else if (app.approvalStatus === 'PENDING' && app.empNo === authService.currentUser()?.empNo) {
+                        <button class="btn btn-sm btn-secondary" (click)="onCancelOwn(app.leaveAppId!, app.docNo)">
+                          <i class="pi pi-times"></i> {{ &quot;Cancel Request&quot; | tr }}
                         </button>
                       } @else {
                         <span class="text-muted">-</span>
