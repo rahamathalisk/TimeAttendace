@@ -37,8 +37,8 @@ export class ChangePasswordComponent {
       this.error.set('Enter your current password.');
       return;
     }
-    if (newPassword.trim().length < 6) {
-      this.error.set('New password must be at least 6 characters.');
+    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(newPassword.trim())) {
+      this.error.set('Password must be at least 8 characters and include a letter and a number.');
       return;
     }
     if (newPassword !== confirmation) {

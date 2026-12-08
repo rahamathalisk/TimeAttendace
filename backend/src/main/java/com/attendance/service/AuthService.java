@@ -7,6 +7,7 @@ import com.attendance.repository.TAAppRegRepository;
 import com.attendance.repository.TAEmployeeRepository;
 import com.attendance.security.JwtTokenProvider;
 import com.attendance.security.PasswordHasher;
+import com.attendance.security.PasswordPolicy;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -90,8 +91,8 @@ public class AuthService {
         if (req.getName() == null || req.getName().trim().isEmpty()) {
             throw new RuntimeException("Full Name is required");
         }
-        if (req.getPassword() == null || req.getPassword().trim().length() < 6) {
-            throw new RuntimeException("Password must be at least 6 characters");
+        if (!PasswordPolicy.isValid(req.getPassword())) {
+            throw new IllegalArgumentException(PasswordPolicy.MESSAGE);
         }
 
         String empNo = req.getEmpNo().trim();
@@ -215,8 +216,8 @@ public class AuthService {
     }
 
     private String validNewPassword(String password) {
-        if (password == null || password.trim().length() < 6) {
-            throw new IllegalArgumentException("New password must be at least 6 characters.");
+        if (!PasswordPolicy.isValid(password)) {
+            throw new IllegalArgumentException(PasswordPolicy.MESSAGE);
         }
         return password.trim();
     }

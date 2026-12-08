@@ -143,8 +143,8 @@ export class RolesComponent implements OnInit {
       this.modalError.set(mode === 'register' ? 'Enter the employee number and full name.' : 'Select a user.');
       return;
     }
-    if (password.trim().length < 6 || password !== confirmPassword) {
-      this.modalError.set('Enter matching passwords of at least 6 characters.');
+    if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(password.trim()) || password !== confirmPassword) {
+      this.modalError.set('Enter matching passwords of at least 8 characters with a letter and a number.');
       return;
     }
     this.isSaving.set(true);

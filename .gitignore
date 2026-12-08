@@ -3,6 +3,8 @@
 /*
 !/.gitignore
 !/.env.example
+!/.github/
+!/docker-compose.yml
 
 # ---------- Backend (Spring Boot) ----------
 !/backend/
@@ -10,6 +12,8 @@
 !/backend/pom.xml
 !/backend/src/
 !/backend/.env.example
+!/backend/Dockerfile
+!/backend/.dockerignore
 
 # ---------- Frontend (Angular) ----------
 !/frontend/
@@ -26,6 +30,9 @@
 !/frontend/.prettierrc
 !/frontend/.gitignore
 !/frontend/README.md
+!/frontend/Dockerfile
+!/frontend/nginx.conf
+!/frontend/.dockerignore
 
 # ---------- Never commit secrets & build output ----------
 *.env
