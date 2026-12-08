@@ -61,108 +61,108 @@ public class ReportService {
 
 
 
-    // Generate Leave Application PDF
-    public byte[] generateLeavePrintPdf(Integer leaveAppId, UserPrincipal user, String locale) throws Exception {
-        ReportLanguage lang = ReportLanguage.from(locale);
-        TALeaveApply app = leaveService.getLeaveApplication(leaveAppId, user);
-        Optional<TAEmployee> empOpt = masterService.getEmployeeByEmpNo(app.getEmpNo());
-        TAEmployee emp = empOpt.orElse(null);
+    private static final ReportLanguage ENGLISH = ReportLanguage.from("en");
+    private static final ReportLanguage ARABIC = ReportLanguage.from("ar");
 
+    public byte[] generateLeavePrintPdf(Integer leaveAppId, UserPrincipal user) throws Exception {
+        TALeaveApply app = leaveService.getLeaveApplication(leaveAppId, user);
+        TAEmployee employee = masterService.getEmployeeByEmpNo(app.getEmpNo()).orElse(null);
+        TADepartment department = employee == null || employee.getDeptCode() == null
+                ? null : departmentRepository.findById(employee.getDeptCode()).orElse(null);
+        TALeaveType leaveType = app.getLeaveType();
+        SimpleDateFormat date = new SimpleDateFormat("dd/MM/yyyy");
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         Document document = new Document(PageSize.A4, 36, 36, 36, 36);
         PdfWriter.getInstance(document, out);
-
         document.open();
+        addBilingualHeader(document, "LEAVE APPLICATION FORM", ARABIC.label("LEAVE APPLICATION FORM"),
+                "Doc No: " + app.getDocNo() + "  |  Date: " + date.format(app.getCreDt()),
+                ARABIC.label("Doc No:") + " " + app.getDocNo() + "  |  " + ARABIC.label("Date:") + " " + date.format(app.getCreDt()));
 
-        // Header with Company Logo & Title
-        String subTitle = lang.label("Doc No:") + " " + app.getDocNo() + "  |  " + lang.label("Date:") + " " + new SimpleDateFormat("dd/MM/yyyy").format(app.getCreDt());
-        addReportHeaderWithLogo(document, "LEAVE APPLICATION FORM", subTitle, lang);
-
-        // Employee Info Table
-        PdfPTable empTable = new PdfPTable(2);
-        empTable.setWidthPercentage(100);
-        lang.setTableDirection(empTable);
-        empTable.setSpacingAfter(15);
-
-        addTableCell(empTable, lang.label("Employee No:"), true, lang);
-        addTableCell(empTable, app.getEmpNo(), false, lang);
-        addTableCell(empTable, lang.label("Employee Name:"), true, lang);
-        addTableCell(empTable, emp != null ? emp.getEmpName() : lang.label("N/A"), false, lang);
-        addTableCell(empTable, lang.label("Department:"), true, lang);
-        addTableCell(empTable, (emp != null && emp.getDeptCode() != null) ? resolveDepartmentName(emp.getDeptCode()) : lang.label("N/A"), false, lang);
-        addTableCell(empTable, lang.label("Leave Type:"), true, lang);
-        addTableCell(empTable, lang.label(app.getLeaveType().getLeaveName()), false, lang);
-        addTableCell(empTable, lang.label("Status:"), true, lang);
-        addTableCell(empTable, lang.status(app.getApprovalStatus()), false, lang);
-
-        document.add(empTable);
-
-        // Leave Details Table
-        PdfPTable detailsTable = new PdfPTable(2);
-        detailsTable.setWidthPercentage(100);
-        lang.setTableDirection(detailsTable);
-        detailsTable.setSpacingAfter(15);
-
-        SimpleDateFormat df = new SimpleDateFormat("dd/MM/yyyy");
-        addTableCell(detailsTable, lang.label("From Date:"), true, lang);
-        addTableCell(detailsTable, df.format(app.getFromDate()), false, lang);
-        addTableCell(detailsTable, lang.label("To Date:"), true, lang);
-        addTableCell(detailsTable, df.format(app.getToDate()), false, lang);
-        addTableCell(detailsTable, lang.label("Total Days:"), true, lang);
-        addTableCell(detailsTable, app.getTotalDays() + " " + lang.label("Day(s)"), false, lang);
+        PdfPTable fields = new PdfPTable(new float[]{1.25f, 2.5f, 1.25f});
+        fields.setWidthPercentage(100);
+        addLeaveField(fields, "Employee No:", app.getEmpNo());
+        addLeaveField(fields, "Employee Name:", paired(employee == null ? app.getEmpName() : employee.getEmpName(),
+                employee == null ? null : employee.getArEmpName()));
+        addLeaveField(fields, "Department:", paired(department == null ? app.getDeptName() : department.getDeptName(),
+                department == null ? null : department.getDeptNameAr()));
+        addLeaveField(fields, "Leave Type:", leaveType == null ? "-" : paired(leaveType.getLeaveName(),
+                leaveType.getLeaveNameAr() == null || leaveType.getLeaveNameAr().isBlank()
+                        ? ARABIC.label(leaveType.getLeaveName()) : leaveType.getLeaveNameAr()));
+        addLeaveField(fields, "Status:", paired(app.getApprovalStatus(), ARABIC.status(app.getApprovalStatus())));
+        addLeaveField(fields, "From Date:", date.format(app.getFromDate()));
+        addLeaveField(fields, "To Date:", date.format(app.getToDate()));
+        addLeaveField(fields, "Total Days:", String.valueOf(app.getTotalDays()));
         if (app.getActualDays() != null) {
-            addTableCell(detailsTable, lang.label("Actual Days Used:"), true, lang);
-            addTableCell(detailsTable, app.getActualDays() + " " + lang.label("Day(s)"), false, lang);
+            addLeaveField(fields, "Actual Days Used:", app.getActualDays().toPlainString());
         }
         if (app.getResumptionDate() != null) {
-            addTableCell(detailsTable, lang.label("Duty Resumption Date:"), true, lang);
-            addTableCell(detailsTable, df.format(app.getResumptionDate()) + " (" + lang.label(app.getResumptionStatus() != null ? app.getResumptionStatus() : "NONE") + ")", false, lang);
+            String status = app.getResumptionStatus();
+            addLeaveField(fields, "Duty Resumption Date:", paired(date.format(app.getResumptionDate()),
+                    status == null ? null : paired(status, ARABIC.status(status))));
         }
-        addTableCell(detailsTable, lang.label("Half Day:"), true, lang);
-        addTableCell(detailsTable, "Y".equalsIgnoreCase(app.getIsHalfDay()) ? (lang.label("Yes") + " (" + lang.status(app.getHalfDayPeriod()) + ")") : lang.label("No"), false, lang);
-        addTableCell(detailsTable, lang.label("Reason:"), true, lang);
-        addTableCell(detailsTable, app.getReason() != null ? app.getReason() : "-", false, lang);
-        addTableCell(detailsTable, lang.label("Contact Phone:"), true, lang);
-        addTableCell(detailsTable, app.getContactPhone() != null ? app.getContactPhone() : "-", false, lang);
+        String halfDay = "Y".equalsIgnoreCase(app.getIsHalfDay()) ? "Yes" : "No";
+        String halfDayPeriod = "Yes".equals(halfDay) ? app.getHalfDayPeriod() : null;
+        addLeaveField(fields, "Half Day:", paired(halfDay, ARABIC.label(halfDay))
+                + (halfDayPeriod == null || halfDayPeriod.isBlank() ? "" : "\n" + paired(halfDayPeriod, ARABIC.status(halfDayPeriod))));
+        addLeaveField(fields, "Reason:", printableValue(app.getReason()));
+        addLeaveField(fields, "Contact Phone:", app.getContactPhone());
+        document.add(fields);
 
-        document.add(detailsTable);
-
-        // Approval Trail Table
-        lang.paragraph(document, lang.label("Approval Workflow History"), 12, true, Color.DARK_GRAY, 0, 8, true);
-
-        PdfPTable trailTable = new PdfPTable(4);
-        trailTable.setWidthPercentage(100);
-        lang.setTableDirection(trailTable);
-        trailTable.setWidths(lang.columnWidths(2f, 2f, 2f, 4f));
-        trailTable.setSpacingBefore(5);
-        trailTable.setSpacingAfter(25);
-
-        addHeaderCell(trailTable, lang.label("Date"), lang);
-        addHeaderCell(trailTable, lang.label("Action"), lang);
-        addHeaderCell(trailTable, lang.label("Performed By"), lang);
-        addHeaderCell(trailTable, lang.label("Comments"), lang);
-
-        List<TALeaveActionLog> logs = leaveService.getActionLogs(leaveAppId);
-        for (TALeaveActionLog log : logs) {
-            addTableCell(trailTable, new SimpleDateFormat("dd/MM/yyyy HH:mm").format(log.getActionDate()), false, lang);
-            addTableCell(trailTable, lang.leaveAction(log.getActionType()), false, lang);
-            addTableCell(trailTable, log.getActionByName() != null ? log.getActionByName() : log.getActionBy(), false, lang);
-            addTableCell(trailTable, lang.leaveComment(log.getActionType(), log.getComments()), false, lang);
+        PdfPTable signatures = new PdfPTable(3);
+        signatures.setWidthPercentage(100);
+        signatures.setSpacingBefore(18);
+        signatures.setKeepTogether(true);
+        for (String label : List.of("Employee Signature", "Manager Approval", "HR Stamp & Date")) {
+            PdfPCell cell = bilingualCell(paired(label, ARABIC.label(label)), 9, false, Color.DARK_GRAY, Element.ALIGN_CENTER);
+            cell.setPaddingTop(20);
+            cell.setPaddingBottom(8);
+            signatures.addCell(cell);
         }
-
-        document.add(trailTable);
-
-        // Signature Section
-        PdfPTable sigTable = new PdfPTable(3);
-        sigTable.setWidthPercentage(100);
-        lang.setTableDirection(sigTable);
-        addTableCell(sigTable, "\n\n___________________\n" + lang.label("Employee Signature"), false, lang);
-        addTableCell(sigTable, "\n\n___________________\n" + lang.label("Manager Approval"), false, lang);
-        addTableCell(sigTable, "\n\n___________________\n" + lang.label("HR Stamp & Date"), false, lang);
-        document.add(sigTable);
-
+        document.add(signatures);
         document.close();
         return out.toByteArray();
+    }
+
+    private static void addLeaveField(PdfPTable fields, String label, String value) {
+        Color labelColor = new Color(29, 73, 96);
+        PdfPCell english = bilingualCell(label, 9, true, labelColor, Element.ALIGN_LEFT);
+        PdfPCell data = bilingualCell(value == null || value.isBlank() ? "-" : value, 9, false, Color.DARK_GRAY, Element.ALIGN_CENTER);
+        PdfPCell arabic = bilingualCell(ARABIC.label(label), 9, true, labelColor, Element.ALIGN_RIGHT);
+        for (PdfPCell cell : List.of(english, data, arabic)) {
+            cell.setPadding(5);
+            cell.setBorderColor(new Color(211, 224, 228));
+            cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+            if (cell != data) cell.setBackgroundColor(new Color(242, 248, 250));
+            fields.addCell(cell);
+        }
+    }
+
+    private static PdfPCell bilingualCell(String text, int size, boolean bold, Color color, int alignment) {
+        PdfPCell cell;
+        if (text.contains("\n")) {
+            // Choose the direction per line so English dates and durations stay in order.
+            PdfPTable lines = new PdfPTable(1);
+            lines.setWidthPercentage(100);
+            for (String line : text.split("\n")) {
+                lines.addCell(ENGLISH.plainCell(line, size, bold, color, alignment));
+            }
+            cell = new PdfPCell(lines);
+        } else {
+            cell = ENGLISH.plainCell(text, size, bold, color, alignment);
+        }
+        cell.setBorder(Rectangle.BOX);
+        return cell;
+    }
+
+    private static String paired(String english, String arabic) {
+        if (english == null || english.isBlank()) return value(arabic);
+        if (arabic == null || arabic.isBlank() || english.equals(arabic)) return english;
+        return english + "\n" + arabic;
+    }
+
+    private static String printableValue(String text) {
+        return text == null ? "" : text.strip().replaceAll("\\s+", " ");
     }
 
     private static final String[] ATTENDANCE_COLUMNS = {
@@ -175,55 +175,97 @@ public class ReportService {
         return liveAttendance.generate(type, empNo, deptCode, locCode, grade, from, to);
     }
 
-    public byte[] generateAttendancePdf(LiveAttendanceReport.Report report, String locale) throws Exception {
-        ReportLanguage lang = ReportLanguage.from(locale);
+    public byte[] generateAttendancePdf(LiveAttendanceReport.Report report) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-        Document document = new Document(PageSize.A4.rotate(), 28, 28, 30, 30);
+        Document document = new Document(PageSize.A4.rotate(), 28, 28, 24, 24);
         PdfWriter.getInstance(document, out);
         document.open();
-        addReportHeaderWithLogo(document, reportTitle(report.type()),
-                period(report, lang), lang);
+        addBilingualHeader(document, "Time & Attendance", "الحضور والانصراف",
+                ARABIC.date(report.from()) + " - " + ARABIC.date(report.to()), null);
         if (report.employees().isEmpty()) {
-            reportParagraph(document, lang.label("No records match the selected period and filters."), 11, false, lang);
+            String message = "No records match the selected period and filters.";
+            reportParagraph(document, message, 11, false, ENGLISH);
+            reportParagraph(document, ARABIC.label(message), 11, false, ARABIC);
         }
+        boolean firstEmployee = true;
         for (LiveAttendanceReport.EmployeeReport group : report.employees()) {
             var employee = group.employee();
-            lang.paragraph(document, employee.number() + "  " + value(employee.name()),
-                    12, true, new Color(10, 68, 81), 12, 4, true);
-            reportParagraph(document, employeeContext(employee, lang), 9, false, lang);
-            reportParagraph(document, totalsLine(group.totals(), lang), 9, true, lang);
-            PdfPTable table = new PdfPTable(lang.arabic()
-                    ? lang.columnWidths(3.1f, 2.4f, 1.2f, 1.2f, 2.0f, 2.0f, 1.55f, 1.55f, 1.25f, 1.75f, 1.7f, 2.2f)
-                    : new float[]{2.2f, 2.6f, 1.6f, 1.6f, 2.4f, 2.4f, 1.55f, 1.55f, .8f, 1.55f, 2f, 2.1f});
+            PdfPTable heading = new PdfPTable(1);
+            heading.setWidthPercentage(100);
+            heading.setKeepTogether(true);
+            heading.setSpacingBefore(firstEmployee ? 0 : 12);
+            heading.addCell(ENGLISH.plainCell(employee.number() + "  " + value(employee.name()),
+                    12, true, new Color(10, 68, 81), Element.ALIGN_LEFT));
+            document.add(heading);
+            firstEmployee = false;
+            reportParagraph(document, employeeContext(employee), 9, false, ENGLISH);
+            PdfPTable table = new PdfPTable(new float[]{2.2f, 2.35f, 1.25f, 1.25f, 2.1f, 2.1f, 1.45f, 1.4f, 1.15f, 1.5f, 1.6f, 2.4f});
             table.setWidthPercentage(100);
-            lang.setTableDirection(table);
             table.setHeaderRows(1);
             for (String column : ATTENDANCE_COLUMNS) {
-                PdfPCell cell = lang.cell(lang.label(column), 8, true, Color.WHITE);
+                PdfPCell cell = bilingualCell(paired(column, ARABIC.label(column)), 8, true, Color.WHITE, Element.ALIGN_CENTER);
                 cell.setBackgroundColor(new Color(24, 91, 112));
                 cell.setBorderColor(new Color(211, 224, 228));
                 cell.setPadding(4);
-                cell.setNoWrap(!lang.arabic());
                 table.addCell(cell);
             }
             for (LiveAttendanceReport.Day day : group.days()) {
-                String[] values = attendanceCells(day, lang);
+                String[] values = attendanceCells(day, ENGLISH);
+                var dayOfWeek = day.date().getDayOfWeek();
+                values[0] = ARABIC.date(day.date()) + " "
+                        + dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, ENGLISH.locale());
                 for (int col = 0; col < values.length; col++) {
                     boolean emphasis = col == 10 && day.shortage() > 0;
                     Color ink = emphasis ? new Color(146, 55, 12) : new Color(31, 48, 62);
-                    PdfPCell cell = lang.cell(values[col], 8, emphasis, ink);
+                    PdfPCell cell = bilingualCell(values[col], 8, emphasis, ink, Element.ALIGN_CENTER);
                     cell.setPadding(4);
+                    cell.setPaddingTop(1.5f);
+                    cell.setPaddingBottom(1.5f);
                     cell.setBorderColor(new Color(211, 224, 228));
-                    if (col >= 6 && col <= 10 && !lang.arabic()) cell.setHorizontalAlignment(Element.ALIGN_RIGHT);
                     table.addCell(cell);
                 }
             }
             document.add(table);
         }
-        lang.paragraph(document, lang.label("Report totals") + "  |  " + totalsLine(report.totals(), lang),
-                10, true, new Color(31, 48, 62), 10, 0, true);
+        document.add(bilingualTotals(report.totals()));
         document.close();
         return out.toByteArray();
+    }
+
+    private static PdfPTable bilingualTotals(LiveAttendanceReport.Totals totals) {
+        String[] labels = {"Scheduled", "Attended", "Late", "Authorized", "Shortage"};
+        String[] values = {LiveAttendanceReport.hours(totals.scheduled()), LiveAttendanceReport.hours(totals.attended()),
+                LiveAttendanceReport.hours(totals.late()), LiveAttendanceReport.hours(totals.authorized()),
+                ENGLISH.shortage(totals.shortage())};
+        Color ink = new Color(31, 48, 62);
+        PdfPTable summary = new PdfPTable(labels.length);
+        summary.setWidthPercentage(100);
+        summary.setKeepTogether(true);
+        summary.setSpacingBefore(8);
+        PdfPCell heading = inlineBilingualLabel("Report totals", 9, ink, Element.ALIGN_LEFT);
+        heading.setColspan(labels.length);
+        heading.setPaddingBottom(4);
+        summary.addCell(heading);
+        for (int i = 0; i < labels.length; i++) {
+            PdfPTable metric = new PdfPTable(1);
+            PdfPCell caption = inlineBilingualLabel(labels[i], 8, ink, Element.ALIGN_CENTER);
+            caption.setPaddingBottom(2);
+            metric.addCell(caption);
+            metric.addCell(ENGLISH.plainCell(values[i], 8, true, ink, Element.ALIGN_CENTER));
+            PdfPCell cell = new PdfPCell(metric);
+            cell.setBackgroundColor(new Color(242, 248, 250));
+            cell.setBorderColor(new Color(211, 224, 228));
+            cell.setPadding(3);
+            summary.addCell(cell);
+        }
+        return summary;
+    }
+
+    private static PdfPCell inlineBilingualLabel(String label, int size, Color ink, int alignment) {
+        PdfPCell cell = ENGLISH.plainCell(label + " / " + ARABIC.label(label), size, true, ink, alignment);
+        cell.setRunDirection(PdfWriter.RUN_DIRECTION_LTR);
+        cell.setNoWrap(true);
+        return cell;
     }
 
     public byte[] exportAttendanceToExcel(LiveAttendanceReport.Report report, String locale) throws Exception {
@@ -298,8 +340,8 @@ public class ReportService {
         return first.equals(second) || second.isBlank() ? first : first.isBlank() ? second : first + " / " + second;
     }
 
-    private static String employeeContext(LiveAttendanceReport.Employee employee, ReportLanguage lang) {
-        return java.util.stream.Stream.of(employee.company(), employee.department(), employee.jobTitle(), lang.status(employee.grade()))
+    private static String employeeContext(LiveAttendanceReport.Employee employee) {
+        return java.util.stream.Stream.of(employee.jobTitle(), employee.department())
                 .filter(item -> item != null && !item.isBlank()).collect(java.util.stream.Collectors.joining("  |  "));
     }
 
@@ -313,12 +355,27 @@ public class ReportService {
                 + "  |  " + lang.label("Shortage") + " " + lang.shortage(totals.shortage());
     }
 
-    private void addReportHeaderWithLogo(Document document, String reportTitle, String subTitle, ReportLanguage lang) throws Exception {
+    private void addBilingualHeader(Document document, String title, String titleArabic,
+            String subtitle, String subtitleArabic) throws Exception {
+        PdfPTable titles = new PdfPTable(1);
+        titles.setWidthPercentage(100);
+        String company = "UNION OF AUTOMOBILE AGENTS - KUWAIT";
+        PdfPCell companyCell = bilingualCell(paired(company, ARABIC.label(company)), 9, true,
+                new Color(30, 58, 138), Element.ALIGN_CENTER);
+        companyCell.setBorder(Rectangle.NO_BORDER);
+        companyCell.setPaddingBottom(3);
+        titles.addCell(companyCell);
+        PdfPCell heading = bilingualCell(paired(title, titleArabic), 15, true, Color.DARK_GRAY, Element.ALIGN_CENTER);
+        heading.setBorder(Rectangle.NO_BORDER);
+        titles.addCell(heading);
+        PdfPCell dates = bilingualCell(paired(subtitle, subtitleArabic), 9, false, Color.GRAY, Element.ALIGN_CENTER);
+        dates.setBorder(Rectangle.NO_BORDER);
+        dates.setPaddingTop(5);
+        titles.addCell(dates);
         PdfPTable headerTable = new PdfPTable(3);
         headerTable.setWidthPercentage(100);
-        lang.setTableDirection(headerTable);
         headerTable.setWidths(new float[]{1.6f, 6.8f, 1.6f});
-        headerTable.setSpacingAfter(14);
+        headerTable.setSpacingAfter(8);
 
         // Left Cell: Company Logo
         PdfPCell logoCell = new PdfPCell();
@@ -347,18 +404,6 @@ public class ReportService {
         titleCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
         titleCell.setHorizontalAlignment(Element.ALIGN_CENTER);
 
-        PdfPTable titles = new PdfPTable(1);
-        titles.setWidthPercentage(100);
-        PdfPCell company = lang.plainCell(lang.label("UNION OF AUTOMOBILE AGENTS - KUWAIT"), 10, true,
-                new Color(30, 58, 138), Element.ALIGN_CENTER);
-        company.setPaddingBottom(3);
-        titles.addCell(company);
-        PdfPCell title = lang.plainCell(lang.label(reportTitle), 16, true, Color.DARK_GRAY, Element.ALIGN_CENTER);
-        title.setPaddingBottom(7);
-        titles.addCell(title);
-        if (subTitle != null && !subTitle.isEmpty()) {
-            titles.addCell(lang.plainCell(subTitle, 9, false, Color.GRAY, Element.ALIGN_CENTER));
-        }
         titleCell.addElement(titles);
         headerTable.addCell(titleCell);
 
@@ -398,19 +443,6 @@ public class ReportService {
             } catch (Exception ignored) {}
         }
         return null;
-    }
-
-    private void addTableCell(PdfPTable table, String text, boolean isBold, ReportLanguage lang) {
-        PdfPCell cell = lang.cell(text, 9, isBold, Color.BLACK);
-        cell.setPadding(5);
-        table.addCell(cell);
-    }
-
-    private void addHeaderCell(PdfPTable table, String text, ReportLanguage lang) {
-        PdfPCell cell = lang.cell(text, 9, true, Color.WHITE);
-        cell.setBackgroundColor(new Color(41, 128, 185));
-        cell.setPadding(6);
-        table.addCell(cell);
     }
 
     public List<Map<String, Object>> getAttendanceEnquiryList(String empNo, Integer deptCode,
@@ -543,12 +575,4 @@ public class ReportService {
         return result;
     }
 
-    private String resolveDepartmentName(Integer deptCode) {
-        if (deptCode == null) return "-";
-        return departmentRepository.findById(deptCode)
-                .map(TADepartment::getDeptName)
-                .filter(name -> name != null && !name.trim().isEmpty())
-                .orElse("Dept #" + deptCode);
-    }
 }
-

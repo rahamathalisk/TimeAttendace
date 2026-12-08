@@ -334,7 +334,7 @@ export class ApiService {
   }
 
   getLeavePrintPdf(id: number): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/leave/${id}/print`, { params: { lang: this.language.language() }, responseType: 'blob' });
+    return this.http.get(`${this.baseUrl}/leave/${id}/print`, { responseType: 'blob' });
   }
 
   // --- REPORTS & ENQUIRY ---
@@ -389,7 +389,7 @@ export class ApiService {
 
   downloadAttendanceReport(type: AttendanceReportType, filters: Record<string, string>, format: 'pdf' | 'excel'): Observable<Blob> {
     return this.http.get(`${this.baseUrl}/reports/attendance/${format}`, {
-      params: { ...filters, type, lang: this.language.language() }, responseType: 'blob'
+      params: format === 'pdf' ? filters : { ...filters, type, lang: this.language.language() }, responseType: 'blob'
     });
   }
 

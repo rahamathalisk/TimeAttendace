@@ -55,10 +55,9 @@ public class ReportController {
     // Leave Application Printout PDF
     @GetMapping("/leave/{leaveAppId}/print")
     public ResponseEntity<byte[]> printLeaveApplication(@PathVariable Integer leaveAppId,
-                                                       @RequestParam(defaultValue = "en") String lang,
                                                        @AuthenticationPrincipal UserPrincipal user) {
         try {
-            byte[] pdf = reportService.generateLeavePrintPdf(leaveAppId, user, lang);
+            byte[] pdf = reportService.generateLeavePrintPdf(leaveAppId, user);
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"Leave_Application_" + leaveAppId + ".pdf\"")
                     .contentType(MediaType.APPLICATION_PDF)
@@ -73,8 +72,6 @@ public class ReportController {
     // Attendance Landscape Report PDF
     @GetMapping({"/reports/attendance/pdf", "/reports/summary/pdf"})
     public ResponseEntity<byte[]> printAttendancePdf(
-            @RequestParam(defaultValue = "en") String lang,
-            @RequestParam(defaultValue = "DETAIL") LiveAttendanceReport.Type type,
             @RequestParam(required = false) String empNo,
             @RequestParam(required = false) Integer deptCode,
             @RequestParam(required = false) Integer locCode,
@@ -86,10 +83,10 @@ public class ReportController {
             @AuthenticationPrincipal UserPrincipal user) {
         try {
             String targetEmpNo = resolveEffectiveEmpNo(empNo, user);
-            var report = reportService.attendanceReport(type, targetEmpNo, deptCode, locCode, jrsrInd,
+            var report = reportService.attendanceReport(LiveAttendanceReport.Type.DETAIL, targetEmpNo, deptCode, locCode, jrsrInd,
                     startDate != null ? startDate : fromDate, endDate != null ? endDate : toDate);
-            byte[] pdf = reportService.generateAttendancePdf(report, lang);
-            String fileLabel = type.name() + "_" + report.from() + "_" + report.to();
+            byte[] pdf = reportService.generateAttendancePdf(report);
+            String fileLabel = report.from() + "_" + report.to();
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"Attendance_" + fileLabel + ".pdf\"")
                     .contentType(MediaType.APPLICATION_PDF)

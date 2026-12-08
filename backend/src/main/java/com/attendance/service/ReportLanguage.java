@@ -36,8 +36,6 @@ record ReportLanguage(boolean arabic) {
             entry("Reason:", "السبب:"), entry("Contact Phone:", "هاتف التواصل:"),
             entry("Day(s)", "يوم"), entry("Yes", "نعم"), entry("No", "لا"), entry("N/A", "غير متاح"),
             entry("AM", "صباحًا"), entry("PM", "مساءً"), entry("NONE", "لا يوجد"),
-            entry("Approval Workflow History", "سجل مسار الاعتماد"),
-            entry("Action", "الإجراء"), entry("Performed By", "بواسطة"), entry("Comments", "الملاحظات"),
             entry("Employee Signature", "توقيع الموظف"), entry("Manager Approval", "اعتماد المدير"),
             entry("HR Stamp & Date", "ختم الموارد البشرية والتاريخ"),
             entry("APPROVED", "معتمد"), entry("PENDING", "قيد الاعتماد"), entry("REJECTED", "مرفوض"),
@@ -91,44 +89,6 @@ record ReportLanguage(boolean arabic) {
         return arabic ? DISPLAY_DATE.format(date) : date.toString();
     }
 
-    String leaveAction(String action) {
-        if (action == null || arabic) return status(action);
-        return switch (action) {
-            case "SUBMIT" -> "Submitted";
-            case "APPROVE", "APPROVED" -> "Approved";
-            case "REJECT", "REJECTED" -> "Rejected";
-            case "STEP_APPROVE" -> "Level approved";
-            case "RESUMPTION_SUBMIT" -> "Resumption submitted";
-            case "RESUMPTION_STEP" -> "Resumption level approved";
-            case "RESUMPTION_APPROVE" -> "Resumption approved";
-            case "RESUMPTION_REJECT" -> "Resumption rejected";
-            default -> action;
-        };
-    }
-
-    String leaveComment(String action, String text) {
-        if (text == null) return "-";
-        if (!arabic || action == null) return text;
-        if (text.equals("Approved and forwarded to the next level.")) {
-            return "تم الاعتماد والإحالة إلى المستوى التالي.";
-        }
-        return switch (action) {
-            case "SUBMIT" -> replacePrefix(text, "Leave applied by ", "قدّم طلب الإجازة ");
-            case "APPROVE" -> replacePrefix(text, "APPROVE by ", "اعتمد الطلب ");
-            case "REJECT" -> replacePrefix(text, "REJECT by ", "رفض الطلب ");
-            case "RESUMPTION_SUBMIT" -> replacePrefix(text, "Resumption submitted for ", "تم إرسال طلب المباشرة ليوم ")
-                    .replace(". Remarks: ", ". الملاحظات: ")
-                    .replace(". الملاحظات: Duty resumed", ". الملاحظات: تمت مباشرة العمل");
-            case "RESUMPTION_APPROVE" -> replacePrefix(text, "APPROVE resumption by ", "اعتمد المباشرة ");
-            case "RESUMPTION_REJECT" -> replacePrefix(text, "REJECT resumption by ", "رفض المباشرة ");
-            default -> text;
-        };
-    }
-
-    private String replacePrefix(String text, String prefix, String replacement) {
-        return text.startsWith(prefix) ? replacement + text.substring(prefix.length()) : text;
-    }
-
     Locale locale() {
         return arabic ? Locale.forLanguageTag("ar-KW") : Locale.ENGLISH;
     }
@@ -136,21 +96,6 @@ record ReportLanguage(boolean arabic) {
     String shortage(int minutes) {
         String hours = LiveAttendanceReport.hours(minutes);
         return arabic ? hours.replace(":", " س ") + " د" : hours.replace(":", " h ") + " min";
-    }
-
-    void setTableDirection(PdfPTable table) {
-        if (arabic) table.setRunDirection(PdfWriter.RUN_DIRECTION_RTL);
-    }
-
-    float[] columnWidths(float... widths) {
-        if (arabic) {
-            for (int first = 0, last = widths.length - 1; first < last; first++, last--) {
-                float width = widths[first];
-                widths[first] = widths[last];
-                widths[last] = width;
-            }
-        }
-        return widths;
     }
 
     PdfPCell cell(String text, int size, boolean bold, Color color) {

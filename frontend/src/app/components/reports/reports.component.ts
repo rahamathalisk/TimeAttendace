@@ -255,7 +255,8 @@ export class ReportsComponent implements OnInit {
   exportReport(format: 'pdf' | 'excel'): void {
     const type = this.reportType;
     if (!type || !this.datesValid()) return;
-    const filename = `attendance_${type.toLowerCase()}_${this.fromDate}_${this.toDate}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
+    const reportName = format === 'pdf' ? 'attendance' : `attendance_${type.toLowerCase()}`;
+    const filename = `${reportName}_${this.fromDate}_${this.toDate}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
     this.isExporting.set(true);
     this.errorMessage.set('');
     this.apiService.downloadAttendanceReport(type, this.filters(), format).subscribe({

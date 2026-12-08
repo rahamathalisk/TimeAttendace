@@ -139,7 +139,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Set the From Date and To Date. If available, filter by department, location, level or employee.',
           'Choose Detail Report for daily attendance or Shortage Report for days with a shortage. Choose IN / OUT, Official / Outside Duties or Permissions to see those transaction records.',
           'Select Filter Records. Review the daily rows and totals. Shortage is shown in hours and minutes.',
-          'For Detail and Shortage reports, select Download PDF. Select Export Excel when it is available for your role.'
+          'Download PDF includes attendance detail and shortage in one bilingual report. Select Export Excel for the selected report type when it is available for your role.'
         ],
         note: 'Reports calculate from the available attendance and leave records when you open them. If results are missing, check the date range, filters and employee shift setup.'
       },
