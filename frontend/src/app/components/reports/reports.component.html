@@ -170,9 +170,8 @@
             @if (data.employees.length > 1) {
               <section class="report-employee-picker" aria-labelledby="report-employee-picker-title">
                 <h3 id="report-employee-picker-title">{{ 'Select an employee to view daily rows' | tr }}</h3>
-                <p id="report-employee-scope">{{ 'Downloads include all employees who match the report filters.' | tr }}</p>
                 <div class="report-employee-tabs" role="tablist" aria-orientation="vertical"
-                     aria-labelledby="report-employee-picker-title" aria-describedby="report-employee-scope">
+                     aria-labelledby="report-employee-picker-title">
                   @for (group of data.employees; track group.employee.id; let index = $index) {
                     @let selected = selectedReportEmployeeId() === group.employee.id;
                     <button type="button" role="tab" class="report-employee-tab"

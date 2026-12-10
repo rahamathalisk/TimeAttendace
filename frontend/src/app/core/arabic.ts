@@ -551,7 +551,6 @@
   "Shortage": "النقص",
   "Hours breakdown": "تفصيل الساعات",
   "Select an employee to view daily rows": "اختر موظفًا لعرض سجلاته اليومية",
-  "Downloads include all employees who match the report filters.": "تشمل الملفات المُنزّلة جميع الموظفين المطابقين لعوامل تصفية التقرير.",
   "Shift": "الوردية",
   "In": "الدخول",
   "Out": "الخروج",
