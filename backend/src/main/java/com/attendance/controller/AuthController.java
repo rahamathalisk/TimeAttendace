@@ -48,7 +48,7 @@ public class AuthController {
 
     @GetMapping("/capabilities")
     public Map<String, Boolean> capabilities() {
-        return Map.of("accountChanges", !legacyReadOnly);
+        return Map.of("accountChanges", !legacyReadOnly, "employeeMasterChanges", !legacyReadOnly);
     }
 
     @PostMapping("/password-otp/request")

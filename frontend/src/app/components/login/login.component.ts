@@ -38,7 +38,7 @@ export class LoginComponent implements OnInit {
     private location: Location,
     private changeDetector: ChangeDetectorRef
   ) {
-    this.authService.accountChangesAvailable().pipe(takeUntilDestroyed()).subscribe({
+    this.authService.getCapabilities().pipe(takeUntilDestroyed()).subscribe({
       next: capabilities => this.accountChanges.set(capabilities.accountChanges),
       error: () => this.accountChanges.set(false)
     });

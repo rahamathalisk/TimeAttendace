@@ -2,10 +2,12 @@ import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { anyToIso, toLocalIso } from '../../core/date/date-format';
-import { ChangeDetectorRef, Component, OnInit, signal, computed, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, signal, computed, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
 import { ApiService } from '../../core/services/api.service';
 import { DialogService } from '../../core/services/dialog.service';
 import {
@@ -41,6 +43,9 @@ const TYPE_HEADER_CODE = '999';
 })
 export class MastersComponent implements OnInit {
   private readonly language = inject(LanguageService);
+  private readonly authService = inject(AuthService);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly employeeMasterChanges = signal<boolean | null>(null);
   readonly maxEmployeePhotoBytes = 65_535;
   activeTab = signal<MasterTab>('employees');
   isLoading = signal<boolean>(false);
@@ -147,6 +152,10 @@ export class MastersComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
+    this.authService.getCapabilities().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: capabilities => this.employeeMasterChanges.set(capabilities.employeeMasterChanges === true),
+      error: () => this.employeeMasterChanges.set(false)
+    });
     this.route.queryParams.subscribe(params => {
       const tab = params['tab'] as MasterTab | undefined;
       if (tab && ['employees', 'departments', 'companies', 'locations', 'dept-locations', 'shifts', 'parameters', 'parameter-types', 'pins'].includes(tab)) {
@@ -320,6 +329,7 @@ export class MastersComponent implements OnInit {
   }
 
   openAddModal(): void {
+    if (this.activeTab() === 'employees' && !this.employeeMasterChanges()) return;
     this.isEditMode.set(false);
     this.saveError.clear();
     this.saveSuccess.set('');
@@ -423,7 +433,8 @@ export class MastersComponent implements OnInit {
     const tab = this.activeTab();
 
     if (tab === 'employees') {
-      this.modalTitle.set(this.language.message("Edit Employee {0}", item.empNo));
+      const title = this.employeeMasterChanges() ? "Edit Employee {0}" : "View Employee {0}";
+      this.modalTitle.set(this.language.message(title, item.empNo));
       this.newEmp = {
         ...item,
         compCode: item.compCode ?? item.compCd ?? 1,
@@ -498,6 +509,7 @@ export class MastersComponent implements OnInit {
     this.saveError.clear();
 
     if (tab === 'employees') {
+      if (!this.employeeMasterChanges()) return;
       // The list API can return empNo as a number; calling .trim() on that threw a
       // TypeError, which silently aborted Save with no message at all.
       this.newEmp.empNo = String(this.newEmp.empNo ?? '');
@@ -706,6 +718,7 @@ export class MastersComponent implements OnInit {
   }
 
   async deleteItem(tab: MasterTab, item: any): Promise<void> {
+    if (tab === 'employees' && !this.employeeMasterChanges()) return;
     let title = 'Delete Record';
     let confirmMsg = 'Are you sure you want to delete this record?';
     if (tab === 'employees') {

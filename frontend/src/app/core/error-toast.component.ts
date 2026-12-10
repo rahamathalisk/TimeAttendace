@@ -22,7 +22,7 @@ import { ErrorToastService } from './services/error-toast.service';
       position: fixed;
       z-index: 100001;
       inset-inline: 0;
-      inset-block-end: max(1rem, env(safe-area-inset-bottom));
+      inset-block-start: max(1rem, env(safe-area-inset-top));
       display: grid;
       justify-items: center;
       padding-inline: 1rem;

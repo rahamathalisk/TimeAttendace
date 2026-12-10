@@ -61,8 +61,8 @@ export class AuthService {
     }
   }
 
-  accountChangesAvailable(): Observable<{ accountChanges: boolean }> {
-    return this.http.get<{ accountChanges: boolean }>(this.baseUrl + "/capabilities");
+  getCapabilities(): Observable<{ accountChanges: boolean; employeeMasterChanges: boolean }> {
+    return this.http.get<{ accountChanges: boolean; employeeMasterChanges: boolean }>(this.baseUrl + '/capabilities');
   }
 
   login(userId: string, password: string): Observable<AuthResponse> {
