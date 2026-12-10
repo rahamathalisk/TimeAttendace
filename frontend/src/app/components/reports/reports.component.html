@@ -174,29 +174,23 @@
             <span class="shortage">{{ &quot;Shortage&quot; | tr }} <strong class="shortage-duration">{{ shortageDuration(data.totals.shortage) }}</strong></span>
           </div>
           @if (data.employees.length > 1) {
-            <div class="employee-report-tabs" role="tablist" [attr.aria-label]="&quot;Report employees&quot; | tr">
-              @for (group of data.employees; track group.employee.id; let i = $index) {
-                <button type="button" role="tab" [id]="'report-tab-' + group.employee.id"
-                  [attr.aria-selected]="selectedReportEmployeeId() === group.employee.id"
-                  [attr.tabindex]="selectedReportEmployeeId() === group.employee.id ? 0 : -1"
-                  [attr.aria-controls]="'report-employee-' + group.employee.id"
-                  (click)="selectedReportEmployeeId.set(group.employee.id)"
-                  (keydown)="moveEmployeeTab($event, i, data.employees)">
-                  <span>{{ group.employee.name }}</span>
-                  <small>#{{ group.employee.number }}</small>
-                </button>
-              }
+            <div class="report-employee-picker">
+              <div>
+                <label for="report-employee-select">{{ 'Employee shown below' | tr }}</label>
+                <select id="report-employee-select" aria-describedby="report-employee-scope"
+                        [ngModel]="selectedReportEmployeeId()" (ngModelChange)="selectedReportEmployeeId.set($event)">
+                  @for (group of data.employees; track group.employee.id) {
+                    <option [ngValue]="group.employee.id">{{ group.employee.name }} (#{{ group.employee.number }})</option>
+                  }
+                </select>
+              </div>
+              <p id="report-employee-scope">{{ 'Report totals and downloads include all employees who match the filters above.' | tr }}</p>
             </div>
           }
-          @for (group of data.employees; track group.employee.id) {
-            <section class="report-employee" [hidden]="selectedReportEmployeeId() !== group.employee.id"
-              [id]="'report-employee-' + group.employee.id"
-              [attr.role]="data.employees.length > 1 ? 'tabpanel' : null"
-              [attr.aria-labelledby]="data.employees.length > 1 ? 'report-tab-' + group.employee.id : null"
-              [attr.tabindex]="data.employees.length > 1 ? 0 : null">
-              @if (selectedReportEmployeeId() === group.employee.id) {
+          @if (selectedReportEmployee(); as group) {
+            <section class="report-employee" aria-labelledby="report-employee-heading">
               <header class="employee-details">
-                <h4>{{ group.employee.name }} <small>#{{ group.employee.number }}</small></h4>
+                <h4 id="report-employee-heading">{{ group.employee.name }} <small>#{{ group.employee.number }}</small></h4>
                 @if (employeeContext(group.employee); as details) {
                   <span>{{ details }}</span>
                 }
@@ -238,9 +232,8 @@
                   </tr></tfoot>
                 </table>
               </div>
-              }
             </section>
-          } @empty {
+          } @else {
             <p class="text-muted text-center" style="padding: 1rem;">{{ (data.type === 'SHORTAGE' ? 'No shortages match the selected filters.' : 'No attendance records match the selected filters.') | tr }}</p>
           }
         }
