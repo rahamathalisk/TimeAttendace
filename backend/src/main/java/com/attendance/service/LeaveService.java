@@ -11,13 +11,21 @@ import com.attendance.dto.LeaveBalanceRequest;
 import com.attendance.entity.*;
 import com.attendance.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.time.YearMonth;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -28,8 +36,8 @@ public class LeaveService {
     private ManualAudit audit;
 
     public static final BigDecimal KUWAIT_MAX_ACCUMULATION_DAYS = new BigDecimal("90.00");
-    public static final BigDecimal KUWAIT_MONTHLY_ACCRUAL_DAYS = new BigDecimal("2.50");
     private static final Pattern ACCRUAL_MONTH = Pattern.compile("(?!0000)[0-9]{4}-(0[1-9]|1[0-2])");
+    private static final ZoneId KUWAIT = ZoneId.of("Asia/Kuwait");
 
     @Autowired
     private TALeaveTypeRepository leaveTypeRepository;
@@ -56,10 +64,45 @@ public class LeaveService {
     @Autowired
     private HolidayService holidays;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+    @Value("${leave.accrual.monthly-cron:-}")
+    private String monthlyCron;
+    @Value("${leave.accrual.daily-cron:-}")
+    private String dailyCron;
+
+    public record AutomaticAccrualRun(Instant completedAt, String accrualMonth, int processedEmployees) {}
+    public record AccrualSchedule(String monthlyCron, String dailyCron, Instant nextRun, AutomaticAccrualRun lastRun) {}
+
     @Scheduled(cron = "${leave.accrual.monthly-cron:-}", zone = "Asia/Kuwait")
     @Scheduled(cron = "${leave.accrual.daily-cron:-}", zone = "Asia/Kuwait")
     public void scheduledMonthlyLeaveAccrual() {
-        runMonthlyLeaveAccrual("SYSTEM_AUTO", null);
+        var result = runMonthlyLeaveAccrual("SYSTEM_AUTO", null);
+        if (!Boolean.TRUE.equals(result.get("configurationRequired"))) {
+            jdbc.update("""
+                    INSERT INTO ta_leave_accrual_schedule (schedule_id, completed_at_utc, accrual_month, processed_employees)
+                    VALUES (1, UTC_TIMESTAMP(6), ?, ?) AS completed
+                    ON DUPLICATE KEY UPDATE completed_at_utc = completed.completed_at_utc,
+                        accrual_month = completed.accrual_month, processed_employees = completed.processed_employees
+                    """, result.get("accrualMonth"), result.get("processedEmployees"));
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public AccrualSchedule accrualSchedule() {
+        ZonedDateTime now = ZonedDateTime.now(KUWAIT);
+        Instant next = java.util.stream.Stream.of(monthlyCron, dailyCron)
+                .filter(cron -> !"-".equals(cron))
+                .map(cron -> CronExpression.parse(cron).next(now))
+                .filter(Objects::nonNull)
+                .map(ZonedDateTime::toInstant)
+                .min(Instant::compareTo).orElse(null);
+        var last = jdbc.query("""
+                SELECT completed_at_utc, accrual_month, processed_employees
+                FROM ta_leave_accrual_schedule WHERE schedule_id = 1
+                """, rs -> rs.next() ? new AutomaticAccrualRun(
+                rs.getObject(1, LocalDateTime.class).toInstant(ZoneOffset.UTC), rs.getString(2), rs.getInt(3)) : null);
+        return new AccrualSchedule(monthlyCron, dailyCron, next, last);
     }
 
     /**
@@ -100,13 +143,17 @@ public class LeaveService {
 
     /**
      * Kuwait Labour Law Monthly Leave Accrual:
-     * Automatically adds +2.5 days per month to each active employee's Annual Leave balance.
+     * Posts the configured monthly rate to eligible employees' Annual Leave balances.
      * Caps total usable accumulation at 90 days; any leave above 90 days is ignored from usable balance
      * and tracked in EXCESS_DAYS and ta_leave_accrual_log.
      */
     public Map<String, Object> runMonthlyLeaveAccrual(String username, String targetMonthOpt) {
+        YearMonth thisMonth = YearMonth.now(KUWAIT);
         YearMonth targetMonth = targetMonthOpt == null || targetMonthOpt.isBlank()
-                ? YearMonth.now() : parseAccrualMonth(targetMonthOpt.trim());
+                ? thisMonth : parseAccrualMonth(targetMonthOpt.trim());
+        if (targetMonth.isAfter(thisMonth)) {
+            throw new IllegalArgumentException("Choose the current month or a past month.");
+        }
         String currentMonth = targetMonth.toString();
         int currentYear = targetMonth.getYear();
 
@@ -119,6 +166,7 @@ public class LeaveService {
         }
 
         TALeaveType annualType = annualTypeOpt.get();
+        BigDecimal monthlyDays = annualType.getMonthlyAccrualDays();
         Set<Integer> creditedEmployees = leaveAccrualLogRepository
                 .findEmployeesCreditedForMonth(annualType.getLeaveTypeId(), currentMonth);
         List<TAEmployee> activeEmployees = employeeRepository.findByStatus("A");
@@ -126,8 +174,14 @@ public class LeaveService {
         int processedCount = 0;
         int cappedCount = 0;
         int skippedAlreadyAccrued = 0;
+        var firstDay = targetMonth.atDay(1);
+        var lastDay = targetMonth.atEndOfMonth();
 
         for (TAEmployee emp : activeEmployees) {
+            if ((emp.getDoj() != null && HolidayService.calendarDate(emp.getDoj()).isAfter(lastDay))
+                    || (emp.getTerminateDate() != null && HolidayService.calendarDate(emp.getTerminateDate()).isBefore(firstDay))) {
+                continue;
+            }
             if (creditedEmployees.contains(emp.getEmpSeq())) {
                 skippedAlreadyAccrued++;
                 continue;
@@ -141,9 +195,9 @@ public class LeaveService {
                 continue;
             }
 
-            BigDecimal balanceBefore = calculateAccumulatedPool(bal);
+            BigDecimal balanceBefore = bal.accumulatedDays();
             BigDecimal currentAccrued = bal.getAccruedDays() != null ? bal.getAccruedDays() : BigDecimal.ZERO;
-            bal.setAccruedDays(currentAccrued.add(KUWAIT_MONTHLY_ACCRUAL_DAYS));
+            bal.setAccruedDays(currentAccrued.add(monthlyDays));
             if (lastAccrualMonth == null || !ACCRUAL_MONTH.matcher(lastAccrualMonth).matches()
                     || lastAccrualMonth.compareTo(currentMonth) < 0) {
                 bal.setLastAccrualMonth(currentMonth);
@@ -151,7 +205,7 @@ public class LeaveService {
 
             // Enforce 90-day Kuwait Labour Law Cap
             BigDecimal ignoredAbove90 = enforceKuwait90DayCapOnBalance(bal);
-            BigDecimal daysCredited = KUWAIT_MONTHLY_ACCRUAL_DAYS.subtract(ignoredAbove90);
+            BigDecimal daysCredited = monthlyDays.subtract(ignoredAbove90);
             if (daysCredited.compareTo(BigDecimal.ZERO) < 0) {
                 daysCredited = BigDecimal.ZERO;
             }
@@ -159,7 +213,7 @@ public class LeaveService {
                 cappedCount++;
             }
 
-            BigDecimal balanceAfter = calculateAccumulatedPool(bal);
+            BigDecimal balanceAfter = bal.accumulatedDays();
             bal.setUpdBy(username);
             bal.setUpdDt(new Date());
             TALeaveBalance savedBal = leaveBalanceRepository.save(bal);
@@ -174,17 +228,17 @@ public class LeaveService {
             log.setLeaveYear(currentYear);
             log.setAccrualMonth(currentMonth);
             log.setAccrualType("MONTHLY_ACCRUAL");
-            log.setDaysAdded(KUWAIT_MONTHLY_ACCRUAL_DAYS);
+            log.setDaysAdded(monthlyDays);
             log.setDaysCredited(daysCredited);
             log.setDaysIgnoredAbove90(ignoredAbove90);
             log.setBalanceBefore(balanceBefore);
             log.setBalanceAfter(balanceAfter);
             log.setTotalExcessTracked(savedBal.getExcessDays());
             if (ignoredAbove90.compareTo(BigDecimal.ZERO) > 0) {
-                log.setRemarks("Monthly +2.5d accrual (" + currentMonth + "): " + daysCredited + "d credited, " +
+                log.setRemarks("Monthly accrual (" + currentMonth + "): " + daysCredited + "d credited, " +
                         ignoredAbove90 + "d ignored above 90-day Kuwait Labour Law limit.");
             } else {
-                log.setRemarks("Monthly +2.5d automatic accrual for " + currentMonth + " (Kuwait Labour Law).");
+                log.setRemarks("Monthly accrual for " + currentMonth + ": " + daysCredited + " days credited.");
             }
             log.setCreBy(username);
             log.setCreDt(new Date());
@@ -199,10 +253,28 @@ public class LeaveService {
         result.put("cappedAt90Count", cappedCount);
         result.put("skippedAlreadyAccrued", skippedAlreadyAccrued);
         result.put("message", processedCount > 0
-                ? ("Monthly accrual (+2.5 days) completed for " + processedCount + " employee(s) for " + currentMonth +
+                ? ("Monthly accrual (" + monthlyDays.stripTrailingZeros().toPlainString() + " days) completed for "
+                   + processedCount + " employee(s) for " + currentMonth +
                    (cappedCount > 0 ? " (" + cappedCount + " capped at 90 days; excess tracked)." : "."))
-                : ("All active employees have already received the +2.5 days accrual for " + currentMonth + "."));
+                : ("No new accrual credits were needed for " + currentMonth + "."));
         return result;
+    }
+
+    public BigDecimal updateAnnualAccrualRate(BigDecimal days) {
+        if (days == null || days.signum() <= 0 || days.compareTo(KUWAIT_MAX_ACCUMULATION_DAYS) > 0
+                || days.stripTrailingZeros().scale() > 2) {
+            throw new IllegalArgumentException("Enter monthly accrual days between 0.01 and 90 with up to two decimals.");
+        }
+        TALeaveType annual = leaveTypeRepository.findFirstByLeaveCodeIgnoreCaseAndStatusOrderByLeaveTypeIdAsc("ANNUAL", "A")
+                .orElseThrow(() -> new IllegalArgumentException("Configure an active annual leave type before running accrual."));
+        BigDecimal previous = annual.getMonthlyAccrualDays();
+        BigDecimal rate = days.setScale(2);
+        if (previous.compareTo(rate) != 0) {
+            annual.setMonthlyAccrualDays(rate);
+            audit.record("LEAVE_ACCRUAL_RATE", annual.getLeaveTypeId().toString(), "UPDATE",
+                    Map.of("monthlyAccrualDays", previous), Map.of("monthlyAccrualDays", rate), null);
+        }
+        return rate;
     }
 
     private YearMonth parseAccrualMonth(String value) {
@@ -214,20 +286,17 @@ public class LeaveService {
 
     /**
      * Enforces Kuwait Labour Law 90-day maximum leave accumulation on Annual Leave.
-     * Caps the net accumulated pool (opening + entitled + accrued - used) at 90.00 days
+     * Caps the earned annual pool (opening + accrued - used) at 90.00 days
      * so that pending requests or subsequent rejections never push usable balance above 90 days.
      */
     private BigDecimal enforceKuwait90DayCapOnBalance(TALeaveBalance bal) {
-        if (bal.getLeaveType() == null || !"ANNUAL".equalsIgnoreCase(bal.getLeaveType().getLeaveCode())) {
+        if (!bal.usesAnnualAccrual()) {
             return BigDecimal.ZERO;
         }
 
         BigDecimal opening = bal.getOpeningBalance() != null ? bal.getOpeningBalance() : BigDecimal.ZERO;
-        BigDecimal entitled = bal.getEntitledDays() != null ? bal.getEntitledDays() : BigDecimal.ZERO;
         BigDecimal accrued = bal.getAccruedDays() != null ? bal.getAccruedDays() : BigDecimal.ZERO;
-        BigDecimal used = bal.getUsedDays() != null ? bal.getUsedDays() : BigDecimal.ZERO;
-
-        BigDecimal rawAccumulated = opening.add(entitled).add(accrued).subtract(used);
+        BigDecimal rawAccumulated = bal.accumulatedDays();
         if (rawAccumulated.compareTo(KUWAIT_MAX_ACCUMULATION_DAYS) <= 0) {
             return BigDecimal.ZERO;
         }
@@ -235,23 +304,13 @@ public class LeaveService {
         BigDecimal excessNow = rawAccumulated.subtract(KUWAIT_MAX_ACCUMULATION_DAYS);
         BigDecimal remainingToTrim = excessNow;
 
-        // Trim from accruedDays first, then entitledDays, then openingBalance
+        // Trim earned days first, then opening balance.
         if (accrued.compareTo(remainingToTrim) >= 0) {
             bal.setAccruedDays(accrued.subtract(remainingToTrim));
             remainingToTrim = BigDecimal.ZERO;
         } else {
             remainingToTrim = remainingToTrim.subtract(accrued);
             bal.setAccruedDays(BigDecimal.ZERO);
-        }
-
-        if (remainingToTrim.compareTo(BigDecimal.ZERO) > 0) {
-            if (entitled.compareTo(remainingToTrim) >= 0) {
-                bal.setEntitledDays(entitled.subtract(remainingToTrim));
-                remainingToTrim = BigDecimal.ZERO;
-            } else {
-                remainingToTrim = remainingToTrim.subtract(entitled);
-                bal.setEntitledDays(BigDecimal.ZERO);
-            }
         }
 
         if (remainingToTrim.compareTo(BigDecimal.ZERO) > 0) {
@@ -265,14 +324,6 @@ public class LeaveService {
         BigDecimal prevExcess = bal.getExcessDays() != null ? bal.getExcessDays() : BigDecimal.ZERO;
         bal.setExcessDays(prevExcess.add(excessNow));
         return excessNow;
-    }
-
-    private BigDecimal calculateAccumulatedPool(TALeaveBalance bal) {
-        BigDecimal opening = bal.getOpeningBalance() != null ? bal.getOpeningBalance() : BigDecimal.ZERO;
-        BigDecimal entitled = bal.getEntitledDays() != null ? bal.getEntitledDays() : BigDecimal.ZERO;
-        BigDecimal accrued = bal.getAccruedDays() != null ? bal.getAccruedDays() : BigDecimal.ZERO;
-        BigDecimal used = bal.getUsedDays() != null ? bal.getUsedDays() : BigDecimal.ZERO;
-        return opening.add(entitled).add(accrued).subtract(used);
     }
 
     // Get Accrual & >90 Days Cap Logs
@@ -576,7 +627,7 @@ public class LeaveService {
                 });
 
         var before = audit.before(ManualAudit.RecordType.LEAVE_BALANCE, balance.getBalanceId());
-        BigDecimal balanceBefore = calculateAccumulatedPool(balance);
+        BigDecimal balanceBefore = balance.accumulatedDays();
 
         if (req.getOpeningBalance() != null) balance.setOpeningBalance(req.getOpeningBalance());
         if (req.getEntitledDays() != null) balance.setEntitledDays(req.getEntitledDays());
@@ -592,9 +643,9 @@ public class LeaveService {
             balance.setExcessDays(BigDecimal.ZERO);
         }
 
-        BigDecimal requestedNet = calculateAccumulatedPool(balance);
+        BigDecimal requestedNet = balance.accumulatedDays();
         BigDecimal ignoredAbove90 = enforceKuwait90DayCapOnBalance(balance);
-        BigDecimal balanceAfter = calculateAccumulatedPool(balance);
+        BigDecimal balanceAfter = balance.accumulatedDays();
 
         balance.setUpdBy(username);
         balance.setUpdDt(new Date());

@@ -12,6 +12,7 @@ import { ApiService } from '../../core/services/api.service';
 const TYPES: Record<string, string> = {
   ATTENDANCE_ADJUSTMENT: 'Attendance adjustment', COMPANY: 'Company', DEPARTMENT: 'Department',
   ATTENDANCE_OUTAGE: 'Attendance outage',
+  LEAVE_ACCRUAL_RATE: 'Leave accrual rate',
   DEPARTMENT_LOCATION: 'Department location', EMPLOYEE: 'Employee Master', GPS_PIN: 'GPS pin',
   HOLIDAY: 'Holiday', LEAVE_BALANCE: 'Leave balance', LEAVE_WORKFLOW: 'Leave approval hierarchy',
   LOCATION: 'Location', MOBILE_REGISTRATION: 'Mobile registration', PARAMETER: 'Parameter',

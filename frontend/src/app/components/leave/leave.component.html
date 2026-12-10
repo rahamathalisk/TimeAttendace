@@ -117,7 +117,7 @@
               <div class="breakdown-item">
                 <span class="item-label">
                   <i class="pi pi-bookmark text-muted"></i>
-                  <span>{{ &quot;Opening / Entitled&quot; | tr }}</span>
+                  <span>{{ (getLeaveCode(bal) === 'ANNUAL' ? 'Opening / Annual target' : 'Opening / Entitled') | tr }}</span>
                 </span>
                 <span class="item-value">{{ bal.entitledDays }} {{ &quot;Days&quot; | tr }}</span>
               </div>
@@ -154,9 +154,40 @@
     </div>
   }
 
-  <!-- TAB 2: LEAVE BALANCES, KUWAIT LABOUR LAW ACCRUAL (+2.5d/mo, 90d CAP) & INITIAL SETUP -->
+  <!-- TAB 2: LEAVE BALANCES, ACCRUAL & INITIAL SETUP -->
   @if (activeTab() === 'balance') {
     <div class="balance-tab-container">
+      @if (authService.isFullAdmin() && accrualSchedule(); as schedule) {
+        <section class="accrual-schedule" aria-labelledby="accrual-schedule-heading">
+          <div>
+            <h2 id="accrual-schedule-heading">{{ 'Automatic leave accrual' | tr }}</h2>
+            @if (schedule.monthlyCron === '0 15 0 1 * *' && schedule.dailyCron === '-') {
+              <small>{{ 'First day of each month at 00:15 Kuwait time' | tr }}</small>
+            } @else if (schedule.nextRun) {
+              <small>{{ 'Times shown in Kuwait time' | tr }}</small>
+            }
+          </div>
+          <dl>
+            <div>
+              <dt>{{ 'Last automatic run' | tr }}</dt>
+              @if (schedule.lastRun; as last) {
+                <dd><time [attr.datetime]="last.completedAt">{{ last.completedAt | date:'dd/MM/yyyy, HH:mm':'+0300' }}</time></dd>
+                <dd><bdi>{{ last.accrualMonth }}</bdi> · {{ 'Employees processed' | tr }} {{ last.processedEmployees }}</dd>
+              } @else {
+                <dd>{{ 'No automatic run recorded yet' | tr }}</dd>
+              }
+            </div>
+            <div>
+              <dt>{{ 'Next automatic run' | tr }}</dt>
+              @if (schedule.nextRun; as next) {
+                <dd><time [attr.datetime]="next">{{ next | date:'dd/MM/yyyy, HH:mm':'+0300' }}</time></dd>
+              } @else {
+                <dd>{{ 'Automatic accrual is disabled' | tr }}</dd>
+              }
+            </div>
+          </dl>
+        </section>
+      }
       <div class="balance-topbar">
         @if (authService.isAdmin()) {
           <div class="balance-employee">
@@ -182,7 +213,24 @@
         </div>
         @if (authService.isFullAdmin()) {
           <div class="balance-actions">
-            <button type="button" class="btn btn-secondary" (click)="onRunMonthlyAccrual()" [disabled]="isAccruing()">
+            @if (annualLeaveType(); as annualType) {
+              <div class="balance-accrual-rate">
+                <label for="leave-accrual-rate">{{ 'Monthly accrual (days)' | tr }}</label>
+                <div>
+                  <input id="leave-accrual-rate" type="number" min="0.01" max="90" step="0.01"
+                         [(ngModel)]="accrualRateDraft" [disabled]="isAccruing() || savingAccrualRate()" />
+                  <button type="button" class="btn btn-secondary"
+                          [disabled]="isAccruing() || savingAccrualRate() || accrualRateDraft === annualType.monthlyAccrualDays"
+                          (click)="saveAccrualRate()">{{ 'Save rate' | tr }}</button>
+                </div>
+              </div>
+            }
+            <div class="balance-accrual-month">
+              <label for="leave-accrual-month">{{ 'Accrual month' | tr }}</label>
+              <input id="leave-accrual-month" type="month" [max]="currentAccrualMonth" [(ngModel)]="accrualMonth"
+                     [disabled]="isAccruing()" />
+            </div>
+            <button type="button" class="btn btn-secondary" (click)="onRunMonthlyAccrual()" [disabled]="isAccruing() || savingAccrualRate()">
               <i class="pi pi-calendar-plus" aria-hidden="true"></i>
               <span>{{ (isAccruing() ? 'Running accrual…' : 'Run monthly accrual') | tr }}</span>
             </button>
@@ -214,7 +262,7 @@
                 <dd>{{ (bal.openingBalance | number:'1.0-2') ?? '0' }}</dd>
               </div>
               <div>
-                <dt>{{ &quot;Entitled&quot; | tr }}</dt>
+                <dt>{{ (getLeaveCode(bal) === 'ANNUAL' ? 'Annual target' : 'Entitled') | tr }}</dt>
                 <dd>{{ (bal.entitledDays | number:'1.0-2') ?? '0' }}</dd>
               </div>
               <div>
@@ -617,14 +665,14 @@
             </div>
 
             <div class="form-group">
-              <label>{{ &quot;Annual Entitled Days *&quot; | tr }}</label>
+              <label>{{ (isAnnualBalanceForm() ? 'Annual target (reference only)' : 'Annual Entitled Days *') | tr }}</label>
               <input type="number" step="0.5" [(ngModel)]="balanceForm.entitledDays" />
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
-              <label>{{ &quot;Monthly Accrued Days (+2.5d / Month)&quot; | tr }}</label>
+              <label>{{ 'Accrued days' | tr }}</label>
               <input type="number" step="0.5" [(ngModel)]="balanceForm.accruedDays" />
             </div>
 

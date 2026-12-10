@@ -3,7 +3,7 @@ import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { toLocalIso } from '../../core/date/date-format';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -15,6 +15,7 @@ import {
   LeaveBalance,
   LeaveBalanceRequest,
   LeaveAccrualLog,
+  LeaveAccrualSchedule,
   LeaveApply,
   LeaveResumptionRequest,
   Employee
@@ -32,13 +33,23 @@ type LeaveTab = 'apply' | 'balance' | 'approve' | 'history';
 export class LeaveComponent implements OnInit {
   readonly language = inject(LanguageService);
   readonly today = new Date();
+  readonly currentAccrualMonth = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kuwait', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(this.today).slice(0, 7);
+  accrualMonth = this.currentAccrualMonth;
   activeTab = signal<LeaveTab>('apply');
   isLoading = signal<boolean>(false);
   isAccruing = signal(false);
+  savingAccrualRate = signal(false);
+  accrualRateDraft: number | null = null;
+  accrualSchedule = signal<LeaveAccrualSchedule | null>(null);
   successMsg = signal<string>('');
   private readonly errorMsg = createErrorToast();
 
   leaveTypes = signal<LeaveType[]>([]);
+  annualLeaveType = computed(() => this.leaveTypes()
+    .filter(type => type.leaveCode.toUpperCase() === 'ANNUAL')
+    .sort((first, second) => first.leaveTypeId - second.leaveTypeId)[0]);
   private readonly leaveTypeCatalogLoaded = signal(false);
   holidayDates = signal<ReadonlySet<string> | null>(null);
   balances = signal<LeaveBalance[]>([]);
@@ -65,7 +76,7 @@ export class LeaveComponent implements OnInit {
     leaveYear: new Date().getFullYear(),
     openingBalance: 0,
     entitledDays: 30,
-    accruedDays: 2.5,
+    accruedDays: 0,
     usedDays: 0,
     setupType: 'INITIAL_SETUP',
     remarks: 'Initial employee leave balance setup (Kuwait Labour Law)'
@@ -138,7 +149,8 @@ export class LeaveComponent implements OnInit {
             this.pendingOpenInitialModal = true;
           }
         } else if (actionParam === 'monthly-accrual') {
-          this.onRunMonthlyAccrual();
+          this.setTab('balance');
+          setTimeout(() => document.getElementById('leave-accrual-month')?.focus());
         }
       }
     });
@@ -160,6 +172,12 @@ export class LeaveComponent implements OnInit {
     } else if (tab === 'balance') {
       this.loadBalances();
       this.loadApplications();
+      if (this.authService.isFullAdmin()) {
+        this.apiService.getLeaveAccrualSchedule().subscribe({
+          next: schedule => this.accrualSchedule.set(schedule),
+          error: () => this.errorMsg.show('Could not load the accrual schedule.')
+        });
+      }
     } else if (tab === 'apply') {
       this.loadHolidayDates();
       this.loadBalances();
@@ -172,6 +190,7 @@ export class LeaveComponent implements OnInit {
     this.apiService.getLeaveTypes().subscribe({
       next: (types) => {
         this.leaveTypes.set(types);
+        this.accrualRateDraft = this.annualLeaveType()?.monthlyAccrualDays ?? null;
         if (types.length > 0 && !this.selectedLeaveTypeId) {
           this.selectedLeaveTypeId = types[0].leaveTypeId;
         }
@@ -468,7 +487,7 @@ export class LeaveComponent implements OnInit {
       leaveYear: this.selectedLeaveYear,
       openingBalance: existingAnnual ? existingAnnual.openingBalance : 0,
       entitledDays: existingAnnual ? existingAnnual.entitledDays : 30,
-      accruedDays: existingAnnual ? existingAnnual.accruedDays : 2.5,
+      accruedDays: existingAnnual ? existingAnnual.accruedDays : 0,
       usedDays: existingAnnual ? existingAnnual.usedDays : 0,
       setupType: mode,
       remarks: mode === 'INITIAL_SETUP'
@@ -484,16 +503,20 @@ export class LeaveComponent implements OnInit {
 
   getModalRawLeave(): number {
     const open = Number(this.balanceForm.openingBalance || 0);
-    const ent = Number(this.balanceForm.entitledDays || 0);
+    const ent = this.isAnnualBalanceForm() ? 0 : Number(this.balanceForm.entitledDays || 0);
     const acc = Number(this.balanceForm.accruedDays || 0);
     const used = Number(this.balanceForm.usedDays || 0);
     return Math.round((open + ent + acc - used) * 100) / 100;
   }
 
+  isAnnualBalanceForm(): boolean {
+    const selectedType = this.leaveTypes().find(t => t.leaveTypeId === Number(this.balanceForm.leaveTypeId));
+    return !selectedType || selectedType.leaveCode.toUpperCase() === 'ANNUAL';
+  }
+
   getModalUsableLeave(): number {
     const raw = this.getModalRawLeave();
-    const selectedType = this.leaveTypes().find(t => t.leaveTypeId === Number(this.balanceForm.leaveTypeId));
-    if (!selectedType || selectedType.leaveCode === 'ANNUAL') {
+    if (this.isAnnualBalanceForm()) {
       return Math.min(90, Math.max(0, raw));
     }
     return Math.max(0, raw);
@@ -501,8 +524,7 @@ export class LeaveComponent implements OnInit {
 
   getModalIgnoredAbove90(): number {
     const raw = this.getModalRawLeave();
-    const selectedType = this.leaveTypes().find(t => t.leaveTypeId === Number(this.balanceForm.leaveTypeId));
-    if (!selectedType || selectedType.leaveCode === 'ANNUAL') {
+    if (this.isAnnualBalanceForm()) {
       return raw > 90 ? Math.round((raw - 90) * 100) / 100 : 0;
     }
     return 0;
@@ -530,22 +552,53 @@ export class LeaveComponent implements OnInit {
     });
   }
 
+  saveAccrualRate(): void {
+    const rate = this.accrualRateDraft;
+    if (this.savingAccrualRate() || this.isAccruing() || !this.authService.isFullAdmin()) return;
+    if (rate === null || rate < 0.01 || rate > 90 || Number(rate.toFixed(2)) !== rate) {
+      this.errorMsg.show('Enter monthly accrual days between 0.01 and 90 with up to two decimals.');
+      return;
+    }
+    const annualId = this.annualLeaveType()?.leaveTypeId;
+    this.savingAccrualRate.set(true);
+    this.errorMsg.clear();
+    this.successMsg.set('');
+    this.apiService.updateAnnualAccrualRate(rate).subscribe({
+      next: result => {
+        this.savingAccrualRate.set(false);
+        this.accrualRateDraft = result.monthlyAccrualDays;
+        this.leaveTypes.update(types => types.map(type => type.leaveTypeId === annualId
+          ? { ...type, monthlyAccrualDays: result.monthlyAccrualDays } : type));
+        this.successMsg.set('Monthly accrual rate saved.');
+      },
+      error: error => {
+        this.savingAccrualRate.set(false);
+        this.errorMsg.show(error.error?.message || 'Could not save the monthly accrual rate.');
+      }
+    });
+  }
+
   async onRunMonthlyAccrual(): Promise<void> {
-    if (this.isAccruing()) return;
+    if (this.isAccruing() || this.savingAccrualRate() || !this.authService.isFullAdmin()) return;
+    const month = this.accrualMonth;
+    if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month) || month > this.currentAccrualMonth) {
+      this.errorMsg.show('Choose the current month or a past month.');
+      return;
+    }
     const confirmed = await this.dialogService.confirm({
       title: 'Run Monthly Leave Accrual',
-      message: 'Apply this month’s leave accrual to eligible employees?',
+      message: this.language.message('Post Annual Leave accrual for {0} to eligible employees?', month),
       confirmText: 'Run Accrual',
       variant: 'warning'
     });
-    if (!confirmed || this.isAccruing()) return;
+    if (!confirmed || this.isAccruing() || this.savingAccrualRate()) return;
     this.isAccruing.set(true);
     this.successMsg.set('');
     this.errorMsg.clear();
-    this.apiService.runMonthlyLeaveAccrual().subscribe({
+    this.apiService.runMonthlyLeaveAccrual(month).subscribe({
       next: (res) => {
         this.isAccruing.set(false);
-        this.successMsg.set(res?.message || 'Monthly accrual (+2.5 days) executed per Kuwait Labour Law!');
+        this.successMsg.set(res?.message || 'Monthly accrual completed.');
         this.errorMsg.clear();
         this.loadBalances();
         setTimeout(() => this.successMsg.set(''), 6000);

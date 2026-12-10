@@ -19,6 +19,7 @@ import {
   LeaveBalance,
   LeaveBalanceRequest,
   LeaveAccrualLog,
+  LeaveAccrualSchedule,
   LeaveResumptionRequest,
   LeaveApply,
   LeaveActionLog,
@@ -326,6 +327,14 @@ export class ApiService {
   runMonthlyLeaveAccrual(month?: string): Observable<any> {
     const params = month ? new HttpParams().set('month', month) : undefined;
     return this.http.post<any>(`${this.baseUrl}/leave/accrual/run-monthly`, {}, { params });
+  }
+
+  updateAnnualAccrualRate(monthlyAccrualDays: number): Observable<{ monthlyAccrualDays: number }> {
+    return this.http.put<{ monthlyAccrualDays: number }>(`${this.baseUrl}/leave/accrual/rate`, { monthlyAccrualDays });
+  }
+
+  getLeaveAccrualSchedule(): Observable<LeaveAccrualSchedule> {
+    return this.http.get<LeaveAccrualSchedule>(`${this.baseUrl}/leave/accrual/schedule`);
   }
 
   getLeaveAccrualLogs(empNo?: string): Observable<LeaveAccrualLog[]> {

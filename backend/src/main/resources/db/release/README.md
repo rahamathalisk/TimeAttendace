@@ -49,6 +49,16 @@ Run [09-attendance-outage.sql](09-attendance-outage.sql) before deploying the ou
 
 Under **Time Attendance → Attendance Outages**, an admin can record an outage for all employees or one employee. An employee-specific entry takes precedence over an all-employee entry for the same date. Both TA report types show affected rows with zero shortage and the saved remarks. Editing or removing the outage applies on the next report run. Audit Logs records each change.
 
+### Monthly Annual Leave accrual
+
+Apply [10-leave-accrual-rate.sql](10-leave-accrual-rate.sql) before deploying the rate and schedule controls. It defaults the monthly credit to 2.50 days and creates a table for the last completed automatic run. Grant the app account `UPDATE` on `ta_leave_type` and `SELECT`, `INSERT`, and `UPDATE` on `ta_leave_accrual_schedule`.
+
+Annual Leave uses opening balance plus credited accrual, less used and pending days. The annual entitlement is displayed as a reference. Existing balance fields and accrual logs are preserved. Verify imported opening balances and any prior adjustments before enabling the schedule.
+
+Set `LEAVE_ACCRUAL_MONTHLY_CRON=0 15 0 1 * *` to post the current month on the first day at 00:15 Kuwait time. Leave the value unset to disable the schedule. An administrator can select a missed month under **Leave Tracking & Balances**. A late posting updates the selected year's record. If a later year's opening balance already exists, reconcile it separately when appropriate. Review opening balances before posting any month that may already be included.
+
+The admin page shows the next configured trigger and last completed automatic run. Saving a different rate affects future postings, including missed months first posted after the change. Previously posted months retain their original credit.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.

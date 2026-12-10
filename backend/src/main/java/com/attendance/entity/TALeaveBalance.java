@@ -188,17 +188,21 @@ public class TALeaveBalance implements Serializable {
     }
 
     public BigDecimal getBalanceDays() {
-        BigDecimal total = (openingBalance != null ? openingBalance : BigDecimal.ZERO)
-                .add(accruedDays != null ? accruedDays : BigDecimal.ZERO)
-                .add(entitledDays != null ? entitledDays : BigDecimal.ZERO);
-        BigDecimal subtracted = (usedDays != null ? usedDays : BigDecimal.ZERO)
-                .add(pendingDays != null ? pendingDays : BigDecimal.ZERO);
-        BigDecimal raw = total.subtract(subtracted);
-        if (leaveType != null && "ANNUAL".equalsIgnoreCase(leaveType.getLeaveCode())
-                && raw.compareTo(new BigDecimal("90.00")) > 0) {
-            return new BigDecimal("90.00");
-        }
-        return raw;
+        BigDecimal pending = pendingDays == null ? BigDecimal.ZERO : pendingDays;
+        BigDecimal available = accumulatedDays().subtract(pending);
+        return usesAnnualAccrual() ? available.min(new BigDecimal("90.00")) : available;
+    }
+
+    public boolean usesAnnualAccrual() {
+        return leaveType != null && "ANNUAL".equalsIgnoreCase(leaveType.getLeaveCode());
+    }
+
+    public BigDecimal accumulatedDays() {
+        BigDecimal opening = openingBalance == null ? BigDecimal.ZERO : openingBalance;
+        BigDecimal accrued = accruedDays == null ? BigDecimal.ZERO : accruedDays;
+        BigDecimal used = usedDays == null ? BigDecimal.ZERO : usedDays;
+        BigDecimal entitlement = usesAnnualAccrual() || entitledDays == null ? BigDecimal.ZERO : entitledDays;
+        return opening.add(accrued).add(entitlement).subtract(used);
     }
 
     public void setBalanceDays(BigDecimal balanceDays) {

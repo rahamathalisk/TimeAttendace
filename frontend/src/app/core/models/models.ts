@@ -260,10 +260,18 @@ export interface LeaveType {
   leaveName: string;
   leaveNameAr?: string;
   maxDaysPerYear: number;
+  monthlyAccrualDays: number;
   isPaid: string;
   requiresAttachment: string;
   allowHalfDay: string;
   status: string;
+}
+
+export interface LeaveAccrualSchedule {
+  monthlyCron: string;
+  dailyCron: string;
+  nextRun: string | null;
+  lastRun: { completedAt: string; accrualMonth: string; processedEmployees: number } | null;
 }
 
 export interface LeaveBalance {

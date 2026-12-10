@@ -80,17 +80,17 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Enter the cutover date in Remarks, check the usable-balance preview, and select Save Initial / Updated Leave. Check the saved balance and the INITIAL_SETUP entry in the log. Repeat for each employee and leave type.',
           'For a later correction, choose Manual Leave Balance Adjustment, review all values before saving and record the reason in Remarks.'
         ],
-        note: 'Defaults may include 30 entitled and 2.5 accrued days. Review them before saving. Initial setup can overwrite the figures for an existing employee, leave type and year. Annual Leave applies the app’s 90-day cap.'
+        note: 'For Annual Leave, the annual target is for reference and accrual starts at zero for new balances. Initial setup can overwrite the figures for an existing employee, leave type and year.'
       },
       {
         title: 'Run Monthly Leave Accrual', menu: 'Leave Administration → Run Monthly Leave Accrual',
         route: '/leave', params: { tab: 'balance' }, access: 'supervisory',
         steps: [
           'Confirm the current month is the next month due. Start regular accrual with the first month excluded from the old system closing balance.',
-          'Choose Run monthly accrual and confirm Run Accrual. Check the completion message, Annual Leave balance and MONTHLY_ACCRUAL entries.',
+          'Select the current or missed accrual month, choose Run monthly accrual, and confirm. Check the Annual Leave balance for that year and the MONTHLY_ACCRUAL entries.',
           'If you repeat the run for the same month, employees already credited for that month are skipped. Review the result for employees who were newly credited.'
         ],
-        note: 'Initial setup does not mark a month as accrued. The app accrues 2.5 days of Annual Leave per eligible employee, tracks any amount above the 90-day cap and requires a configured schedule for automatic runs.'
+        note: 'Initial setup does not mark a month as accrued. Administrators can change the monthly rate and see the last and next automatic runs on the balance page. Previously posted credits retain their original amounts.'
       },
       {
         title: 'Return to duty and print a leave slip', menu: 'Leave Administration → Apply Leave Resumption',

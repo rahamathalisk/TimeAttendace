@@ -29,6 +29,9 @@ public class TALeaveType implements Serializable {
     @Column(name = "MAX_DAYS_PER_YEAR", nullable = false)
     private BigDecimal maxDaysPerYear = BigDecimal.ZERO;
 
+    @Column(name = "MONTHLY_ACCRUAL_DAYS", nullable = false)
+    private BigDecimal monthlyAccrualDays = new BigDecimal("2.50");
+
     @Column(name = "IS_PAID", length = 1, nullable = false)
     private String isPaid = "Y";
 
@@ -101,6 +104,14 @@ public class TALeaveType implements Serializable {
 
     public void setMaxDaysPerYear(BigDecimal maxDaysPerYear) {
         this.maxDaysPerYear = maxDaysPerYear;
+    }
+
+    public BigDecimal getMonthlyAccrualDays() {
+        return monthlyAccrualDays;
+    }
+
+    public void setMonthlyAccrualDays(BigDecimal monthlyAccrualDays) {
+        this.monthlyAccrualDays = monthlyAccrualDays;
     }
 
     public String getIsPaid() {
