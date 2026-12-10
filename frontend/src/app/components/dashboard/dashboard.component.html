@@ -63,10 +63,6 @@
     </div>
   </div>
 
-  @if (!isLoading()) {
-    <app-summary-chart [title]="&quot;Workforce attendance&quot; | tr" [context]="formattedSelectedDate()" [bars]="attendanceChart()" />
-  }
-
   <!-- Main Department Table Card -->
   <div class="card department-card">
     <div class="card-header">

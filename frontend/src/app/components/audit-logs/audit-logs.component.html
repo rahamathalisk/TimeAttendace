@@ -39,13 +39,9 @@
     </div>
   </form>
 
-  @if (error()) { <p class="alert alert-danger" role="alert">{{ (error()) | tr }}</p> }
   @if (loading()) { <p class="audit-message" role="status">{{ &quot;Loading audit logs…&quot; | tr }}</p> }
 
   @if (page(); as results) {
-    @if (actionChart().length) {
-      <app-summary-chart class="audit-chart" [title]="&quot;Audit actions&quot; | tr" context="Entries on this page" [bars]="actionChart()" />
-    }
     <section class="card" aria-labelledby="audit-results-title" [attr.aria-busy]="loading()">
       <div class="card-header">
         <h2 id="audit-results-title" class="card-title">{{ &quot;Changes&quot; | tr }}</h2>

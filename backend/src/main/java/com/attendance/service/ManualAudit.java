@@ -78,6 +78,10 @@ public class ManualAudit {
         var authentication = SecurityContextHolder.getContext().getAuthentication();
         String actor = authentication != null && authentication.getPrincipal() instanceof UserPrincipal user
                 ? user.getUserId() : "SYSTEM";
+        recordAs(actor, type, key, action, before, after, reason);
+    }
+
+    void recordAs(String actor, String type, String key, String action, Object before, Object after, String reason) {
         jdbc.update("""
                 INSERT INTO ta_manual_audit
                     (actor_user_id, record_type, record_key, action, before_values, after_values, reason)

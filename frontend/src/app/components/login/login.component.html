@@ -12,19 +12,13 @@
       <p class="brand-subtitle">{{ &quot;Time Attendance &amp; Leave Management Portal&quot; | tr }}</p>
     </div>
 
-    <div class="login-feedback" aria-live="polite" aria-atomic="true">
-      @if (errorMessage) {
-        <div class="feedback-message error-banner">
-          <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-          <span>{{ errorMessage | tr }}</span>
-        </div>
-      } @else if (passwordChanged) {
-        <div class="feedback-message success-banner">
-          <i class="pi pi-check-circle" aria-hidden="true"></i>
-          <span>{{ 'Password changed. Sign in with your new password.' | tr }}</span>
-        </div>
-      }
-    </div>
+    @if (passwordChanged) {
+      <div class="success-banner" role="status">
+        <i class="pi pi-check-circle" aria-hidden="true"></i>
+        <span>{{ 'Password changed. Sign in with your new password.' | tr }}</span>
+      </div>
+    }
+    @if (!passwordMode) {
     <form (ngSubmit)="onLogin()" class="login-form">
       <div class="form-group">
         <label for="userId">{{ &quot;User ID / Employee No&quot; | tr }}</label>
@@ -50,7 +44,6 @@
             name="password"
             type="password"
             [(ngModel)]="password"
-            placeholder="••••••••"
             required
             autocomplete="current-password"
           />
@@ -67,7 +60,68 @@
         }
       </button>
 
+      @if (accountChanges()) {
+      <div class="password-links-row">
+        <button type="button" class="link-btn" [disabled]="isLoading" (click)="openPasswordForm('forgot')">
+          {{ 'Forgot password?' | tr }}
+        </button>
+        <span class="link-divider" aria-hidden="true">|</span>
+        <button type="button" class="link-btn" [disabled]="isLoading" (click)="openPasswordForm('change')">
+          {{ 'Change password' | tr }}
+        </button>
+      </div>
+      }
     </form>
+    } @else {
+      <form class="login-form password-form" aria-labelledby="password-title"
+            (ngSubmit)="challengeId ? verifyAndSave() : requestCode()">
+        <h2 id="password-title">{{ (passwordMode === 'forgot' ? 'Reset password' : 'Change password') | tr }}</h2>
+        @if (!challengeId) {
+          <p>{{ 'We’ll send a verification code to the email registered for your employee record.' | tr }}</p>
+          <div class="form-group">
+            <label for="recovery-user">{{ 'User ID / Employee No' | tr }}</label>
+            <input id="recovery-user" name="userId" [(ngModel)]="userId" maxlength="50" autocomplete="username" required />
+          </div>
+        } @else {
+          <p role="status">{{ 'If a registered email is available, a code will arrive shortly. The code expires after 10 minutes.' | tr }}</p>
+          <div class="form-group">
+            <label for="verification-code">{{ 'Email verification code' | tr }}</label>
+            <input id="verification-code" name="code" [(ngModel)]="code" inputmode="numeric"
+                   autocomplete="one-time-code" dir="ltr" maxlength="6" required />
+          </div>
+          @if (passwordMode === 'change') {
+            <div class="form-group">
+              <label for="current-password">{{ 'Current password' | tr }}</label>
+              <input id="current-password" name="currentPassword" [(ngModel)]="currentPassword" type="password"
+                     autocomplete="current-password" maxlength="256" required />
+            </div>
+          }
+          <div class="form-group">
+            <label for="new-password">{{ 'New password' | tr }}</label>
+            <input id="new-password" name="newPassword" [(ngModel)]="newPassword" type="password"
+                   autocomplete="new-password" maxlength="256" required />
+          </div>
+          <div class="form-group">
+            <label for="confirm-password">{{ 'Confirm new password' | tr }}</label>
+            <input id="confirm-password" name="confirmPassword" [(ngModel)]="confirmPassword" type="password"
+                   autocomplete="new-password" maxlength="256" required />
+          </div>
+        }
+        <button type="submit" class="btn btn-primary submit-btn" [disabled]="isLoading">
+          {{ (challengeId ? 'Verify and save password' : 'Send verification code') | tr }}
+        </button>
+        <div class="password-links-row">
+          <button type="button" class="link-btn" [disabled]="isLoading" (click)="openPasswordForm(null)">
+            {{ 'Back to sign in' | tr }}
+          </button>
+          @if (challengeId) {
+            <button type="button" class="link-btn" [disabled]="isLoading || !canResend()" (click)="requestCode()">
+              {{ 'Resend code' | tr }}
+            </button>
+          }
+        </div>
+      </form>
+    }
   </div>
   </div>
 </div>

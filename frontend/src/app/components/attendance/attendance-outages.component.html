@@ -1,0 +1,107 @@
+<div class="page-header page-artwork page-artwork--attendance">
+  <h1 class="page-title">{{ 'Attendance Outages' | tr }}</h1>
+</div>
+
+@if (success()) {
+  <p class="alert alert-success" role="status">{{ success() | tr }}</p>
+}
+
+<section class="card" aria-labelledby="outage-editor-title">
+  <div class="card-header">
+    <h2 class="card-title" id="outage-editor-title">{{ (editing() === null ? 'Record an outage' : 'Edit outage') | tr }}</h2>
+  </div>
+  <form class="card-body outage-form" (ngSubmit)="save()">
+    <p class="outage-notice">
+      <i class="pi pi-info-circle" aria-hidden="true"></i>
+      {{ 'Affected dates show zero shortage in TA reports. Recorded punches stay visible.' | tr }}
+    </p>
+    <div class="form-group">
+      <label for="outage-date">{{ 'Outage date' | tr }}</label>
+      <input id="outage-date" name="date" type="date" [(ngModel)]="date" [max]="today" [disabled]="busy()" required />
+    </div>
+    <div class="form-group">
+      <label for="outage-cause">{{ 'Outage cause' | tr }}</label>
+      <select id="outage-cause" name="cause" [(ngModel)]="cause" [disabled]="busy()" required>
+        <option value="">{{ 'Select an outage cause' | tr }}</option>
+        @for (option of causeOptions; track option) {
+          <option [value]="option">{{ causes[option] | tr }}</option>
+        }
+      </select>
+    </div>
+    <div class="form-group">
+      <label for="outage-scope">{{ 'Affected employees' | tr }}</label>
+      <select id="outage-scope" name="scope" [(ngModel)]="scope" [disabled]="busy()" required>
+        <option value="">{{ 'Select affected employees' | tr }}</option>
+        <option value="all">{{ 'All employees' | tr }}</option>
+        <option value="employee">{{ 'One employee' | tr }}</option>
+      </select>
+    </div>
+    @if (scope === 'employee') {
+      <div class="form-group">
+        <label for="outage-employee">{{ 'Employee' | tr }}</label>
+        <select id="outage-employee" name="employeeId" [(ngModel)]="employeeId" [disabled]="busy()" required>
+          <option [ngValue]="null">{{ 'Select an employee' | tr }}</option>
+          @for (employee of employees(); track employee.empSeq) {
+            <option [ngValue]="employee.empSeq">{{ employee.empNo }} — {{ employee.empName }}</option>
+          }
+        </select>
+      </div>
+    }
+    <div class="form-group full-width">
+      <label for="outage-remarks">{{ 'Report remarks' | tr }}</label>
+      <textarea id="outage-remarks" name="remarks" dir="auto" [(ngModel)]="remarks" [disabled]="busy()" maxlength="240" rows="2" required></textarea>
+    </div>
+    <div class="form-actions full-width">
+      @if (editing() !== null) {
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="clearForm()">{{ 'Cancel' | tr }}</button>
+      }
+      <button type="submit" class="btn btn-primary" [disabled]="busy()">
+        <i class="pi pi-check" aria-hidden="true"></i> {{ 'Save outage' | tr }}
+      </button>
+    </div>
+  </form>
+</section>
+
+<section class="card" aria-labelledby="outage-list-title" [attr.aria-busy]="loading()">
+  <div class="card-header"><h2 class="card-title" id="outage-list-title">{{ 'Recorded outages' | tr }}</h2></div>
+  @if (loading()) {
+    <p class="card-body">{{ 'Loading...' | tr }}</p>
+  } @else if (outages().length) {
+    <div class="table-container">
+      <table class="table">
+        <thead>
+          <tr><th>{{ 'Date' | tr }}</th><th>{{ 'Outage cause' | tr }}</th><th>{{ 'Affected employees' | tr }}</th>
+            <th>{{ 'Report remarks' | tr }}</th><th>{{ 'Actions' | tr }}</th></tr>
+        </thead>
+        <tbody>
+          @for (outage of outages(); track outage.id) {
+            <tr>
+              <td class="nowrap">{{ outage.date | ddmmyyyy }}</td>
+              <td><span class="badge badge-info">{{ causes[outage.cause] | tr }}</span></td>
+              <td>
+                @if (outage.employeeId === null) {
+                  {{ 'All employees' | tr }}
+                } @else if (outage.employeeNumber) {
+                  {{ outage.employeeNumber }} — {{ outage.employeeName }}
+                } @else {
+                  {{ 'Former employee' | tr }} #{{ outage.employeeId }}
+                }
+              </td>
+              <td class="table-remarks" dir="auto">{{ outage.remarks }}</td>
+              <td>
+                <div class="row-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" [title]="'Edit outage' | tr" [attr.aria-label]="'Edit outage' | tr"
+                          [disabled]="busy()" (click)="edit(outage)"><i class="pi pi-pencil" aria-hidden="true"></i></button>
+                  <button type="button" class="btn btn-secondary btn-sm" [title]="'Remove attendance outage' | tr" [attr.aria-label]="'Remove attendance outage' | tr"
+                          [disabled]="busy()" (click)="remove(outage)"><i class="pi pi-trash" aria-hidden="true"></i></button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="card-body">{{ 'No attendance outages recorded.' | tr }}</p>
+  }
+</section>

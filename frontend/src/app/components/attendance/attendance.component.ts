@@ -1,7 +1,10 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -9,38 +12,45 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DialogService } from '../../core/services/dialog.service';
 import { AttendanceEntry, Department, Employee } from '../../core/models/models';
-import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 
 export type AttendanceView = 'adjustments' | 'devices';
 
 @Component({
   selector: 'app-attendance',
   standalone: true,
-  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe],
   templateUrl: './attendance.component.html',
   styleUrls: ['./attendance.component.scss']
 })
 export class AttendanceComponent implements OnInit {
   private readonly language = inject(LanguageService);
+  private readonly destroyRef = inject(DestroyRef);
   activeView = signal<AttendanceView>('adjustments');
   employees = signal<Employee[]>([]);
   departments = signal<Department[]>([]);
   entries = signal<AttendanceEntry[]>([]);
   mobRegs = signal<any[]>([]);
-  readonly adjustmentChart = computed(() => countBars(this.entries(), entry => entry.entryType, [
-    { key: 'IN', label: 'Missed IN', tone: 'blue' },
-    { key: 'OUT', label: 'Missed OUT', tone: 'slate' },
-    { key: 'PERMISSION', label: 'Permission', tone: 'amber' },
-    { key: 'OUT_DUTY', label: 'Out duty', tone: 'teal' }
-  ]));
-  readonly deviceChart = computed(() => countBars(this.mobRegs(), device => device.status === 'A', [
-    { key: true, label: 'Active', tone: 'teal' },
-    { key: false, label: 'Reset / unlocked', tone: 'amber' }
-  ]));
   isLoading = signal<boolean>(false);
   isSubmitting = signal<boolean>(false);
+  readonly loadingPin = signal(false);
   successMessage = signal<string>('');
-  errorMessage = signal<string>('');
+  private readonly errorMessage = createErrorToast();
+
+  viewDevicePin(empNo: string): void {
+    if (this.loadingPin() || !this.authService.isFullAdmin()) return;
+    this.loadingPin.set(true);
+    this.errorMessage.clear();
+    this.apiService.viewMobileRegistrationPin(empNo).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => this.loadingPin.set(false))
+    ).subscribe({
+      next: ({pin}) => {
+        if (this.activeView() !== 'devices') return;
+        void this.dialogService.alert({title: 'Attendance PIN', message: String(pin), variant: 'primary'});
+      },
+      error: response => this.errorMessage.show(
+        response.status === 404 ? 'No active PIN is configured.' : 'Could not load the attendance PIN.')
+    });
+  }
 
   // Form Model (matching legacy emp-in-out.xhtml)
   selectedEmpNo = '';
@@ -147,12 +157,12 @@ export class AttendanceComponent implements OnInit {
 
   submitManualEntry(): void {
     if (!this.selectedEmpNo || !this.entryDate || !this.entryTime) {
-      this.errorMessage.set('Please select an employee, entry date, and time.');
+      this.errorMessage.show('Please select an employee, entry date, and time.');
       return;
     }
 
     this.isSubmitting.set(true);
-    this.errorMessage.set('');
+    this.errorMessage.clear();
 
     const emp = this.employees().find(e => e.empNo === this.selectedEmpNo);
     const isRangeType = this.entryType === 'PERMISSION' || this.entryType === 'OUT_DUTY';
@@ -182,8 +192,7 @@ export class AttendanceComponent implements OnInit {
       error: (err) => {
         this.isSubmitting.set(false);
         const msg = err?.error?.message || 'Failed to record attendance entry. Please check the entered parameters.';
-        this.errorMessage.set(msg);
-        setTimeout(() => this.errorMessage.set(''), 5000);
+        this.errorMessage.show(msg);
       }
     });
   }
@@ -207,7 +216,7 @@ export class AttendanceComponent implements OnInit {
         this.apiService.getManualEntries().subscribe(d => this.entries.set(d));
       },
       error: (err) => {
-        this.errorMessage.set(err?.error?.message || 'Failed to delete adjustment entry.');
+        this.errorMessage.show(err?.error?.message || 'Failed to delete adjustment entry.');
       }
     });
   }
@@ -231,7 +240,7 @@ export class AttendanceComponent implements OnInit {
           this.loadMobileRegistrations();
         },
         error: (err) => {
-          this.errorMessage.set(err?.error?.message || 'Failed to reset mobile registration.');
+          this.errorMessage.show(err?.error?.message || 'Failed to reset mobile registration.');
         }
       });
     }
@@ -255,7 +264,7 @@ export class AttendanceComponent implements OnInit {
           this.loadMobileRegistrations();
         },
         error: (err: any) => {
-          this.errorMessage.set(err?.error?.message || 'Failed to delete mobile registration.');
+          this.errorMessage.show(err?.error?.message || 'Failed to delete mobile registration.');
         }
       });
     }

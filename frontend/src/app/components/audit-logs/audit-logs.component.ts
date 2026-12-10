@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
@@ -7,10 +8,12 @@ import { finalize } from 'rxjs';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { AuditLogEntry, AuditLogPage } from '../../core/models/models';
 import { ApiService } from '../../core/services/api.service';
-import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 
 const TYPES: Record<string, string> = {
   ATTENDANCE_ADJUSTMENT: 'Attendance adjustment', COMPANY: 'Company', DEPARTMENT: 'Department',
+  ATTENDANCE_OUTAGE: 'Attendance outage',
+  PUNCH_CORRECTION_REQUEST: 'Punch correction request',
+  LEAVE_ACCRUAL_RATE: 'Leave accrual rate',
   DEPARTMENT_LOCATION: 'Department location', EMPLOYEE: 'Employee Master', GPS_PIN: 'GPS pin',
   HOLIDAY: 'Holiday', LEAVE_BALANCE: 'Leave balance', LEAVE_WORKFLOW: 'Leave approval hierarchy',
   LOCATION: 'Location', MOBILE_REGISTRATION: 'Mobile registration', PARAMETER: 'Parameter',
@@ -18,7 +21,8 @@ const TYPES: Record<string, string> = {
 };
 const ACTIONS: Record<string, string> = {
   CREATE: 'Created', UPDATE: 'Updated', DELETE: 'Deleted', RESET: 'Reset',
-  PASSWORD_CHANGE: 'Password changed', PASSWORD_RESET: 'Password reset'
+  PASSWORD_CHANGE: 'Password changed', PASSWORD_RESET: 'Password reset', PIN_VIEW: 'PIN viewed',
+  SUBMIT: 'Submitted', APPROVE: 'Approved', REJECT: 'Rejected'
 };
 const FIELD_LABELS: Record<string, string> = {
   EMPNO: 'Employee number', EmpNo: 'Employee number', EmpName: 'Employee name',
@@ -33,7 +37,7 @@ function displayValue(value: unknown): string {
 
 @Component({
   selector: 'app-audit-logs',
-  imports: [TranslatePipe, DatePipe, FormsModule, DdMmYyyyDateInputDirective, SummaryChartComponent],
+  imports: [TranslatePipe, DatePipe, FormsModule, DdMmYyyyDateInputDirective],
   templateUrl: './audit-logs.component.html',
   styleUrl: './audit-logs.component.scss'
 })
@@ -45,13 +49,11 @@ export class AuditLogsComponent {
   readonly page = signal<AuditLogPage | null>(null);
   readonly selected = signal<AuditLogEntry | null>(null);
   readonly loading = signal(false);
-  readonly error = signal('');
+  private readonly error = createErrorToast();
   filters = { employee: '', from: '', to: '', type: '', action: '' };
   private applied: Record<string, string> = {};
   private cursors: Array<string | null> = [null];
   readonly pageNumber = signal(1);
-  readonly actionChart = computed(() => countBars(this.page()?.entries ?? [], entry => entry.action,
-    this.actions.map(([key, label]) => ({ key, label }))).filter(bar => bar.value > 0));
   readonly fields = computed(() => {
     const entry = this.selected();
     if (!entry) return [];
@@ -77,7 +79,7 @@ export class AuditLogsComponent {
 
   apply(): void {
     if (this.filters.from && this.filters.to && this.filters.from > this.filters.to) {
-      this.error.set('From date must be on or before To date.');
+      this.error.show('From date must be on or before To date.');
       return;
     }
     const applied = Object.fromEntries(Object.entries(this.filters)
@@ -101,7 +103,7 @@ export class AuditLogsComponent {
 
   private load(cursors: Array<string | null>, applied: Record<string, string>): void {
     if (this.loading()) return;
-    this.error.set('');
+    this.error.clear();
     this.loading.set(true);
     const beforeId = cursors.at(-1);
     this.api.getAuditLogs(beforeId ? { ...applied, beforeId } : applied).pipe(
@@ -115,7 +117,7 @@ export class AuditLogsComponent {
         this.page.set(page);
         this.selected.set(null);
       },
-      error: response => this.error.set(response.status === 403
+      error: response => this.error.show(response.status === 403
         ? 'Administrator access is required to read audit logs.'
         : 'Could not load audit logs. Try applying the filters again.')
     });

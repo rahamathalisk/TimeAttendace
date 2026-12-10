@@ -253,12 +253,6 @@
   align-items: center;
   gap: 0.5rem;
 
-  &.error {
-    background: #fef2f2;
-    border: 1px solid #fee2e2;
-    color: #b91c1c;
-  }
-
   &.success {
     background: #f0fdf4;
     border: 1px solid #dcfce7;
@@ -395,15 +389,6 @@
     flex-shrink: 0;
     flex-wrap: wrap;
 
-    .modal-footer-error {
-      margin-right: auto;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.4rem;
-      color: #dc2626;
-      font-size: 0.85rem;
-      font-weight: 500;
-    }
   }
 }
 

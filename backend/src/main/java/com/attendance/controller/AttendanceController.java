@@ -10,6 +10,7 @@ import com.attendance.service.AttendanceService;
 import com.attendance.service.MasterService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -194,6 +195,13 @@ public class AttendanceController {
     @PreAuthorize("hasRole('ADMIN')")
     public List<Map<String, Object>> getMobileRegistrations(@RequestParam(required = false) String empNo) {
         return attendanceService.getMobileRegistrations(empNo);
+    }
+
+    @GetMapping("/mobile-registrations/{empNo}/pin")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Map<String, Integer>> viewMobileRegistrationPin(@PathVariable String empNo) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(Map.of("pin", attendanceService.viewMobileRegistrationPin(empNo)));
     }
 
     // Register / Update Mobile Device Registration

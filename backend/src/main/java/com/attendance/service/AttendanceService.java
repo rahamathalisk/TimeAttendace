@@ -6,9 +6,11 @@ import com.attendance.entity.*;
 import com.attendance.repository.*;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.text.SimpleDateFormat;
 import java.time.LocalDate;
@@ -471,10 +473,24 @@ public class AttendanceService {
             map.put("authType", reg.getAuthType() != null ? reg.getAuthType() : "Smartphone");
             map.put("deviceId", reg.getDeviceId() != null ? reg.getDeviceId() : "-");
             map.put("status", reg.getStatus() != null ? reg.getStatus() : "A");
+            map.put("pinEnabled", hasActiveMobilePin(reg));
             map.put("regDate", reg.getRegDate() != null ? df.format(reg.getRegDate()) : "-");
             result.add(map);
         }
         return result;
+    }
+
+    public int viewMobileRegistrationPin(String empNo) {
+        TAMobReg registration = mobRegRepository.findByEmpNo(empNo)
+                .filter(AttendanceService::hasActiveMobilePin)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "No active PIN is configured."));
+        audit.record("MOBILE_REGISTRATION", registration.getEmpNo(), "PIN_VIEW", null, null, null);
+        return registration.getPinNo();
+    }
+
+    private static boolean hasActiveMobilePin(TAMobReg registration) {
+        return "A".equalsIgnoreCase(registration.getStatus())
+                && registration.getPinNo() != null && registration.getPinNo() > 0;
     }
 
     private TAAppReg findAppReg(String empNoOrUserId) {

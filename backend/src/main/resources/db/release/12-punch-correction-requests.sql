@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS ta_punch_correction_request (
+    request_id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    employee_id int NOT NULL,
+    punch_date date NOT NULL,
+    punch_time time NOT NULL,
+    direction varchar(3) NOT NULL,
+    reason varchar(500) NOT NULL,
+    request_status varchar(10) NOT NULL DEFAULT 'PENDING',
+    active_request tinyint GENERATED ALWAYS AS (CASE WHEN request_status <> 'REJECTED' THEN 1 END) STORED,
+    submitted_by varchar(50) NOT NULL,
+    submitted_at_utc datetime(6) NOT NULL DEFAULT (UTC_TIMESTAMP(6)),
+    decided_by varchar(50),
+    decided_at_utc datetime(6),
+    decision_note varchar(500),
+    adjustment_doc_no int,
+    UNIQUE KEY ux_punch_correction (employee_id, punch_date, direction, punch_time, active_request),
+    UNIQUE KEY ux_punch_correction_adjustment (adjustment_doc_no),
+    KEY ix_punch_correction_status (request_status, request_id),
+    CHECK (direction IN ('IN', 'OUT')),
+    CHECK (request_status IN ('PENDING', 'APPROVED', 'REJECTED'))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

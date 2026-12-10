@@ -76,17 +76,22 @@ public class SecurityConfig {
             )
             .authorizeHttpRequests(auth -> {
                 if (legacyReadOnly) {
-                    auth.requestMatchers("/api/auth/register", "/api/auth/profile/password", "/api/auth/users/*/password").denyAll()
+                    auth.requestMatchers("/api/auth/register", "/api/auth/profile/password", "/api/auth/users/*/password",
+                            "/api/auth/password-otp/**").denyAll()
                         .requestMatchers(HttpMethod.PUT, "/api/auth/profile").denyAll()
                         .requestMatchers(HttpMethod.POST, "/api/masters/holidays").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/masters/holidays/*").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/masters/holidays/*").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/outages", "/api/attendance/outages/**").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/punch-corrections", "/api/attendance/punch-corrections/**").authenticated()
                         .requestMatchers(HttpMethod.POST, "/api/masters/**", "/api/attendance/**").denyAll()
                         .requestMatchers(HttpMethod.PUT, "/api/masters/**", "/api/attendance/**").denyAll()
                         .requestMatchers(HttpMethod.PATCH, "/api/masters/**", "/api/attendance/**").denyAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/masters/**", "/api/attendance/**").denyAll();
                 }
-                auth.requestMatchers("/api/auth/login").permitAll()
+                auth.requestMatchers("/api/auth/login", "/api/auth/capabilities").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/password-otp/request",
+                        "/api/auth/password-otp/complete").permitAll()
                 .requestMatchers("/api/auth/register", "/api/auth/validate-emp/**",
                         "/api/auth/users/*/password").hasRole("ADMIN")
                 .requestMatchers("/api/audit-logs").hasRole("ADMIN")

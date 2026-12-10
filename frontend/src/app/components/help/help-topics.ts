@@ -80,17 +80,17 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Enter the cutover date in Remarks, check the usable-balance preview, and select Save Initial / Updated Leave. Check the saved balance and the INITIAL_SETUP entry in the log. Repeat for each employee and leave type.',
           'For a later correction, choose Manual Leave Balance Adjustment, review all values before saving and record the reason in Remarks.'
         ],
-        note: 'Defaults may include 30 entitled and 2.5 accrued days. Review them before saving. Initial setup can overwrite the figures for an existing employee, leave type and year. Annual Leave applies the app’s 90-day cap.'
+        note: 'For Annual Leave, the annual target is for reference and accrual starts at zero for new balances. Initial setup can overwrite the figures for an existing employee, leave type and year.'
       },
       {
         title: 'Run Monthly Leave Accrual', menu: 'Leave Administration → Run Monthly Leave Accrual',
         route: '/leave', params: { tab: 'balance' }, access: 'supervisory',
         steps: [
           'Confirm the current month is the next month due. Start regular accrual with the first month excluded from the old system closing balance.',
-          'Choose Run monthly accrual and confirm Run Accrual. Check the completion message, Annual Leave balance and MONTHLY_ACCRUAL entries.',
+          'Select the current or missed accrual month, choose Run monthly accrual, and confirm. Check the Annual Leave balance for that year and the MONTHLY_ACCRUAL entries.',
           'If you repeat the run for the same month, employees already credited for that month are skipped. Review the result for employees who were newly credited.'
         ],
-        note: 'Initial setup does not mark a month as accrued. The app accrues 2.5 days of Annual Leave per eligible employee, tracks any amount above the 90-day cap and requires a configured schedule for automatic runs.'
+        note: 'Initial setup does not mark a month as accrued. Administrators can change the monthly rate and see the last and next automatic runs on the balance page. Previously posted credits retain their original amounts.'
       },
       {
         title: 'Return to duty and print a leave slip', menu: 'Leave Administration → Apply Leave Resumption',
@@ -137,7 +137,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         route: '/reports',
         steps: [
           'Set the From Date and To Date. If available, filter by department, location, level or employee.',
-          'Choose Detail Report for daily attendance or Shortage Report for days with a shortage. Choose IN / OUT, Official / Outside Duties or Permissions to see those transaction records.',
+          'Choose Detail Report for daily attendance or Shortage Report for shortages and recorded outages. Choose IN / OUT, Official / Outside Duties or Permissions to see those transaction records.',
           'Select Filter Records. Review the daily rows and totals. Shortage is shown in hours and minutes.',
           'Download PDF includes attendance detail and shortage in one bilingual report. Select Export Excel for the selected report type when it is available for your role.'
         ],
@@ -150,6 +150,16 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Select the employee and choose Missed IN, Missed OUT, Permission or Out Duty.',
           'Enter the entry date and punch time, or the from and to times for a permission or out-duty entry. Review the duration and add the location and reason as applicable.',
           'Select Submit Entry. Check the Recent Adjustment Log and use Delete Adjustment on the correct row if an entry must be removed.'
+        ]
+      },
+      {
+        title: 'Attendance Outages', menu: 'Time Attendance → Attendance Outages',
+        route: '/attendance-outages', access: 'admin',
+        steps: [
+          'Choose the outage date and cause. Select all employees or one affected employee.',
+          'Enter the remarks to display in the attendance report, then select Save outage.',
+          'Run the TA report for that date. Check the outage cause, remarks and zero shortage for affected employees.',
+          'Use the edit or remove action in Recorded outages to correct an incident. Review the change in Audit Logs.'
         ]
       },
       {

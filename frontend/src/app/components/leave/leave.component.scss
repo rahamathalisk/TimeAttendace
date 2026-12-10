@@ -57,10 +57,35 @@
 .balance-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-end;
   gap: 0.45rem;
   margin-inline-start: auto;
 
   .btn { min-height: 2.2rem; padding: 0.4rem 0.65rem; font-size: 0.82rem; }
+}
+
+.balance-accrual-month { min-width: 0; }
+.balance-accrual-rate {
+  min-width: 0;
+  > div { display: flex; gap: 0.35rem; }
+  input { width: 5.25rem; }
+}
+
+.accrual-schedule {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.55rem 1.4rem;
+  padding: 0.45rem 0.8rem;
+  background: #f8fafc;
+  border: 1px solid #dce6ef;
+  border-radius: 0.5rem;
+
+  h2 { margin: 0 0 0.15rem; font-size: 0.95rem; }
+  dl { display: flex; flex-wrap: wrap; gap: 0.55rem 1.4rem; margin: 0; }
+  dt, small { color: #435974; font-size: 0.78rem; }
+  dd { margin: 0.15rem 0 0; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 }
 
 .balance-grid {

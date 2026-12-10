@@ -23,6 +23,9 @@ public class AuditLogQuery {
                 WHEN a.record_type IN ('EMPLOYEE', 'LEAVE_WORKFLOW', 'MOBILE_REGISTRATION') THEN a.record_key
                 WHEN a.record_type IN ('SHIFT', 'LEAVE_BALANCE', 'ATTENDANCE_ADJUSTMENT')
                     THEN COALESCE(a.after_values->>'$.EMPNO', a.before_values->>'$.EMPNO')
+                WHEN a.record_type IN ('ATTENDANCE_OUTAGE', 'PUNCH_CORRECTION_REQUEST')
+                    THEN COALESCE(NULLIF(a.after_values->>'$.employeeNumber', 'null'),
+                                  NULLIF(a.before_values->>'$.employeeNumber', 'null'))
                 WHEN a.record_type IN ('USER_ACCOUNT', 'USER_ROLE', 'USER_PROFILE')
                     THEN COALESCE(a.after_values->>'$.employeeNumber', a.before_values->>'$.employeeNumber',
                       (SELECT prior.after_values->>'$.employeeNumber' FROM ta_manual_audit prior

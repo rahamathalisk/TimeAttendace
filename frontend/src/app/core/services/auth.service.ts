@@ -61,6 +61,10 @@ export class AuthService {
     }
   }
 
+  accountChangesAvailable(): Observable<{ accountChanges: boolean }> {
+    return this.http.get<{ accountChanges: boolean }>(this.baseUrl + "/capabilities");
+  }
+
   login(userId: string, password: string): Observable<AuthResponse> {
     return this.http.post<AuthResponse>(`${this.baseUrl}/login`, { userId, password }).pipe(
       tap(res => {
@@ -141,6 +145,17 @@ export class AuthService {
         void this.router.navigate(['/login'], { replaceUrl: true, state: { passwordChanged: true } });
       })
     );
+  }
+
+  requestPasswordOtp(userId: string, change: boolean, language: string): Observable<{ challengeId: string }> {
+    return this.http.post<{ challengeId: string }>(`${this.baseUrl}/password-otp/request`, { userId, change, language });
+  }
+
+  completePasswordOtp(challengeId: string, code: string, currentPassword: string | null,
+                      newPassword: string): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/password-otp/complete`, {
+      challengeId, code, currentPassword, newPassword
+    });
   }
 
   logout(): void {

@@ -19,12 +19,6 @@
   </div>
 
   <!-- Messages / Alerts -->
-  @if (errorMessage()) {
-    <div class="modal-alert error">
-      <i class="pi pi-exclamation-circle"></i>
-      <span>{{ (errorMessage()) | tr }}</span>
-    </div>
-  }
 
   @if (successMessage()) {
     <div class="modal-alert success">
@@ -32,8 +26,6 @@
       <span>{{ (successMessage()) | tr }}</span>
     </div>
   }
-
-  <app-summary-chart [title]="&quot;Accounts by role&quot; | tr" context="Filtered accounts" [bars]="roleChart()" />
 
   <!-- Main Card (Matching Employee Master) -->
   <div class="card">
@@ -187,7 +179,6 @@
           </button>
         </div>
         <div class="modal-body">
-          @if (modalError()) { <p class="modal-alert error" role="alert">{{ (modalError()) | tr }}</p> }
           <div class="modal-emp-form">
             @if (mode === 'register') {
               <div class="form-row">
@@ -263,12 +254,6 @@
         </div>
 
         <div class="modal-body">
-          @if (modalError()) {
-            <div class="modal-alert error">
-              <i class="pi pi-exclamation-circle"></i>
-              <span>{{ (modalError()) | tr }}</span>
-            </div>
-          }
 
           <div class="modal-emp-form">
             <div class="form-section-title">
@@ -368,12 +353,6 @@
         </div>
 
         <div class="modal-footer">
-          @if (modalError()) {
-            <span class="modal-footer-error" role="alert">
-              <i class="pi pi-exclamation-circle"></i>
-              {{ (modalError()) | tr }}
-            </span>
-          }
           <button class="btn btn-secondary" (click)="closeModal()" [disabled]="isSaving()">{{ &quot;Cancel&quot; | tr }}</button>
           <button class="btn btn-primary" (click)="saveUserRole()" [disabled]="isSaving()" id="btn-save-role">
             @if (isSaving()) {

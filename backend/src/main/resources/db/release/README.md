@@ -43,6 +43,34 @@ Run [07-user-profile.sql](07-user-profile.sql) before deploying My Profile. Gran
 
 Run [08-manual-audit.sql](08-manual-audit.sql) before deploying manual auditing. Grant the app account `INSERT` and `SELECT` on `ta_manual_audit`. Grant database read access only to authorized audit readers. The in-app Audit Logs page is restricted to administrators. The app records successful changes with the signed-in user, UTC time, record key, before and after values where applicable, and any supplied reason. Existing business logs remain available. The table tracks changes made through the app after deployment.
 
+### Attendance outages
+
+Run [09-attendance-outage.sql](09-attendance-outage.sql) before deploying the outage page and updated TA reports. Grant the app account `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `ta_attendance_outage`. The migration adds one empty table. It leaves existing attendance rows untouched.
+
+Under **Time Attendance → Attendance Outages**, an admin can record an outage for all employees or one employee. An employee-specific entry takes precedence over an all-employee entry for the same date. Both TA report types show affected rows with zero shortage and the saved remarks. Editing or removing the outage applies on the next report run. Audit Logs records each change.
+
+### Monthly Annual Leave accrual
+
+Apply [10-leave-accrual-rate.sql](10-leave-accrual-rate.sql) before deploying the rate and schedule controls. It defaults the monthly credit to 2.50 days and creates a table for the last completed automatic run. Grant the app account `UPDATE` on `ta_leave_type` and `SELECT`, `INSERT`, and `UPDATE` on `ta_leave_accrual_schedule`.
+
+Annual Leave uses opening balance plus credited accrual, less used and pending days. The annual entitlement is displayed as a reference. Existing balance fields and accrual logs are preserved. Verify imported opening balances and any prior adjustments before enabling the schedule.
+
+Set `LEAVE_ACCRUAL_MONTHLY_CRON=0 15 0 1 * *` to post the current month on the first day at 00:15 Kuwait time. Leave the value unset to disable the schedule. An administrator can select a missed month under **Leave Tracking & Balances**. A late posting updates the selected year's record. If a later year's opening balance already exists, reconcile it separately when appropriate. Review opening balances before posting any month that may already be included.
+
+The admin page shows the next configured trigger and last completed automatic run. Saving a different rate affects future postings, including missed months first posted after the change. Previously posted months retain their original credit.
+
+### Employee punch correction requests
+
+Apply [12-punch-correction-requests.sql](12-punch-correction-requests.sql) before deploying the request screen and updated TA reports. Grant the app account `SELECT`, `INSERT` and `UPDATE` on `ta_punch_correction_request`. The migration creates an empty table and preserves existing punches.
+
+Employees request a missing IN or OUT for their own employee record. Managers review requests in their current department, and administrators can review across departments. Reviewers cannot approve or reject their own requests. Approval posts an adjustment in the same transaction as the approval decision. Audit Logs records submission, approval and rejection. Detail and Shortage reports mark approved corrections while the associated adjustment is active.
+
+### Shared production schema
+
+For the shared-tadb profile, apply only 09-attendance-outage.sql, 12-punch-correction-requests.sql, and 13-shared-tadb-accrual.sql to an existing portal installation. These add four portal-owned tables and preserve existing table definitions and rows. Give the portal account insert, update, and delete access to outages, insert and update access to requests and accrual settings, and read access to the four tables.
+
+In shared mode, approved corrections contribute to portal reports from the request table. Legacy attendance and mobile history keep using their existing data. Monthly rate overrides use ta_portal_leave_accrual_rate. Password changes and OTP resets are disabled in this profile because both update legacy accounts.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.

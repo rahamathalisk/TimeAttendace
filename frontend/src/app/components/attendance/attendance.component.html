@@ -13,12 +13,6 @@
     </div>
   </div>
 
-  @if (activeView() === 'adjustments') {
-    <app-summary-chart [title]="&quot;Recent adjustments by type&quot; | tr" context="Entries in the recent log" [bars]="adjustmentChart()" />
-  } @else {
-    <app-summary-chart [title]="&quot;Device registration status&quot; | tr" context="Current device results" [bars]="deviceChart()" />
-  }
-
   <!-- VIEW 1: ADJUSTMENTS -->
   @if (activeView() === 'adjustments') {
     <div class="two-col-layout">
@@ -36,12 +30,6 @@
             </div>
           }
 
-          @if (errorMessage()) {
-            <div class="error-banner">
-              <i class="pi pi-exclamation-triangle"></i>
-              <span>{{ (errorMessage()) | tr }}</span>
-            </div>
-          }
 
           <form (ngSubmit)="submitManualEntry()" class="form-grid">
             <div class="form-group">
@@ -240,7 +228,8 @@
             type="text"
             [(ngModel)]="deviceResetReason"
             class="device-reset-reason"
-            [placeholder]="&quot;Reason for Reset / Deletion...&quot; | tr"
+            [placeholder]="'Reason for device changes...' | tr"
+            [attr.aria-label]="'Reason for device changes' | tr"
           />
         </div>
       </div>
@@ -252,12 +241,6 @@
             <span>{{ (successMessage()) | tr }}</span>
           </div>
         }
-        @if (errorMessage()) {
-          <div class="error-banner" style="margin: 1rem;">
-            <i class="pi pi-exclamation-triangle"></i>
-            <span>{{ (errorMessage()) | tr }}</span>
-          </div>
-        }
         <div class="table-container">
           <table class="table">
             <thead>
@@ -267,13 +250,15 @@
                 <th>{{ &quot;Device / OS&quot; | tr }}</th>
                 <th>{{ &quot;IMEI / Device ID&quot; | tr }}</th>
                 <th>{{ &quot;Status&quot; | tr }}</th>
+                <th>{{ 'PIN' | tr }}</th>
+                <th>{{ 'Mobile punches' | tr }}</th>
                 <th>{{ &quot;Actions&quot; | tr }}</th>
               </tr>
             </thead>
             <tbody>
               @if (mobRegs().length === 0) {
                 <tr>
-                  <td colspan="6" class="text-center text-muted">{{ &quot;No mobile registrations found.&quot; | tr }}</td>
+                  <td colspan="7" class="text-center text-muted">{{ &quot;No mobile registrations found.&quot; | tr }}</td>
                 </tr>
               } @else {
                 @for (m of mobRegs(); track m.mobRegId || m.id || m.empNo) {
@@ -286,6 +271,16 @@
                       <span class="badge" [ngClass]="m.status === 'A' ? 'badge-success' : 'badge-danger'">
                         {{ (m.status === 'A' ? 'Active' : 'Reset / Unlocked') | tr }}
                       </span>
+                    </td>
+                    <td>
+                      @if (m.pinEnabled) {
+                        <button type="button" class="btn btn-secondary btn-sm" [disabled]="loadingPin()"
+                                (click)="viewDevicePin(m.empNo)">
+                          <i class="pi pi-eye" aria-hidden="true"></i> {{ 'View PIN' | tr }}
+                        </button>
+                      } @else {
+                        <span class="text-muted">{{ 'Not enabled' | tr }}</span>
+                      }
                     </td>
                     <td>
                       <div style="display: flex; gap: 0.5rem;">

@@ -125,11 +125,9 @@ input:not([type='file']) {
   border-top: 1px solid #e2e8f0;
 }
 
-.field-help, .field-error { margin: 0.45rem 0 0; font-size: 0.85rem; }
+.field-help { margin: 0.45rem 0 0; font-size: 0.85rem; }
 .field-help { color: #475569; }
-.field-error { color: #b91c1c; }
 .feedback { padding: 0.75rem 1rem; border-radius: 0.5rem; }
-.feedback-error { color: #991b1b; background: #fef2f2; }
 .feedback-success { color: #166534; background: #f0fdf4; }
 
 @media (max-width: 650px) {

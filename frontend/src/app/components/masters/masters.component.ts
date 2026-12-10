@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { anyToIso, toLocalIso } from '../../core/date/date-format';
@@ -7,7 +8,6 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { DialogService } from '../../core/services/dialog.service';
-import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 import {
   Company,
   Department,
@@ -35,7 +35,7 @@ const TYPE_HEADER_CODE = '999';
 @Component({
   selector: 'app-masters',
   standalone: true,
-  imports: [TranslatePipe, CommonModule, FormsModule, RouterLink, DdMmYyyyDateInputDirective, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, RouterLink, DdMmYyyyDateInputDirective],
   templateUrl: './masters.component.html',
   styleUrls: ['./masters.component.scss']
 })
@@ -64,31 +64,6 @@ export class MastersComponent implements OnInit {
   pins = signal<OfficeLocPin[]>([]);
   designations = signal<Designation[]>([]);
   nationalities = signal<NationalityItem[]>([]);
-  readonly masterChart = computed(() => {
-    switch (this.activeTab()) {
-      case 'employees': return this.statusBars(this.filteredEmployees());
-      case 'departments': return this.statusBars(this.filteredDepartments());
-      case 'companies': return this.statusBars(this.filteredCompanies());
-      case 'locations': return this.statusBars(this.filteredLocations());
-      case 'dept-locations': return this.statusBars(this.filteredDeptLocations());
-      case 'parameters': return this.statusBars(this.filteredParameters());
-      case 'parameter-types': return this.statusBars(this.filteredParameterCategories());
-      case 'pins': return this.statusBars(this.filteredPins());
-      case 'shifts': return countBars(this.filteredShifts(), shift => Boolean(shift.shift2FromStr || shift.shift2From), [
-        { key: false, label: 'Single shift', tone: 'blue' },
-        { key: true, label: 'Split shift', tone: 'teal' }
-      ]);
-    }
-  });
-
-  private statusBars(records: readonly { status?: string }[]) {
-    return countBars(records, row => !row.status ? 'unspecified' : row.status === 'A' ? 'active' : 'inactive', [
-      { key: 'active', label: 'Active', tone: 'teal' },
-      { key: 'inactive', label: 'Inactive', tone: 'slate' },
-      { key: 'unspecified', label: 'Status unspecified', tone: 'amber' }
-    ]).filter(bar => bar.value > 0);
-  }
-
   // Shift groups from parameters (where recdId === 'SGRP' && parmCd !== '999')
   shiftGroups = computed(() => {
     return this.parameters().filter(p => (p.recdId === 'SGRP' || p.paraType === 'SGRP') && p.parmCd !== '999');
@@ -127,7 +102,7 @@ export class MastersComponent implements OnInit {
   showModal = signal<boolean>(false);
   isEditMode = signal<boolean>(false);
   modalTitle = signal<string>('');
-  saveError = signal<string>('');
+  private readonly saveError = createErrorToast();
   saveSuccess = signal<string>('');
   savingParameterType = signal(false);
   parameterTypeForm = { code: '', name: '' };
@@ -185,7 +160,7 @@ export class MastersComponent implements OnInit {
   setTab(tab: MasterTab): void {
     this.activeTab.set(tab);
     this.filterSearch.set('');
-    this.saveError.set('');
+    this.saveError.clear();
     this.saveSuccess.set('');
   }
 
@@ -305,7 +280,7 @@ export class MastersComponent implements OnInit {
     const file = input.files?.[0];
     if (!file) return;
     if (file.size > this.maxEmployeePhotoBytes) {
-      this.saveError.set('Photo size must not exceed 65,535 bytes.');
+      this.saveError.show('Photo size must not exceed 65,535 bytes.');
       input.value = '';
       return;
     }
@@ -314,7 +289,7 @@ export class MastersComponent implements OnInit {
     reader.onload = () => {
       if (!this.showModal() || this.newEmp !== employee || input.files?.[0] !== file) return;
       employee.photo = String(reader.result);
-      this.saveError.set('');
+      this.saveError.clear();
       this.changeDetector.markForCheck();
     };
     reader.readAsDataURL(file);
@@ -346,7 +321,7 @@ export class MastersComponent implements OnInit {
 
   openAddModal(): void {
     this.isEditMode.set(false);
-    this.saveError.set('');
+    this.saveError.clear();
     this.saveSuccess.set('');
     const tab = this.activeTab();
 
@@ -443,7 +418,7 @@ export class MastersComponent implements OnInit {
 
   openEditModal(item: any): void {
     this.isEditMode.set(true);
-    this.saveError.set('');
+    this.saveError.clear();
     this.saveSuccess.set('');
     const tab = this.activeTab();
 
@@ -506,7 +481,7 @@ export class MastersComponent implements OnInit {
 
   editParameterType(category: ParameterCategory): void {
     this.isEditMode.set(true);
-    this.saveError.set('');
+    this.saveError.clear();
     this.modalTitle.set('Edit Parameter Type');
     this.parameterTypeForm = { code: category.code, name: category.name };
     this.showModal.set(true);
@@ -515,12 +490,12 @@ export class MastersComponent implements OnInit {
   closeModal(): void {
     if (this.savingParameterType()) return;
     this.showModal.set(false);
-    this.saveError.set('');
+    this.saveError.clear();
   }
 
   saveMaster(): void {
     const tab = this.activeTab();
-    this.saveError.set('');
+    this.saveError.clear();
 
     if (tab === 'employees') {
       // The list API can return empNo as a number; calling .trim() on that threw a
@@ -528,11 +503,11 @@ export class MastersComponent implements OnInit {
       this.newEmp.empNo = String(this.newEmp.empNo ?? '');
       this.newEmp.empName = String(this.newEmp.empName ?? '');
       if (!this.newEmp.empNo || !this.newEmp.empNo.trim()) {
-        this.saveError.set('Employee Number is required.');
+        this.saveError.show('Employee Number is required.');
         return;
       }
       if (!this.newEmp.empName || !this.newEmp.empName.trim()) {
-        this.saveError.set('Employee Name is required.');
+        this.saveError.show('Employee Name is required.');
         return;
       }
       const isUpdate = this.isEditMode();
@@ -547,7 +522,7 @@ export class MastersComponent implements OnInit {
         ];
         const missingField = requiredFields.find(([value]) => !value);
         if (missingField) {
-          this.saveError.set(missingField[1]);
+          this.saveError.show(missingField[1]);
           return;
         }
       }
@@ -574,11 +549,11 @@ export class MastersComponent implements OnInit {
           this.apiService.getEmployees().subscribe(d => this.employees.set(d));
           this.apiService.getShifts().subscribe(d => this.shifts.set(d));
         },
-        error: err => this.saveError.set('Failed to save employee: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to save employee: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'departments') {
       if (!this.newDept.deptName) {
-        this.saveError.set('Department Name is required.');
+        this.saveError.show('Department Name is required.');
         return;
       }
       this.apiService.saveDepartment(this.newDept).subscribe({
@@ -586,11 +561,11 @@ export class MastersComponent implements OnInit {
           this.closeModal();
           this.apiService.getDepartments().subscribe(d => this.departments.set(d));
         },
-        error: err => this.saveError.set('Failed to save department: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to save department: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'companies') {
       if (!this.newCompany.compName && !this.newCompany.companyName) {
-        this.saveError.set('Company Name is required.');
+        this.saveError.show('Company Name is required.');
         return;
       }
       const compPayload: Partial<Company> = {
@@ -604,11 +579,11 @@ export class MastersComponent implements OnInit {
           this.closeModal();
           this.apiService.getCompanies().subscribe(d => this.companies.set(d));
         },
-        error: err => this.saveError.set('Failed to save company: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to save company: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'locations') {
       if (!this.newLoc.locName && !this.newLoc.locDesc) {
-        this.saveError.set('Location Name is required.');
+        this.saveError.show('Location Name is required.');
         return;
       }
       const locPayload: Partial<Location> = {
@@ -621,11 +596,11 @@ export class MastersComponent implements OnInit {
           this.closeModal();
           this.apiService.getLocations().subscribe(d => this.locations.set(d));
         },
-        error: err => this.saveError.set('Failed to save location: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to save location: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'dept-locations') {
       if (!this.newDeptLoc.deptCode || !this.newDeptLoc.locCode) {
-        this.saveError.set('Please select both Department and Location.');
+        this.saveError.show('Please select both Department and Location.');
         return;
       }
       this.apiService.saveDeptLocation(this.newDeptLoc).subscribe({
@@ -633,18 +608,18 @@ export class MastersComponent implements OnInit {
           this.closeModal();
           this.apiService.getDeptLocations(undefined, undefined, true).subscribe(d => this.deptLocations.set(d));
         },
-        error: err => this.saveError.set('Failed to save Department Location: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to save Department Location: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'shifts') {
       if (!this.newShift.empNo) {
-        this.saveError.set('Please select an employee.');
+        this.saveError.show('Please select an employee.');
         return;
       }
       const selectedEmp = this.employees().find(e => String(e.empNo) === String(this.newShift.empNo));
       const secondIn = this.newShift.shift2InTime || '';
       const secondOut = this.newShift.shift2OutTime || '';
       if (Boolean(secondIn) !== Boolean(secondOut)) {
-        this.saveError.set('Enter both times for the second shift or leave both empty.');
+        this.saveError.show('Enter both times for the second shift or leave both empty.');
         return;
       }
       const shiftPayload = {
@@ -664,7 +639,7 @@ export class MastersComponent implements OnInit {
           this.closeModal();
           this.apiService.getShifts().subscribe(d => this.shifts.set(d));
         },
-        error: err => this.saveError.set('Failed to save shift: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to save shift: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'parameter-types') {
       this.saveParameterType();
@@ -673,23 +648,23 @@ export class MastersComponent implements OnInit {
       const parmCd = (this.newParam.parmCd || this.newParam.paraCode || '').trim();
       const desc = (this.newParam.lngDesc || this.newParam.paraDesc || '').trim();
       if (!recdId || !parmCd || !desc) {
-        this.saveError.set('Record Type, Param Code, and Description are required.');
+        this.saveError.show('Record Type, Param Code, and Description are required.');
         return;
       }
       if (recdId.length > 4) {
-        this.saveError.set('Record Type must not exceed 4 characters.');
+        this.saveError.show('Record Type must not exceed 4 characters.');
         return;
       }
       if (parmCd.length > 3) {
-        this.saveError.set('Param Code must not exceed 3 characters.');
+        this.saveError.show('Param Code must not exceed 3 characters.');
         return;
       }
       if (parmCd === TYPE_HEADER_CODE) {
-        this.saveError.set('Code 999 is reserved for the parameter type name.');
+        this.saveError.show('Code 999 is reserved for the parameter type name.');
         return;
       }
       if (!this.isEditMode() && !this.activeParameterCategories().some(category => category.code === recdId)) {
-        this.saveError.set('Select an active record type.');
+        this.saveError.show('Select an active record type.');
         return;
       }
       const shortDesc = this.newParam.shtDesc ?? '';
@@ -713,11 +688,11 @@ export class MastersComponent implements OnInit {
           this.apiService.getDesignations().subscribe(d => this.designations.set(d));
           this.apiService.getNationalities().subscribe(d => this.nationalities.set(d));
         },
-        error: err => this.saveError.set('Failed to save parameter: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to save parameter: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'pins') {
       if (!this.newPin.latitude || !this.newPin.longitude) {
-        this.saveError.set('Latitude and Longitude are required.');
+        this.saveError.show('Latitude and Longitude are required.');
         return;
       }
       this.apiService.saveOfficeLocPin(this.newPin).subscribe({
@@ -725,7 +700,7 @@ export class MastersComponent implements OnInit {
           this.closeModal();
           this.apiService.getOfficeLocPins().subscribe(d => this.pins.set(d));
         },
-        error: err => this.saveError.set('Failed to save GPS pin: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to save GPS pin: ' + (err.error?.message || err.message))
       });
     }
   }
@@ -768,40 +743,40 @@ export class MastersComponent implements OnInit {
       variant: 'danger'
     });
     if (!confirmed) return;
-    this.saveError.set('');
+    this.saveError.clear();
 
     if (tab === 'employees' && item.empNo) {
       this.apiService.deleteEmployee(item.empNo).subscribe({
         next: () => this.apiService.getEmployees().subscribe(d => this.employees.set(d)),
-        error: err => this.saveError.set('Failed to delete employee: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to delete employee: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'departments' && item.deptCode) {
       this.apiService.deleteDepartment(item.deptCode).subscribe({
         next: () => this.apiService.getDepartments().subscribe(d => this.departments.set(d)),
-        error: err => this.saveError.set('Failed to delete department: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to delete department: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'companies' && item.compCd) {
       this.apiService.deleteCompany(item.compCd).subscribe({
         next: () => this.apiService.getCompanies().subscribe(d => this.companies.set(d)),
-        error: err => this.saveError.set('Failed to delete company: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to delete company: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'locations' && item.locCode) {
       this.apiService.deleteLocation(item.locCode).subscribe({
         next: () => this.apiService.getLocations().subscribe(d => this.locations.set(d)),
-        error: err => this.saveError.set('Failed to delete location: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to delete location: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'dept-locations') {
       const deptLocId = item.id || item.deptLocSeq || item.deptLocId;
       if (deptLocId) {
         this.apiService.deleteDeptLocation(deptLocId).subscribe({
           next: () => this.apiService.getDeptLocations(undefined, undefined, true).subscribe(d => this.deptLocations.set(d)),
-          error: err => this.saveError.set('Failed to delete department location: ' + (err.error?.message || err.message))
+          error: err => this.saveError.show('Failed to delete department location: ' + (err.error?.message || err.message))
         });
       }
     } else if (tab === 'shifts' && item.shiftId) {
       this.apiService.deleteShift(item.shiftId).subscribe({
         next: () => this.apiService.getShifts().subscribe(d => this.shifts.set(d)),
-        error: err => this.saveError.set('Failed to delete shift: ' + (err.error?.message || err.message))
+        error: err => this.saveError.show('Failed to delete shift: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'parameters') {
       const recd = item.recdId || item.paraType;
@@ -809,7 +784,7 @@ export class MastersComponent implements OnInit {
       if (recd && code) {
         this.apiService.deleteParameter(recd, code).subscribe({
           next: () => this.apiService.getParameters(undefined, true).subscribe(d => this.parameters.set(d)),
-          error: err => this.saveError.set('Failed to delete parameter: ' + (err.error?.message || err.message))
+          error: err => this.saveError.show('Failed to delete parameter: ' + (err.error?.message || err.message))
         });
       }
     } else if (tab === 'pins') {
@@ -817,7 +792,7 @@ export class MastersComponent implements OnInit {
       if (pinId) {
         this.apiService.deleteOfficeLocPin(pinId).subscribe({
           next: () => this.apiService.getOfficeLocPins().subscribe(d => this.pins.set(d)),
-          error: err => this.saveError.set('Failed to delete GPS pin: ' + (err.error?.message || err.message))
+          error: err => this.saveError.show('Failed to delete GPS pin: ' + (err.error?.message || err.message))
         });
       }
     }
@@ -942,11 +917,11 @@ export class MastersComponent implements OnInit {
     const code = this.parameterTypeForm.code.trim().toUpperCase();
     const name = this.parameterTypeForm.name.trim();
     if (!editing && !/^[A-Z0-9]{1,4}$/.test(code)) {
-      this.saveError.set('Enter a record type code with 1 to 4 letters or digits.');
+      this.saveError.show('Enter a record type code with 1 to 4 letters or digits.');
       return;
     }
     if (!name || name.length > 250) {
-      this.saveError.set('Enter a parameter type name up to 250 characters.');
+      this.saveError.show('Enter a parameter type name up to 250 characters.');
       return;
     }
     this.savingParameterType.set(true);
@@ -960,7 +935,7 @@ export class MastersComponent implements OnInit {
       },
       error: err => {
         this.savingParameterType.set(false);
-        this.saveError.set(err.error?.message || 'The parameter type could not be saved. Refresh and try again.');
+        this.saveError.show(err.error?.message || 'The parameter type could not be saved. Refresh and try again.');
       }
     });
   }

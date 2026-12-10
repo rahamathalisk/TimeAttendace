@@ -96,7 +96,29 @@ public class LeaveController {
         }
     }
 
-    // Run Kuwait Labour Law Monthly Leave Accrual (+2.5 days/month, capped at 90 days)
+    public record AccrualRateRequest(java.math.BigDecimal monthlyAccrualDays) {}
+
+    @GetMapping("/accrual/schedule")
+    public ResponseEntity<?> accrualSchedule(@AuthenticationPrincipal UserPrincipal user) {
+        if (!isAdmin(user)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Administrator access is required."));
+        }
+        return ResponseEntity.ok(leaveService.accrualSchedule());
+    }
+
+    @PutMapping("/accrual/rate")
+    public ResponseEntity<?> updateAccrualRate(@RequestBody AccrualRateRequest request,
+                                               @AuthenticationPrincipal UserPrincipal user) {
+        if (!isAdmin(user)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", "Administrator access is required."));
+        }
+        try {
+            return ResponseEntity.ok(Map.of("monthlyAccrualDays", leaveService.updateAnnualAccrualRate(request.monthlyAccrualDays())));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
     @PostMapping("/accrual/run-monthly")
     public ResponseEntity<?> runMonthlyAccrual(
             @RequestParam(required = false) String month,

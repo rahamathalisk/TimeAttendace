@@ -1,15 +1,15 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
 import { Component, OnInit, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
-import { ChartBar, SummaryChartComponent } from '../summary-chart/summary-chart.component';
 import { Employee } from '../../core/models/models';
 import { ApiService, LeaveWorkflowApprover } from '../../core/services/api.service';
 
 @Component({
   selector: 'app-leave-workflow',
   standalone: true,
-  imports: [TranslatePipe, FormsModule, SummaryChartComponent],
+  imports: [TranslatePipe, FormsModule],
   templateUrl: './leave-workflow.component.html',
   styleUrl: './leave-workflow.component.scss'
 })
@@ -25,7 +25,7 @@ export class LeaveWorkflowComponent implements OnInit {
   readonly loadingLists = signal(false);
   readonly ready = signal(false);
   readonly busy = signal(false);
-  readonly error = signal('');
+  private readonly error = createErrorToast();
   readonly success = signal('');
   readonly employee = computed(() => this.employees().find(e => e.empSeq === this.selectedEmployee()));
   readonly matchingEmployees = computed(() => {
@@ -42,13 +42,6 @@ export class LeaveWorkflowComponent implements OnInit {
     return this.approvers().filter(a => a.empNo.toLowerCase() !== employee?.empNo.toLowerCase());
   });
   readonly eligibleIds = computed(() => new Set(this.eligibleApprovers().map(a => a.userId)));
-  readonly coverageChart = computed<ChartBar[]>(() => {
-    const assigned = this.levels().filter(id => this.eligibleIds().has(id)).length;
-    return [
-      { label: 'Assigned', value: assigned, tone: 'teal' },
-      { label: 'Needs approver', value: this.levels().length - assigned, tone: 'amber' }
-    ];
-  });
   readonly canSave = computed(() => {
     const levels = this.levels();
     return levels.every(id => this.eligibleIds().has(id)) && new Set(levels).size === levels.length;
@@ -67,7 +60,7 @@ export class LeaveWorkflowComponent implements OnInit {
   }
 
   loadOptions(): void {
-    this.error.set('');
+    this.error.clear();
     this.loadingLists.set(true);
     forkJoin({ employees: this.api.getEmployees(), approvers: this.api.getLeaveWorkflowApprovers() }).subscribe({
       next: ({ employees, approvers }) => {
@@ -77,7 +70,7 @@ export class LeaveWorkflowComponent implements OnInit {
         this.loadingLists.set(false);
       },
       error: () => {
-        this.error.set('Could not load employees and approvers.');
+        this.error.show('Could not load employees and approvers.');
         this.loadingLists.set(false);
       }
     });
@@ -95,7 +88,7 @@ export class LeaveWorkflowComponent implements OnInit {
     this.savedLevels.set([]);
     this.ready.set(false);
     this.success.set('');
-    this.error.set('');
+    this.error.clear();
     if (empSeq == null) return;
     this.busy.set(true);
     this.api.getLeaveWorkflow(empSeq).subscribe({
@@ -106,7 +99,7 @@ export class LeaveWorkflowComponent implements OnInit {
         this.busy.set(false);
       },
       error: () => {
-        this.error.set('Could not load this employee’s workflow.');
+        this.error.show('Could not load this employee’s workflow.');
         this.busy.set(false);
       }
     });
@@ -140,14 +133,14 @@ export class LeaveWorkflowComponent implements OnInit {
   private edit(levels: string[]): void {
     this.levels.set(levels);
     this.success.set('');
-    this.error.set('');
+    this.error.clear();
   }
 
   save(): void {
     const empSeq = this.selectedEmployee();
     if (empSeq == null || this.busy() || !this.ready() || !this.dirty() || !this.canSave()) return;
     this.busy.set(true);
-    this.error.set('');
+    this.error.clear();
     this.success.set('');
     this.api.saveLeaveWorkflow(empSeq, this.levels()).subscribe({
       next: config => {
@@ -158,7 +151,7 @@ export class LeaveWorkflowComponent implements OnInit {
         this.busy.set(false);
       },
       error: err => {
-        this.error.set(err.error?.message || 'Could not save the approval hierarchy.');
+        this.error.show(err.error?.message || 'Could not save the approval hierarchy.');
         this.busy.set(false);
       }
     });

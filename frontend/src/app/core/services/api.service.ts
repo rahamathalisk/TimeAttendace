@@ -19,10 +19,15 @@ import {
   LeaveBalance,
   LeaveBalanceRequest,
   LeaveAccrualLog,
+  LeaveAccrualSchedule,
   LeaveResumptionRequest,
   LeaveApply,
   LeaveActionLog,
   AttendanceEntry,
+  PunchCorrectionDraft,
+  PunchCorrectionRequest,
+  AttendanceOutage,
+  AttendanceOutageDraft,
   AttendanceEnquiryItem,
   AttendanceReport,
   AttendanceReportType,
@@ -56,6 +61,32 @@ export class ApiService {
 
   getAuditLogs(filters: Record<string, string>): Observable<AuditLogPage> {
     return this.http.get<AuditLogPage>(`${this.baseUrl}/audit-logs`, { params: filters });
+  }
+
+  getPunchCorrections(queue = false): Observable<PunchCorrectionRequest[]> {
+    return this.http.get<PunchCorrectionRequest[]>(`${this.baseUrl}/attendance/punch-corrections${queue ? '/queue' : ''}`);
+  }
+
+  requestPunchCorrection(draft: PunchCorrectionDraft): Observable<PunchCorrectionRequest> {
+    return this.http.post<PunchCorrectionRequest>(`${this.baseUrl}/attendance/punch-corrections`, draft);
+  }
+
+  decidePunchCorrection(id: number, approve: boolean, note: string): Observable<PunchCorrectionRequest> {
+    return this.http.put<PunchCorrectionRequest>(`${this.baseUrl}/attendance/punch-corrections/${id}/decision`, { approve, note });
+  }
+
+  getAttendanceOutages(): Observable<AttendanceOutage[]> {
+    return this.http.get<AttendanceOutage[]>(`${this.baseUrl}/attendance/outages`);
+  }
+
+  saveAttendanceOutage(draft: AttendanceOutageDraft, id: number | null): Observable<AttendanceOutage> {
+    const url = `${this.baseUrl}/attendance/outages`;
+    return id === null ? this.http.post<AttendanceOutage>(url, draft)
+      : this.http.put<AttendanceOutage>(`${url}/${id}`, draft);
+  }
+
+  removeAttendanceOutage(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/attendance/outages/${id}`);
   }
 
   // --- MASTERS ---
@@ -237,6 +268,10 @@ export class ApiService {
     return this.http.get<any[]>(`${this.baseUrl}/attendance/mobile-registrations`, { params });
   }
 
+  viewMobileRegistrationPin(empNo: string): Observable<{ pin: number }> {
+    return this.http.get<{ pin: number }>(`${this.baseUrl}/attendance/mobile-registrations/${encodeURIComponent(empNo)}/pin`);
+  }
+
   resetMobileRegistration(id: number | string, reason?: string): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.baseUrl}/attendance/mobile-registrations/${id}/reset`, { reason });
   }
@@ -310,6 +345,14 @@ export class ApiService {
   runMonthlyLeaveAccrual(month?: string): Observable<any> {
     const params = month ? new HttpParams().set('month', month) : undefined;
     return this.http.post<any>(`${this.baseUrl}/leave/accrual/run-monthly`, {}, { params });
+  }
+
+  updateAnnualAccrualRate(monthlyAccrualDays: number): Observable<{ monthlyAccrualDays: number }> {
+    return this.http.put<{ monthlyAccrualDays: number }>(`${this.baseUrl}/leave/accrual/rate`, { monthlyAccrualDays });
+  }
+
+  getLeaveAccrualSchedule(): Observable<LeaveAccrualSchedule> {
+    return this.http.get<LeaveAccrualSchedule>(`${this.baseUrl}/leave/accrual/schedule`);
   }
 
   getLeaveAccrualLogs(empNo?: string): Observable<LeaveAccrualLog[]> {

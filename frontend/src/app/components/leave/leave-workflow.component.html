@@ -33,9 +33,6 @@
             <p>{{ (levels().length ? 'Each approver acts before the request moves to the next level.' : 'Requests go to the shared approval inbox.') | tr }}</p>
           </div>
         </div>
-        @if (levels().length) {
-          <app-summary-chart class="workflow-coverage" [title]="&quot;Approval levels&quot; | tr" [bars]="coverageChart()" />
-        }
       }
     </section>
 
@@ -53,7 +50,6 @@
       </header>
 
       <div class="sequence-body">
-        @if (error()) { <p class="feedback feedback-error" role="alert">{{ (error()) | tr }}</p> }
         @if (success()) { <p class="feedback feedback-success" role="status">{{ (success()) | tr }}</p> }
 
         @if (loadingLists() || (busy() && !ready())) {

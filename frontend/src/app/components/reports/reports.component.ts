@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
@@ -8,7 +9,6 @@ import { FormsModule } from '@angular/forms';
 import { Observable, Subscription, finalize, interval, tap } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
-import { ChartBar, SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 import {
   Department,
   Location,
@@ -25,7 +25,7 @@ const REPORT_REFRESH_MS = 30_000;
 @Component({
   selector: 'app-reports',
   standalone: true,
-  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe],
   templateUrl: './reports.component.html',
   styleUrls: ['./reports.component.scss']
 })
@@ -42,29 +42,12 @@ export class ReportsComponent implements OnInit {
   private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
   private enquiry?: Subscription;
+  readonly selectedReportEmployee = computed(() =>
+    this.report()?.employees.find(group => group.employee.id === this.selectedReportEmployeeId()));
   transactionResults = signal<AttendanceTransactionItem[]>([]);
-  readonly reportChart = computed<ChartBar[]>(() => {
-    const total = this.report()?.totals;
-    if (!total) return [];
-    return [
-      { label: 'Scheduled', value: total.scheduled, display: this.hours(total.scheduled), tone: 'slate' },
-      { label: 'Attended', value: total.attended, display: this.hours(total.attended), tone: 'teal' },
-      { label: 'Late', value: total.late, display: this.hours(total.late), tone: 'amber' },
-      { label: 'Authorized', value: total.authorized, display: this.hours(total.authorized), tone: 'blue' },
-      { label: 'Shortage', value: total.shortage, display: this.shortageDuration(total.shortage), tone: 'rose' }
-    ];
-  });
-  readonly transactionChart = computed(() => {
-    const records = this.transactionResults();
-    if (!records.length) return [];
-    return countBars(records, row => row.type, Array.from(new Set(records.map(row => row.type)))
-      .map(type => ({ key: type, label: type })));
-  });
   isLoading = signal<boolean>(false);
   isExporting = signal<boolean>(false);
-  private readonly enquiryError = signal('');
-  private readonly exportError = signal('');
-  readonly errorMessage = computed(() => this.enquiryError() || this.exportError());
+  private readonly errorMessage = createErrorToast();
 
   // Filters (Matching legacy time-attendance-enquiry.xhtml & dept-attendace-list.xhtml)
   selectedDeptCode: number | null = null;
@@ -171,7 +154,7 @@ export class ReportsComponent implements OnInit {
 
   private datesValid(): boolean {
     if (!this.fromDate || !this.toDate || this.fromDate > this.toDate) {
-      this.enquiryError.set('Choose a valid start and end date.');
+      this.errorMessage.show('Choose a valid start and end date.');
       return false;
     }
     return true;
@@ -182,10 +165,10 @@ export class ReportsComponent implements OnInit {
       if (this.enquiry && !this.enquiry.closed) return;
     } else {
       this.enquiry?.unsubscribe();
-      this.enquiryError.set('');
-      this.exportError.set('');
+      this.errorMessage.clear();
       this.report.set(null);
       this.transactionResults.set([]);
+      this.isLoading.set(false);
     }
     if (!this.datesValid()) return;
     if (!background) this.isLoading.set(true);
@@ -210,19 +193,22 @@ export class ReportsComponent implements OnInit {
         if (!background) this.isLoading.set(false);
       })
     ).subscribe({
-      next: () => this.enquiryError.set(''),
       error: (err: { error?: { message?: string } }) => {
-        if (!background) this.enquiryError.set(err.error?.message || 'Could not load attendance records.');
+        if (!background) this.errorMessage.show(err.error?.message || 'Could not load attendance records.');
       }
     });
+  }
+
+  employeeContext(employee: AttendanceReport['employees'][number]['employee']): string {
+    return [employee.company, employee.department, employee.jobTitle, employee.grade].filter(Boolean).join(' · ');
   }
 
   moveEmployeeTab(event: KeyboardEvent, index: number, employees: AttendanceReport['employees']): void {
     const count = employees.length;
     let next: number;
     switch (event.key) {
-      case 'ArrowLeft': next = (index - 1 + count) % count; break;
-      case 'ArrowRight': next = (index + 1) % count; break;
+      case 'ArrowUp': next = (index - 1 + count) % count; break;
+      case 'ArrowDown': next = (index + 1) % count; break;
       case 'Home': next = 0; break;
       case 'End': next = count - 1; break;
       default: return;
@@ -233,10 +219,6 @@ export class ReportsComponent implements OnInit {
     tab.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
   }
 
-  employeeContext(employee: AttendanceReport['employees'][number]['employee']): string {
-    return [employee.company, employee.department, employee.jobTitle, employee.grade].filter(Boolean).join(' · ');
-  }
-
   statusBadgeClass(status: string): string {
     switch (status) {
       case 'Absent': return 'badge-danger';
@@ -244,6 +226,7 @@ export class ReportsComponent implements OnInit {
       case 'Weekly holiday': return 'status-holiday';
       case 'Rest day': return 'badge-secondary';
       case 'Missing punch': return 'status-missing-punch';
+      case 'Attendance outage': return 'badge-info';
       case 'Shortage': return 'badge-warning';
       case 'Complete': return 'badge-success';
       case 'No shift': return 'status-no-shift';
@@ -269,7 +252,7 @@ export class ReportsComponent implements OnInit {
     const reportName = format === 'pdf' ? 'attendance' : `attendance_${type.toLowerCase()}`;
     const filename = `${reportName}_${this.fromDate}_${this.toDate}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
     this.isExporting.set(true);
-    this.exportError.set('');
+    this.errorMessage.clear();
     this.apiService.downloadAttendanceReport(type, this.filters(), format).subscribe({
       next: blob => {
         const url = URL.createObjectURL(blob);
@@ -282,7 +265,7 @@ export class ReportsComponent implements OnInit {
       },
       error: () => {
         this.isExporting.set(false);
-        this.exportError.set('Could not download the attendance report.');
+        this.errorMessage.show('Could not download the attendance report.');
       }
     });
   }
