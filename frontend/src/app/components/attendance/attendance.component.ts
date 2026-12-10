@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
@@ -40,7 +41,7 @@ export class AttendanceComponent implements OnInit {
   isLoading = signal<boolean>(false);
   isSubmitting = signal<boolean>(false);
   successMessage = signal<string>('');
-  errorMessage = signal<string>('');
+  private readonly errorMessage = createErrorToast();
 
   // Form Model (matching legacy emp-in-out.xhtml)
   selectedEmpNo = '';
@@ -147,12 +148,12 @@ export class AttendanceComponent implements OnInit {
 
   submitManualEntry(): void {
     if (!this.selectedEmpNo || !this.entryDate || !this.entryTime) {
-      this.errorMessage.set('Please select an employee, entry date, and time.');
+      this.errorMessage.show('Please select an employee, entry date, and time.');
       return;
     }
 
     this.isSubmitting.set(true);
-    this.errorMessage.set('');
+    this.errorMessage.clear();
 
     const emp = this.employees().find(e => e.empNo === this.selectedEmpNo);
     const isRangeType = this.entryType === 'PERMISSION' || this.entryType === 'OUT_DUTY';
@@ -182,8 +183,7 @@ export class AttendanceComponent implements OnInit {
       error: (err) => {
         this.isSubmitting.set(false);
         const msg = err?.error?.message || 'Failed to record attendance entry. Please check the entered parameters.';
-        this.errorMessage.set(msg);
-        setTimeout(() => this.errorMessage.set(''), 5000);
+        this.errorMessage.show(msg);
       }
     });
   }
@@ -207,7 +207,7 @@ export class AttendanceComponent implements OnInit {
         this.apiService.getManualEntries().subscribe(d => this.entries.set(d));
       },
       error: (err) => {
-        this.errorMessage.set(err?.error?.message || 'Failed to delete adjustment entry.');
+        this.errorMessage.show(err?.error?.message || 'Failed to delete adjustment entry.');
       }
     });
   }
@@ -231,7 +231,7 @@ export class AttendanceComponent implements OnInit {
           this.loadMobileRegistrations();
         },
         error: (err) => {
-          this.errorMessage.set(err?.error?.message || 'Failed to reset mobile registration.');
+          this.errorMessage.show(err?.error?.message || 'Failed to reset mobile registration.');
         }
       });
     }
@@ -255,7 +255,7 @@ export class AttendanceComponent implements OnInit {
           this.loadMobileRegistrations();
         },
         error: (err: any) => {
-          this.errorMessage.set(err?.error?.message || 'Failed to delete mobile registration.');
+          this.errorMessage.show(err?.error?.message || 'Failed to delete mobile registration.');
         }
       });
     }

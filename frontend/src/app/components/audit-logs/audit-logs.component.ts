@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
@@ -45,7 +46,7 @@ export class AuditLogsComponent {
   readonly page = signal<AuditLogPage | null>(null);
   readonly selected = signal<AuditLogEntry | null>(null);
   readonly loading = signal(false);
-  readonly error = signal('');
+  private readonly error = createErrorToast();
   filters = { employee: '', from: '', to: '', type: '', action: '' };
   private applied: Record<string, string> = {};
   private cursors: Array<string | null> = [null];
@@ -77,7 +78,7 @@ export class AuditLogsComponent {
 
   apply(): void {
     if (this.filters.from && this.filters.to && this.filters.from > this.filters.to) {
-      this.error.set('From date must be on or before To date.');
+      this.error.show('From date must be on or before To date.');
       return;
     }
     const applied = Object.fromEntries(Object.entries(this.filters)
@@ -101,7 +102,7 @@ export class AuditLogsComponent {
 
   private load(cursors: Array<string | null>, applied: Record<string, string>): void {
     if (this.loading()) return;
-    this.error.set('');
+    this.error.clear();
     this.loading.set(true);
     const beforeId = cursors.at(-1);
     this.api.getAuditLogs(beforeId ? { ...applied, beforeId } : applied).pipe(
@@ -115,7 +116,7 @@ export class AuditLogsComponent {
         this.page.set(page);
         this.selected.set(null);
       },
-      error: response => this.error.set(response.status === 403
+      error: response => this.error.show(response.status === 403
         ? 'Administrator access is required to read audit logs.'
         : 'Could not load audit logs. Try applying the filters again.')
     });

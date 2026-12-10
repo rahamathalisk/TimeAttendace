@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
@@ -56,7 +57,7 @@ export class ReportsComponent implements OnInit {
   });
   isLoading = signal<boolean>(false);
   isExporting = signal<boolean>(false);
-  errorMessage = signal<string>('');
+  private readonly errorMessage = createErrorToast();
 
   // Filters (Matching legacy time-attendance-enquiry.xhtml & dept-attendace-list.xhtml)
   selectedDeptCode: number | null = null;
@@ -160,7 +161,7 @@ export class ReportsComponent implements OnInit {
 
   private datesValid(): boolean {
     if (!this.fromDate || !this.toDate || this.fromDate > this.toDate) {
-      this.errorMessage.set('Choose a valid start and end date.');
+      this.errorMessage.show('Choose a valid start and end date.');
       return false;
     }
     return true;
@@ -168,7 +169,7 @@ export class ReportsComponent implements OnInit {
 
   runEnquiry(): void {
     const version = ++this.queryVersion;
-    this.errorMessage.set('');
+    this.errorMessage.clear();
     this.report.set(null);
     this.transactionResults.set([]);
     this.isLoading.set(false);
@@ -178,7 +179,7 @@ export class ReportsComponent implements OnInit {
     const failed = (err: { error?: { message?: string } }) => {
       if (version !== this.queryVersion) return;
       this.isLoading.set(false);
-      this.errorMessage.set(err.error?.message || 'Could not load attendance records.');
+      this.errorMessage.show(err.error?.message || 'Could not load attendance records.');
     };
     if (reportType) {
       this.apiService.getAttendanceReport(reportType, this.filters()).subscribe({
@@ -258,7 +259,7 @@ export class ReportsComponent implements OnInit {
     const reportName = format === 'pdf' ? 'attendance' : `attendance_${type.toLowerCase()}`;
     const filename = `${reportName}_${this.fromDate}_${this.toDate}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
     this.isExporting.set(true);
-    this.errorMessage.set('');
+    this.errorMessage.clear();
     this.apiService.downloadAttendanceReport(type, this.filters(), format).subscribe({
       next: blob => {
         const url = URL.createObjectURL(blob);
@@ -271,7 +272,7 @@ export class ReportsComponent implements OnInit {
       },
       error: () => {
         this.isExporting.set(false);
-        this.errorMessage.set('Could not download the attendance report.');
+        this.errorMessage.show('Could not download the attendance report.');
       }
     });
   }

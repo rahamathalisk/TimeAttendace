@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -28,34 +29,34 @@ export class ChangePasswordComponent {
     confirmation: ''
   });
   readonly saving = signal(false);
-  readonly error = signal('');
+  private readonly error = createErrorToast();
 
   save(): void {
     if (this.saving()) return;
     const { currentPassword, newPassword, confirmation } = this.form.getRawValue();
     if (!currentPassword.trim()) {
-      this.error.set('Enter your current password.');
+      this.error.show('Enter your current password.');
       return;
     }
     if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(newPassword.trim())) {
-      this.error.set('Password must be at least 8 characters and include a letter and a number.');
+      this.error.show('Password must be at least 8 characters and include a letter and a number.');
       return;
     }
     if (newPassword !== confirmation) {
-      this.error.set('The new passwords do not match.');
+      this.error.show('The new passwords do not match.');
       return;
     }
     if (currentPassword.trim() === newPassword.trim()) {
-      this.error.set('Choose a different new password.');
+      this.error.show('Choose a different new password.');
       return;
     }
-    this.error.set('');
+    this.error.clear();
     this.saving.set(true);
     this.auth.changeOwnPassword(currentPassword, newPassword).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.saving.set(false))
     ).subscribe({
-      error: response => this.error.set(response.error?.message || 'Could not change your password. Please try again.')
+      error: response => this.error.show(response.error?.message || 'Could not change your password. Please try again.')
     });
   }
 }

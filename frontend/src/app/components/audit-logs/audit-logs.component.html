@@ -39,7 +39,6 @@
     </div>
   </form>
 
-  @if (error()) { <p class="alert alert-danger" role="alert">{{ (error()) | tr }}</p> }
   @if (loading()) { <p class="audit-message" role="status">{{ &quot;Loading audit logs…&quot; | tr }}</p> }
 
   @if (page(); as results) {

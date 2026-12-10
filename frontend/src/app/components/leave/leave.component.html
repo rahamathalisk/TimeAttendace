@@ -28,16 +28,7 @@
     </div>
   }
 
-  @if (errorMsg()) {
-    <div class="alert alert-danger">
-      <i class="pi pi-exclamation-triangle"></i>
-      <span>{{ (errorMsg()) | tr }}</span>
-    </div>
-  }
 
-  @if ((activeTab() === 'apply' || activeTab() === 'balance') && leaveTypeCatalogLoaded() && !leaveTypes().length) {
-    <div class="alert alert-danger" role="status">{{ &quot;No active leave types are configured for this database.&quot; | tr }}</div>
-  }
 
   <!-- TAB 1: QUICK APPLY LEAVE -->
   @if (activeTab() === 'apply') {
@@ -729,12 +720,6 @@
           <button class="close-btn" (click)="closeRejectModal()"><i class="pi pi-times"></i></button>
         </div>
         <div class="modal-body">
-          @if (rejectModalError()) {
-            <div class="alert alert-danger" style="margin-bottom: 0.75rem;">
-              <i class="pi pi-exclamation-triangle"></i>
-              <span>{{ (rejectModalError()) | tr }}</span>
-            </div>
-          }
           <div class="form-group">
             <label>{{ &quot;Reason for Rejection *&quot; | tr }}</label>
             <textarea [(ngModel)]="rejectComments" rows="3" [placeholder]="&quot;Provide reason for rejection...&quot; | tr" required></textarea>

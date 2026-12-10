@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 ﻿import { LanguageSwitchComponent, TranslatePipe } from '../../core/i18n';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
@@ -14,7 +15,7 @@ import { AuthService } from '../../core/services/auth.service';
 })
 export class LoginComponent implements OnInit {
   isLoading = false;
-  errorMessage = '';
+  private readonly errorToast = createErrorToast();
   passwordChanged = false;
   userId = '';
   password = '';
@@ -36,12 +37,12 @@ export class LoginComponent implements OnInit {
 
   onLogin(): void {
     if (!this.userId || !this.password) {
-      this.errorMessage = 'Please enter User ID / Employee No and Password.';
+      this.errorToast.show('Please enter User ID / Employee No and Password.');
       return;
     }
 
     this.isLoading = true;
-    this.errorMessage = '';
+    this.errorToast.clear();
     this.passwordChanged = false;
 
     this.authService.login(this.userId, this.password).subscribe({
@@ -55,7 +56,7 @@ export class LoginComponent implements OnInit {
       },
       error: (err) => {
         this.isLoading = false;
-        this.errorMessage = err.error?.message || 'Invalid User ID or Password.';
+        this.errorToast.show(err.error?.message || 'Invalid User ID or Password.');
         this.changeDetector.markForCheck();
       }
     });

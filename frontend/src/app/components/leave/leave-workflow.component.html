@@ -53,7 +53,6 @@
       </header>
 
       <div class="sequence-body">
-        @if (error()) { <p class="feedback feedback-error" role="alert">{{ (error()) | tr }}</p> }
         @if (success()) { <p class="feedback feedback-success" role="status">{{ (success()) | tr }}</p> }
 
         @if (loadingLists() || (busy() && !ready())) {

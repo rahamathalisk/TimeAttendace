@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -24,7 +25,7 @@ export class ProfileComponent {
   readonly profile = signal<UserProfile | null>(null);
   readonly loading = signal(false);
   readonly saving = signal(false);
-  readonly error = signal('');
+  private readonly error = createErrorToast();
   readonly notice = signal('');
   readonly removePhoto = signal(false);
   private readonly pendingPhoto = signal<{ file: File; preview: string } | null>(null);
@@ -37,14 +38,14 @@ export class ProfileComponent {
   }
 
   load(): void {
-    this.error.set('');
+    this.error.clear();
     this.loading.set(true);
     this.auth.getProfile().pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.loading.set(false))
     ).subscribe({
       next: profile => this.setProfile(profile),
-      error: () => this.error.set('Could not load your profile. Please try again.')
+      error: () => this.error.show('Could not load your profile. Please try again.')
     });
   }
 
@@ -54,10 +55,10 @@ export class ProfileComponent {
     if (!file) return;
     this.notice.set('');
     if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 2 * 1024 * 1024 || !file.size) {
-      this.error.set('Choose a JPG or PNG photo up to 2 MB.');
+      this.error.show('Choose a JPG or PNG photo up to 2 MB.');
       return;
     }
-    this.error.set('');
+    this.error.clear();
     this.clearPendingPhoto();
     this.pendingPhoto.set({ file, preview: URL.createObjectURL(file) });
     this.removePhoto.set(false);
@@ -66,27 +67,31 @@ export class ProfileComponent {
   discardPhoto(): void {
     this.clearPendingPhoto();
     this.removePhoto.set(!!this.profile()?.photo);
-    this.error.set('');
+    this.error.clear();
     this.notice.set('');
   }
 
   reset(): void {
     const profile = this.profile();
     if (profile) this.setProfile(profile);
-    this.error.set('');
+    this.error.clear();
     this.notice.set('');
   }
 
   save(): void {
+    if (this.saving()) return;
     this.notice.set('');
-    this.error.set('');
-    if (this.form.invalid || this.saving()) {
+    this.error.clear();
+    if (this.form.invalid) {
       this.form.markAllAsTouched();
+      const { name, email } = this.form.controls;
+      this.error.show(name.invalid ? 'Enter your display name.' :
+        email.invalid ? 'Enter a valid email address.' : 'Use digits only without a leading zero.');
       return;
     }
     const { name, email, mobile } = this.form.getRawValue();
     if (Number(mobile) > 2147483647) {
-      this.error.set('Enter a mobile number up to 2,147,483,647.');
+      this.error.show('Enter a mobile number up to 2,147,483,647.');
       return;
     }
     this.saving.set(true);
@@ -99,7 +104,7 @@ export class ProfileComponent {
         this.setProfile(profile);
         this.notice.set('Profile updated.');
       },
-      error: response => this.error.set(response.error?.message || 'Could not save your profile. Please try again.')
+      error: response => this.error.show(response.error?.message || 'Could not save your profile. Please try again.')
     });
   }
 

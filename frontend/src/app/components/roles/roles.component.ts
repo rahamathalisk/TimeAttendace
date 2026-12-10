@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
 import { ChangeDetectorRef, Component, OnInit, signal, computed, inject } from '@angular/core';
@@ -39,9 +40,8 @@ export class RolesComponent implements OnInit {
   selectedRole = signal<number>(1);
 
   // Messages
-  errorMessage = signal<string>('');
   successMessage = signal<string>('');
-  modalError = signal<string>('');
+  private readonly modalError = createErrorToast();
   accountDialog = signal<'register' | 'password' | null>(null);
   accountForm = { empNo: '', userId: '', name: '', email: '', mobile: '', password: '', confirmPassword: '' };
 
@@ -119,7 +119,7 @@ export class RolesComponent implements OnInit {
     this.accountDialog.set(null);
     this.accountForm.password = '';
     this.accountForm.confirmPassword = '';
-    this.modalError.set('');
+    this.modalError.clear();
   }
 
   prefillEmployee(): void {
@@ -130,7 +130,7 @@ export class RolesComponent implements OnInit {
       if (!this.accountForm.name) this.accountForm.name = result.empName || '';
       if (!this.accountForm.email) this.accountForm.email = result.email || '';
       if (!this.accountForm.mobile) this.accountForm.mobile = result.mobile || '';
-      this.modalError.set(result.alreadyRegistered ? 'An account already exists. Use Change / Reset Password.' : '');
+      this.modalError.show(result.alreadyRegistered ? 'An account already exists. Use Change / Reset Password.' : '');
       this.changeDetector.markForCheck();
     });
   }
@@ -140,15 +140,15 @@ export class RolesComponent implements OnInit {
     const { empNo, userId, name, email, mobile, password, confirmPassword } = this.accountForm;
     if (!mode || this.isSaving()) return;
     if (mode === 'register' ? !empNo.trim() || !name.trim() : !userId) {
-      this.modalError.set(mode === 'register' ? 'Enter the employee number and full name.' : 'Select a user.');
+      this.modalError.show(mode === 'register' ? 'Enter the employee number and full name.' : 'Select a user.');
       return;
     }
     if (!/^(?=.*[A-Za-z])(?=.*\d).{8,}$/.test(password.trim()) || password !== confirmPassword) {
-      this.modalError.set('Enter matching passwords of at least 8 characters with a letter and a number.');
+      this.modalError.show('Enter matching passwords of at least 8 characters with a letter and a number.');
       return;
     }
     this.isSaving.set(true);
-    this.modalError.set('');
+    this.modalError.clear();
     const operation = mode === 'register'
       ? this.authService.register({ empNo, userId, name, email: email || undefined, mobile: mobile || undefined, password })
       : this.authService.resetPassword(userId, password);
@@ -161,7 +161,7 @@ export class RolesComponent implements OnInit {
       },
       error: err => {
         this.isSaving.set(false);
-        this.modalError.set(err.error?.message || 'Could not save the user account.');
+        this.modalError.show(err.error?.message || 'Could not save the user account.');
       }
     });
   }
@@ -187,7 +187,7 @@ export class RolesComponent implements OnInit {
 
   openAssignModal(): void {
     this.isEditFromRow.set(false);
-    this.modalError.set('');
+    this.modalError.clear();
     const first = this.allUsers()[0] || null;
     if (first) {
       this.searchEmpNo.set(first.empNo);
@@ -203,7 +203,7 @@ export class RolesComponent implements OnInit {
 
   openEditModal(user: UserRoleItem): void {
     this.isEditFromRow.set(true);
-    this.modalError.set('');
+    this.modalError.clear();
     this.searchEmpNo.set(user.empNo);
     this.selectedUser.set(user);
     this.selectedRole.set(user.role || 1);
@@ -212,12 +212,12 @@ export class RolesComponent implements OnInit {
 
   closeModal(): void {
     this.showModal.set(false);
-    this.modalError.set('');
+    this.modalError.clear();
   }
 
   onModalEmployeeSelect(empNo: string): void {
     this.searchEmpNo.set(empNo);
-    this.modalError.set('');
+    this.modalError.clear();
     const found = this.allUsers().find(u => String(u.empNo) === String(empNo));
     if (found) {
       this.selectedUser.set(found);
@@ -229,10 +229,10 @@ export class RolesComponent implements OnInit {
 
   validateUser(): void {
     const empNo = String(this.searchEmpNo() ?? '').trim();
-    this.modalError.set('');
+    this.modalError.clear();
 
     if (!empNo) {
-      this.modalError.set('Please enter or select an Employee No.');
+      this.modalError.show('Please enter or select an Employee No.');
       return;
     }
 
@@ -247,7 +247,7 @@ export class RolesComponent implements OnInit {
         this.selectedUser.set(null);
         this.isValidating.set(false);
         const msg = err.error?.message || 'User account does not exist';
-        this.modalError.set(msg);
+        this.modalError.show(msg);
       }
     });
   }
@@ -255,19 +255,18 @@ export class RolesComponent implements OnInit {
   saveUserRole(): void {
     const user = this.selectedUser();
     if (!user) {
-      this.modalError.set('Please select an employee first.');
+      this.modalError.show('Please select an employee first.');
       return;
     }
 
     const role = this.selectedRole();
     if (!role) {
-      this.modalError.set('Please select a role.');
+      this.modalError.show('Please select a role.');
       return;
     }
 
     this.isSaving.set(true);
-    this.modalError.set('');
-    this.errorMessage.set('');
+    this.modalError.clear();
     this.successMessage.set('');
 
     this.apiService.assignUserRole(user.empNo, role).subscribe({
@@ -286,7 +285,7 @@ export class RolesComponent implements OnInit {
       },
       error: (err) => {
         this.isSaving.set(false);
-        this.modalError.set(err.error?.message || 'Failed to update user role.');
+        this.modalError.show(err.error?.message || 'Failed to update user role.');
       }
     });
   }

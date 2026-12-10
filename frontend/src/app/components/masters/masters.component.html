@@ -43,12 +43,6 @@
       context="Current list" [bars]="masterChart()" />
   }
 
-  @if (saveError() && !showModal()) {
-    <div class="modal-alert error" style="margin-bottom: 1rem;">
-      <i class="pi pi-exclamation-circle"></i>
-      <span>{{ (saveError()) | tr }}</span>
-    </div>
-  }
 
   @if (saveSuccess() && !showModal()) {
     <div class="modal-alert success" role="status">{{ (saveSuccess()) | tr }}</div>
@@ -765,12 +759,6 @@
         </div>
 
         <div class="modal-body">
-          @if (saveError()) {
-            <div class="modal-alert error">
-              <i class="pi pi-exclamation-circle"></i>
-              <span>{{ (saveError()) | tr }}</span>
-            </div>
-          }
 
           <!-- EMPLOYEES FORM (Comprehensive matching JSF employee-master.xhtml) -->
           @if (activeTab() === 'employees') {
@@ -1226,14 +1214,6 @@
         </div>
 
         <div class="modal-footer">
-          <!-- Repeated here: the form is long, and an error shown only at the top of
-               the scrolled modal body made Save look like it did nothing. -->
-          @if (saveError()) {
-            <span class="modal-footer-error" role="alert">
-              <i class="pi pi-exclamation-circle"></i>
-              {{ (saveError()) | tr }}
-            </span>
-          }
           <button class="btn btn-secondary" (click)="closeModal()">{{ &quot;Cancel&quot; | tr }}</button>
           <button class="btn btn-primary" (click)="saveMaster()" id="btn-save-master" [disabled]="savingParameterType()">
             <i class="pi pi-check"></i>

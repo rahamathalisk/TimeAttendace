@@ -36,12 +36,6 @@
             </div>
           }
 
-          @if (errorMessage()) {
-            <div class="error-banner">
-              <i class="pi pi-exclamation-triangle"></i>
-              <span>{{ (errorMessage()) | tr }}</span>
-            </div>
-          }
 
           <form (ngSubmit)="submitManualEntry()" class="form-grid">
             <div class="form-group">
@@ -250,12 +244,6 @@
           <div class="success-banner" style="margin: 1rem;">
             <i class="pi pi-check-circle"></i>
             <span>{{ (successMessage()) | tr }}</span>
-          </div>
-        }
-        @if (errorMessage()) {
-          <div class="error-banner" style="margin: 1rem;">
-            <i class="pi pi-exclamation-triangle"></i>
-            <span>{{ (errorMessage()) | tr }}</span>
           </div>
         }
         <div class="table-container">

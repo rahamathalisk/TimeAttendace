@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { toLocalIso } from '../../core/date/date-format';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
@@ -36,10 +37,10 @@ export class LeaveComponent implements OnInit {
   isLoading = signal<boolean>(false);
   isAccruing = signal(false);
   successMsg = signal<string>('');
-  errorMsg = signal<string>('');
+  private readonly errorMsg = createErrorToast();
 
   leaveTypes = signal<LeaveType[]>([]);
-  leaveTypeCatalogLoaded = signal(false);
+  private readonly leaveTypeCatalogLoaded = signal(false);
   holidayDates = signal<ReadonlySet<string> | null>(null);
   balances = signal<LeaveBalance[]>([]);
   accrualLogs = signal<LeaveAccrualLog[]>([]);
@@ -101,7 +102,7 @@ export class LeaveComponent implements OnInit {
   rejectAppId: number | null = null;
   rejectDocNo: number | null = null;
   rejectComments = '';
-  rejectModalError = signal<string>('');
+  private readonly rejectModalError = createErrorToast();
 
   constructor(
     private apiService: ApiService,
@@ -169,7 +170,8 @@ export class LeaveComponent implements OnInit {
     }
     this.activeTab.set(tab);
     this.successMsg.set('');
-    this.errorMsg.set('');
+    this.errorMsg.clear();
+    this.showMissingLeaveTypes();
     if (tab === 'approve' && this.authService.isAdmin()) {
       this.loadPendingApprovals();
       this.loadPendingResumptions();
@@ -194,8 +196,9 @@ export class LeaveComponent implements OnInit {
           this.selectedLeaveTypeId = types[0].leaveTypeId;
         }
         this.leaveTypeCatalogLoaded.set(true);
+        this.showMissingLeaveTypes();
       },
-      error: () => this.errorMsg.set('Could not load leave types.')
+      error: () => this.errorMsg.show('Could not load leave types.')
     });
 
     if (this.authService.isAdmin()) {
@@ -213,6 +216,13 @@ export class LeaveComponent implements OnInit {
       this.selectedEmpNo = this.getEffectiveEmpNo();
       this.loadBalances();
       this.loadApplications();
+    }
+  }
+
+  private showMissingLeaveTypes(): void {
+    if (this.leaveTypeCatalogLoaded() && !this.leaveTypes().length &&
+        (this.activeTab() === 'apply' || this.activeTab() === 'balance')) {
+      this.errorMsg.show('No active leave types are configured for this database.');
     }
   }
 
@@ -251,7 +261,7 @@ export class LeaveComponent implements OnInit {
   private loadHolidayDates(): void {
     this.apiService.getLeaveHolidayDates().subscribe({
       next: dates => this.holidayDates.set(new Set(dates)),
-      error: () => this.errorMsg.set('Could not load the holiday calendar.')
+      error: () => this.errorMsg.show('Could not load the holiday calendar.')
     });
   }
 
@@ -339,17 +349,17 @@ export class LeaveComponent implements OnInit {
   // --- 1. SIMPLIFIED APPLY ---
   onSubmitApplication(): void {
     if (!this.selectedLeaveTypeId || !this.fromDate || !this.toDate || !this.reason.trim()) {
-      this.errorMsg.set('Please fill in all required fields.');
+      this.errorMsg.show('Please fill in all required fields.');
       return;
     }
 
     if (this.toDate < this.fromDate) {
-      this.errorMsg.set('To Date must be on or after From Date.');
+      this.errorMsg.show('To Date must be on or after From Date.');
       return;
     }
     const days = this.calculateDays();
     if (days <= 0) {
-      this.errorMsg.set('Choose at least one day that is not a Friday or registered holiday.');
+      this.errorMsg.show('Choose at least one day that is not a Friday or registered holiday.');
       return;
     }
 
@@ -373,7 +383,7 @@ export class LeaveComponent implements OnInit {
       next: (created) => {
         const docLabel = created?.docNo || created?.leaveAppId || '';
         this.successMsg.set(`Leave request ${docLabel ? '#' + docLabel + ' ' : ''}submitted successfully! Awaiting supervisor approval.`);
-        this.errorMsg.set('');
+        this.errorMsg.clear();
         this.reason = '';
         this.loadBalances();
         this.loadApplications();
@@ -381,7 +391,7 @@ export class LeaveComponent implements OnInit {
         setTimeout(() => this.successMsg.set(''), 5000);
       },
       error: (err) => {
-        this.errorMsg.set(err.error?.message || 'Error submitting leave request.');
+        this.errorMsg.show(err.error?.message || 'Error submitting leave request.');
       }
     });
   }
@@ -394,14 +404,14 @@ export class LeaveComponent implements OnInit {
         this.successMsg.set(app.approvalStatus === 'PENDING'
           ? `Leave #${label} forwarded to the next approver.`
           : `Leave #${label} approved.`);
-        this.errorMsg.set('');
+        this.errorMsg.clear();
         this.loadPendingApprovals();
         this.loadBalances();
         this.loadApplications();
         setTimeout(() => this.successMsg.set(''), 5000);
       },
       error: (err) => {
-        this.errorMsg.set(err.error?.message || 'Failed to approve leave application.');
+        this.errorMsg.show(err.error?.message || 'Failed to approve leave application.');
       }
     });
   }
@@ -417,12 +427,12 @@ export class LeaveComponent implements OnInit {
     this.apiService.cancelOwnLeave(appId).subscribe({
       next: () => {
         this.successMsg.set(`Leave #${docNo || appId} cancelled.`);
-        this.errorMsg.set('');
+        this.errorMsg.clear();
         this.loadBalances();
         this.loadApplications();
         setTimeout(() => this.successMsg.set(''), 5000);
       },
-      error: err => this.errorMsg.set(err.error?.message || 'Failed to cancel the leave application.')
+      error: err => this.errorMsg.show(err.error?.message || 'Failed to cancel the leave application.')
     });
   }
 
@@ -430,7 +440,7 @@ export class LeaveComponent implements OnInit {
     this.rejectAppId = appId;
     this.rejectDocNo = docNo || appId;
     this.rejectComments = '';
-    this.rejectModalError.set('');
+    this.rejectModalError.clear();
     this.showRejectModal.set(true);
   }
 
@@ -438,13 +448,13 @@ export class LeaveComponent implements OnInit {
     this.showRejectModal.set(false);
     this.rejectAppId = null;
     this.rejectDocNo = null;
-    this.rejectModalError.set('');
+    this.rejectModalError.clear();
   }
 
   confirmReject(): void {
     if (!this.rejectAppId) return;
     if (!this.rejectComments || !this.rejectComments.trim()) {
-      this.rejectModalError.set('Please enter a reason for rejection.');
+      this.rejectModalError.show('Please enter a reason for rejection.');
       return;
     }
 
@@ -456,14 +466,14 @@ export class LeaveComponent implements OnInit {
       next: () => {
         this.closeRejectModal();
         this.successMsg.set(this.language.message("Leave #{0} rejected.", targetLabel));
-        this.errorMsg.set('');
+        this.errorMsg.clear();
         this.loadPendingApprovals();
         this.loadBalances();
         this.loadApplications();
         setTimeout(() => this.successMsg.set(''), 5000);
       },
       error: (err) => {
-        this.rejectModalError.set(err.error?.message || 'Failed to reject leave request.');
+        this.rejectModalError.show(err.error?.message || 'Failed to reject leave request.');
       }
     });
   }
@@ -530,12 +540,12 @@ export class LeaveComponent implements OnInit {
           ? ` (Capped at 90 days per Kuwait Labour Law; ${ignored} excess days ignored & tracked)`
           : '';
         this.successMsg.set(`Initial / Updated leave balance saved for Employee #${targetEmp}!${capNote}`);
-        this.errorMsg.set('');
+        this.errorMsg.clear();
         this.loadBalances();
         setTimeout(() => this.successMsg.set(''), 6000);
       },
       error: (err) => {
-        this.errorMsg.set(err.error?.message || 'Failed to save leave balance.');
+        this.errorMsg.show(err.error?.message || 'Failed to save leave balance.');
       }
     });
   }
@@ -551,18 +561,18 @@ export class LeaveComponent implements OnInit {
     if (!confirmed || this.isAccruing()) return;
     this.isAccruing.set(true);
     this.successMsg.set('');
-    this.errorMsg.set('');
+    this.errorMsg.clear();
     this.apiService.runMonthlyLeaveAccrual().subscribe({
       next: (res) => {
         this.isAccruing.set(false);
         this.successMsg.set(res?.message || 'Monthly accrual (+2.5 days) executed per Kuwait Labour Law!');
-        this.errorMsg.set('');
+        this.errorMsg.clear();
         this.loadBalances();
         setTimeout(() => this.successMsg.set(''), 6000);
       },
       error: (err) => {
         this.isAccruing.set(false);
-        this.errorMsg.set(err.error?.message || 'Failed to run monthly accrual.');
+        this.errorMsg.show(err.error?.message || 'Failed to run monthly accrual.');
       }
     });
   }
@@ -590,7 +600,7 @@ export class LeaveComponent implements OnInit {
     if (!this.resumptionApp?.leaveAppId) return;
 
     if (this.resumptionApp.fromDate && this.resumptionDate < this.resumptionApp.fromDate) {
-      this.errorMsg.set(this.language.message("Resumption date cannot be earlier than leave From Date ({0}).", this.resumptionApp.fromDate));
+      this.errorMsg.show(this.language.message("Resumption date cannot be earlier than leave From Date ({0}).", this.resumptionApp.fromDate));
       return;
     }
 
@@ -606,13 +616,13 @@ export class LeaveComponent implements OnInit {
       next: () => {
         this.closeResumptionModal();
         this.successMsg.set(this.language.message("Resumption request submitted for Leave #{0}! Awaiting approval.", docLabel));
-        this.errorMsg.set('');
+        this.errorMsg.clear();
         this.loadApplications();
         this.loadPendingResumptions();
         setTimeout(() => this.successMsg.set(''), 5000);
       },
       error: (err) => {
-        this.errorMsg.set(err.error?.message || 'Failed to submit resumption.');
+        this.errorMsg.show(err.error?.message || 'Failed to submit resumption.');
       }
     });
   }
@@ -624,14 +634,14 @@ export class LeaveComponent implements OnInit {
         this.successMsg.set(app.resumptionStatus === 'PENDING'
           ? `Resumption for leave #${label} forwarded to the next approver.`
           : `Duty resumption approved for leave #${label}.`);
-        this.errorMsg.set('');
+        this.errorMsg.clear();
         this.loadPendingResumptions();
         this.loadBalances();
         this.loadApplications();
         setTimeout(() => this.successMsg.set(''), 5000);
       },
       error: (err) => {
-        this.errorMsg.set(err.error?.message || 'Failed to approve resumption.');
+        this.errorMsg.show(err.error?.message || 'Failed to approve resumption.');
       }
     });
   }
@@ -641,13 +651,13 @@ export class LeaveComponent implements OnInit {
     this.apiService.rejectResumption(appId, 'Resumption rejected by supervisor').subscribe({
       next: () => {
         this.successMsg.set(this.language.message("Resumption rejected for Leave #{0}.", label));
-        this.errorMsg.set('');
+        this.errorMsg.clear();
         this.loadPendingResumptions();
         this.loadApplications();
         setTimeout(() => this.successMsg.set(''), 5000);
       },
       error: (err) => {
-        this.errorMsg.set(err.error?.message || 'Failed to reject resumption.');
+        this.errorMsg.show(err.error?.message || 'Failed to reject resumption.');
       }
     });
   }
@@ -664,7 +674,7 @@ export class LeaveComponent implements OnInit {
         setTimeout(() => window.URL.revokeObjectURL(url), 60000);
       },
       error: () => {
-        this.errorMsg.set('Could not generate PDF leave slip.');
+        this.errorMsg.show('Could not generate PDF leave slip.');
       }
     });
   }

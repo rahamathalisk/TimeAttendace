@@ -1,3 +1,4 @@
+import { createErrorToast } from '../../core/services/error-toast.service';
 ﻿import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -13,7 +14,6 @@ import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart
   imports: [TranslatePipe, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
   template: `
     <div class="page-header page-artwork page-artwork--holiday"><h1 class="page-title">{{ &quot;Holiday Master&quot; | tr }}</h1></div>
-    @if (error()) { <p class="alert alert-danger" role="alert">{{ (error()) | tr }}</p> }
     @if (success()) { <p class="alert alert-success" role="status">{{ (success()) | tr }}</p> }
     <section class="card">
       <div class="card-header"><h2 class="card-title">{{ (editing() ? 'Edit Holiday' : 'Add Holiday') | tr }}</h2></div>
@@ -88,7 +88,7 @@ export class HolidayMasterComponent implements OnInit {
   });
   readonly editing = signal<string | null>(null);
   readonly busy = signal(false);
-  readonly error = signal('');
+  private readonly error = createErrorToast();
   readonly success = signal('');
   draft: Holiday = { date: '', name: '', notes: '' };
 
@@ -109,20 +109,20 @@ export class HolidayMasterComponent implements OnInit {
   edit(holiday: Holiday): void {
     this.editing.set(holiday.date);
     this.draft = { ...holiday };
-    this.error.set('');
+    this.error.clear();
     this.success.set('');
   }
 
   clearForm(): void {
     this.editing.set(null);
     this.draft = { date: '', name: '', notes: '' };
-    this.error.set('');
+    this.error.clear();
   }
 
   save(): void {
     if (this.busy()) return;
     this.success.set('');
-    this.error.set('');
+    this.error.clear();
     if (!this.draft.date || !this.draft.name.trim()) {
       this.fail('Enter the holiday date and name.');
       return;
@@ -141,7 +141,7 @@ export class HolidayMasterComponent implements OnInit {
     });
     if (!confirmed) return;
     this.busy.set(true);
-    this.error.set('');
+    this.error.clear();
     this.success.set('');
     this.api.removeHoliday(holiday.date).subscribe({
       next: () => {
@@ -154,7 +154,7 @@ export class HolidayMasterComponent implements OnInit {
   }
 
   private fail(message: string): void {
-    this.error.set(message);
+    this.error.show(message);
     this.busy.set(false);
   }
 }

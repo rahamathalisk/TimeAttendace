@@ -724,6 +724,8 @@
   "The new passwords do not match.": "كلمتا المرور الجديدتان غير متطابقتين.",
   "Invalid User ID or Password.": "معرّف المستخدم أو كلمة المرور غير صحيح.",
   "Invalid username or password": "معرّف المستخدم أو كلمة المرور غير صحيح.",
+  "Too many failed sign-in attempts. Try again in 15 minutes.": "محاولات تسجيل دخول فاشلة كثيرة. حاول مرة أخرى بعد 15 دقيقة.",
+  "Sign-in is unavailable. Try again later.": "تسجيل الدخول غير متاح حاليًا. حاول مرة أخرى لاحقًا.",
   "Please enter User ID / Employee No and Password.": "أدخل معرّف المستخدم أو رقم الموظف وكلمة المرور.",
   "Choose a valid start and end date.": "اختر تاريخَي بداية ونهاية صالحين.",
   "Could not download the attendance report.": "تعذّر تنزيل تقرير الدوام.",

@@ -4,6 +4,7 @@ import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { anyToIso, isoToDisplay } from './core/date/date-format';
 import { DialogService } from './core/services/dialog.service';
+import { ErrorToastComponent } from './core/error-toast.component';
 
 export interface CalendarDayCell {
   date: Date;
@@ -18,7 +19,7 @@ export interface CalendarDayCell {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, TranslatePipe],
+  imports: [CommonModule, RouterOutlet, TranslatePipe, ErrorToastComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })
