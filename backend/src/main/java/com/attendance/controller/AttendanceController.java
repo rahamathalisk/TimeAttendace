@@ -196,6 +196,22 @@ public class AttendanceController {
         return attendanceService.getMobileRegistrations(empNo);
     }
 
+    public record MobilePunchControl(Boolean stopped, String reason) {}
+
+    @PutMapping("/mobile-registrations/{empNo}/punch-control")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<?> setMobilePunchControl(@PathVariable String empNo, @RequestBody MobilePunchControl request) {
+        if (request.stopped() == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Choose whether to stop or resume mobile punches."));
+        }
+        try {
+            attendanceService.setMobilePunchesStopped(empNo, request.stopped(), request.reason());
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
     // Register / Update Mobile Device Registration
     @PostMapping("/mobile-registrations")
     public ResponseEntity<?> saveMobileRegistration(

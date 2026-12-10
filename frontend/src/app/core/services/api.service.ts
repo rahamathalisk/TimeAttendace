@@ -254,6 +254,12 @@ export class ApiService {
     return this.http.get<any[]>(`${this.baseUrl}/attendance/mobile-registrations`, { params });
   }
 
+  setMobilePunchesStopped(empNo: string, stopped: boolean, reason: string): Observable<void> {
+    return this.http.put<void>(
+      `${this.baseUrl}/attendance/mobile-registrations/${encodeURIComponent(empNo)}/punch-control`, { stopped, reason }
+    );
+  }
+
   resetMobileRegistration(id: number | string, reason?: string): Observable<{ message: string }> {
     return this.http.post<{ message: string }>(`${this.baseUrl}/attendance/mobile-registrations/${id}/reset`, { reason });
   }

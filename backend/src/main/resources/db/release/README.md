@@ -59,6 +59,12 @@ Set `LEAVE_ACCRUAL_MONTHLY_CRON=0 15 0 1 * *` to post the current month on the f
 
 The admin page shows the next configured trigger and last completed automatic run. Saving a different rate affects future postings, including missed months first posted after the change. Previously posted months retain their original credit.
 
+### Mobile punch access
+
+Apply [11-mobile-punch-control.sql](11-mobile-punch-control.sql) before deploying **Stop punches** and **Resume punches** under Registered Devices. The migration needs `TRIGGER` permission on `ta_time_attend_data`. The trigger definer needs read access to `ta_employee` and `ta_mobile_punch_block`. Grant the app account `SELECT`, `INSERT`, and `DELETE` on `ta_mobile_punch_block`. Verify both mobile punch directions through the deployed mobile service after application.
+
+The block is per employee and remains effective after device registration changes. Mobile inserts identified by `MOB_ATTEND` in `PROG_ID` or `CRE_PROG_ID` are rejected while blocked. The migration leaves previous punches untouched, and manual corrections still work. Audit Logs records each stop or resume action.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.

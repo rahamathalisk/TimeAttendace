@@ -20,7 +20,8 @@ const TYPES: Record<string, string> = {
 };
 const ACTIONS: Record<string, string> = {
   CREATE: 'Created', UPDATE: 'Updated', DELETE: 'Deleted', RESET: 'Reset',
-  PASSWORD_CHANGE: 'Password changed', PASSWORD_RESET: 'Password reset'
+  PASSWORD_CHANGE: 'Password changed', PASSWORD_RESET: 'Password reset',
+  STOP_PUNCHES: 'Mobile punches stopped', RESUME_PUNCHES: 'Mobile punches resumed'
 };
 const FIELD_LABELS: Record<string, string> = {
   EMPNO: 'Employee number', EmpNo: 'Employee number', EmpName: 'Employee name',

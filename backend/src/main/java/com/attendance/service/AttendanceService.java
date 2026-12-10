@@ -454,6 +454,7 @@ public class AttendanceService {
     // List Mobile Registrations (with optional empNo filter)
     public List<Map<String, Object>> getMobileRegistrations(String empNoFilter) {
         List<TAMobReg> list = mobRegRepository.findAll();
+        var blocked = new HashSet<>(jdbcTemplate.queryForList("SELECT employee_no FROM ta_mobile_punch_block", String.class));
         List<Map<String, Object>> result = new ArrayList<>();
         SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd");
         String filter = (empNoFilter != null && !empNoFilter.trim().isEmpty()) ? empNoFilter.trim().toLowerCase() : null;
@@ -471,10 +472,34 @@ public class AttendanceService {
             map.put("authType", reg.getAuthType() != null ? reg.getAuthType() : "Smartphone");
             map.put("deviceId", reg.getDeviceId() != null ? reg.getDeviceId() : "-");
             map.put("status", reg.getStatus() != null ? reg.getStatus() : "A");
+            map.put("punchesStopped", blocked.contains(reg.getEmpNo()));
             map.put("regDate", reg.getRegDate() != null ? df.format(reg.getRegDate()) : "-");
             result.add(map);
         }
         return result;
+    }
+
+    public void setMobilePunchesStopped(String empNo, boolean stopped, String reason) {
+        String employeeNo = mobRegRepository.findByEmpNo(empNo).map(TAMobReg::getEmpNo)
+                .orElseThrow(() -> new IllegalArgumentException("Mobile registration was not found."));
+        String note = reason == null ? null : reason.strip();
+        if (note != null && note.length() > 500) {
+            throw new IllegalArgumentException("Enter a reason up to 500 characters.");
+        }
+        int changed;
+        if (stopped) {
+            try {
+                changed = jdbcTemplate.update("INSERT INTO ta_mobile_punch_block (employee_no) VALUES (?)", employeeNo);
+            } catch (org.springframework.dao.DuplicateKeyException alreadyStopped) {
+                return;
+            }
+        } else {
+            changed = jdbcTemplate.update("DELETE FROM ta_mobile_punch_block WHERE employee_no = ?", employeeNo);
+        }
+        if (changed > 0) {
+            audit.record("MOBILE_REGISTRATION", employeeNo, stopped ? "STOP_PUNCHES" : "RESUME_PUNCHES",
+                    Map.of("punchesStopped", !stopped), Map.of("punchesStopped", stopped), note);
+        }
     }
 
     private TAAppReg findAppReg(String empNoOrUserId) {

@@ -228,7 +228,8 @@
             type="text"
             [(ngModel)]="deviceResetReason"
             class="device-reset-reason"
-            [placeholder]="&quot;Reason for Reset / Deletion...&quot; | tr"
+            [placeholder]="'Reason for device changes...' | tr"
+            [attr.aria-label]="'Reason for device changes' | tr"
           />
         </div>
       </div>
@@ -249,13 +250,14 @@
                 <th>{{ &quot;Device / OS&quot; | tr }}</th>
                 <th>{{ &quot;IMEI / Device ID&quot; | tr }}</th>
                 <th>{{ &quot;Status&quot; | tr }}</th>
+                <th>{{ 'Mobile punches' | tr }}</th>
                 <th>{{ &quot;Actions&quot; | tr }}</th>
               </tr>
             </thead>
             <tbody>
               @if (mobRegs().length === 0) {
                 <tr>
-                  <td colspan="6" class="text-center text-muted">{{ &quot;No mobile registrations found.&quot; | tr }}</td>
+                  <td colspan="7" class="text-center text-muted">{{ &quot;No mobile registrations found.&quot; | tr }}</td>
                 </tr>
               } @else {
                 @for (m of mobRegs(); track m.mobRegId || m.id || m.empNo) {
@@ -270,7 +272,18 @@
                       </span>
                     </td>
                     <td>
+                      <span class="badge" [ngClass]="m.punchesStopped ? 'badge-danger' : 'badge-secondary'">
+                        {{ (m.punchesStopped ? 'Stopped' : 'Allowed') | tr }}
+                      </span>
+                    </td>
+                    <td>
                       <div style="display: flex; gap: 0.5rem;">
+                        <button type="button" class="btn btn-secondary btn-sm"
+                                [disabled]="updatingPunchAccess()"
+                                (click)="changePunchAccess(m.empNo, !m.punchesStopped)">
+                          <i class="pi" [ngClass]="m.punchesStopped ? 'pi-play' : 'pi-ban'" aria-hidden="true"></i>
+                          {{ (m.punchesStopped ? 'Resume punches' : 'Stop punches') | tr }}
+                        </button>
                         <button class="btn btn-secondary btn-sm" (click)="resetDevice(m)" [title]="&quot;Unlock / Deactivate Device&quot; | tr">
                           <i class="pi pi-refresh"></i> {{ &quot;Reset&quot; | tr }}
                         </button>

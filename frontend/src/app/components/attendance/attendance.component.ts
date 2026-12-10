@@ -2,7 +2,9 @@ import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, signal, inject } from '@angular/core';
+import { Component, DestroyRef, OnInit, signal, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -22,6 +24,7 @@ export type AttendanceView = 'adjustments' | 'devices';
 })
 export class AttendanceComponent implements OnInit {
   private readonly language = inject(LanguageService);
+  private readonly destroyRef = inject(DestroyRef);
   activeView = signal<AttendanceView>('adjustments');
   employees = signal<Employee[]>([]);
   departments = signal<Department[]>([]);
@@ -29,6 +32,7 @@ export class AttendanceComponent implements OnInit {
   mobRegs = signal<any[]>([]);
   isLoading = signal<boolean>(false);
   isSubmitting = signal<boolean>(false);
+  readonly updatingPunchAccess = signal(false);
   successMessage = signal<string>('');
   private readonly errorMessage = createErrorToast();
 
@@ -198,6 +202,33 @@ export class AttendanceComponent implements OnInit {
       error: (err) => {
         this.errorMessage.show(err?.error?.message || 'Failed to delete adjustment entry.');
       }
+    });
+  }
+
+  async changePunchAccess(empNo: string, stopped: boolean): Promise<void> {
+    if (this.updatingPunchAccess() || !this.authService.isFullAdmin()) return;
+    this.updatingPunchAccess.set(true);
+    const confirmed = await this.dialogService.confirm({
+      title: stopped ? 'Stop mobile punches' : 'Resume mobile punches',
+      message: this.language.message(stopped
+        ? 'Stop mobile IN and OUT punches for employee #{0}?'
+        : 'Allow mobile IN and OUT punches again for employee #{0}?', empNo),
+      confirmText: stopped ? 'Stop punches' : 'Resume punches',
+      variant: stopped ? 'warning' : 'primary'
+    });
+    if (!confirmed || this.destroyRef.destroyed) {
+      this.updatingPunchAccess.set(false);
+      return;
+    }
+    this.errorMessage.clear();
+    this.apiService.setMobilePunchesStopped(empNo, stopped, this.deviceResetReason).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => this.updatingPunchAccess.set(false))
+    ).subscribe({
+      next: () => {
+        this.mobRegs.update(rows => rows.map(row => row.empNo === empNo ? { ...row, punchesStopped: stopped } : row));
+        this.successMessage.set(stopped ? 'Mobile punches stopped.' : 'Mobile punches resumed.');
+      },
+      error: error => this.errorMessage.show(error.error?.message || 'Could not change mobile punch access.')
     });
   }
 
