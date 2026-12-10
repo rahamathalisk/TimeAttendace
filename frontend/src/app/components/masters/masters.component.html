@@ -135,7 +135,7 @@
               <th>{{ &quot;Category&quot; | tr }}</th>
               <th>{{ &quot;Status&quot; | tr }}</th>
               @if (employeeMasterChanges()) {
-                <th style="width: 90px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
+                <th style="width: 90px;">{{ &quot;Actions&quot; | tr }}</th>
               }
             </tr>
           </thead>
@@ -149,7 +149,7 @@
             } @else {
               @for (emp of filteredEmployees(); track emp.empSeq || emp.empNo; let idx = $index) {
                 <tr>
-                  <td class="text-muted text-center">{{ idx + 1 }}</td>
+                  <td class="text-muted">{{ idx + 1 }}</td>
                   <td>
                     <div class="emp-no-wrapper">
                       @if (emp.photoBase64 || emp.photo) {
@@ -230,7 +230,7 @@
                     </span>
                   </td>
                   @if (employeeMasterChanges()) {
-                    <td style="text-align: center;">
+                    <td>
                       <div class="action-buttons">
                         <button class="btn-icon btn-delete" [title]="&quot;Delete Employee&quot; | tr" (click)="deleteItem('employees', emp)">
                           <i class="pi pi-trash"></i>
@@ -271,7 +271,7 @@
               <th>{{ &quot;Department Name&quot; | tr }}</th>
               <th>{{ &quot;Arabic Name&quot; | tr }}</th>
               <th>{{ &quot;Status&quot; | tr }}</th>
-              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
+              <th style="width: 110px;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -285,7 +285,7 @@
                     {{ (dept.status === 'D' ? 'Inactive' : 'Active') | tr }}
                   </span>
                 </td>
-                <td style="text-align: center;">
+                <td>
                   <div class="action-buttons">
                     <button class="btn-icon btn-edit" [title]="&quot;Edit Department&quot; | tr" (click)="openEditModal(dept)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
@@ -327,7 +327,7 @@
               <th style="width: 140px;">{{ &quot;Company Code&quot; | tr }}</th>
               <th>{{ &quot;Company Name&quot; | tr }}</th>
               <th style="width: 100px;">{{ &quot;Status&quot; | tr }}</th>
-              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
+              <th style="width: 110px;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -341,7 +341,7 @@
                     {{ (comp.status === 'A' ? 'Active' : 'Inactive') | tr }}
                   </span>
                 </td>
-                <td style="text-align: center;">
+                <td>
                   <div class="action-buttons">
                     <button class="btn-icon btn-edit" [title]="&quot;Edit Company&quot; | tr" (click)="openEditModal(comp)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
@@ -386,7 +386,7 @@
               <th>{{ &quot;Longitude&quot; | tr }}</th>
               <th>{{ &quot;Radius (meter)&quot; | tr }}</th>
               <th style="width: 100px;">{{ &quot;Status&quot; | tr }}</th>
-              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
+              <th style="width: 110px;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -403,7 +403,7 @@
                     {{ (loc.status === 'A' ? 'Active' : 'Inactive') | tr }}
                   </span>
                 </td>
-                <td style="text-align: center;">
+                <td>
                   <div class="action-buttons">
                     <button class="btn-icon btn-edit" [title]="&quot;Edit Location&quot; | tr" (click)="openEditModal(loc)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
@@ -459,7 +459,7 @@
               <th>{{ &quot;Department&quot; | tr }}</th>
               <th>{{ &quot;Location&quot; | tr }}</th>
               <th style="width: 100px;">{{ &quot;Status&quot; | tr }}</th>
-              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
+              <th style="width: 110px;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -474,7 +474,7 @@
                     {{ (dl.status === 'D' ? 'Inactive' : 'Active') | tr }}
                   </span>
                 </td>
-                <td style="text-align: center;">
+                <td>
                   <div class="action-buttons">
                     <button class="btn-icon btn-edit" [title]="&quot;Edit Mapping&quot; | tr" (click)="openEditModal(dl)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
@@ -518,7 +518,7 @@
               <th>{{ &quot;Grace In&quot; | tr }}</th>
               <th>{{ &quot;Grace Out&quot; | tr }}</th>
               <th>{{ &quot;Shift Group&quot; | tr }}</th>
-              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
+              <th style="width: 110px;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -545,7 +545,7 @@
                 <td>
                   <span class="badge badge-info">{{ shift.shiftGrpDesc || 'Shift Group ' + (shift.shiftGrp || 1) }}</span>
                 </td>
-                <td style="text-align: center;">
+                <td>
                   <div class="action-buttons">
                     <button class="btn-icon btn-edit" [title]="&quot;Edit Shift&quot; | tr" (click)="openEditModal(shift)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
@@ -605,7 +605,7 @@
               <th>{{ &quot;Description&quot; | tr }}</th>
               <th>{{ &quot;Short Description&quot; | tr }}</th>
               <th style="width: 90px;">{{ &quot;Status&quot; | tr }}</th>
-              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
+              <th style="width: 110px;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -623,7 +623,7 @@
                     {{ (p.status === 'A' ? 'Active' : 'Inactive') | tr }}
                   </span>
                 </td>
-                <td style="text-align: center;">
+                <td>
                   <div class="action-buttons">
                     <button class="btn-icon btn-edit" [title]="&quot;Edit Parameter&quot; | tr" (click)="openEditModal(p)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
@@ -658,7 +658,7 @@
               <th scope="col">{{ 'Category Name' | tr }}</th>
               <th scope="col">{{ 'Parameters' | tr }}</th>
               <th scope="col">{{ 'Status' | tr }}</th>
-              <th scope="col" style="text-align: center;">{{ 'Actions' | tr }}</th>
+              <th scope="col">{{ 'Actions' | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -671,7 +671,7 @@
                 <td><span class="badge" [class.badge-success]="category.status === 'A'" [class.badge-danger]="category.status !== 'A'">
                   {{ (category.status === 'A' ? 'Active' : 'Inactive') | tr }}
                 </span></td>
-                <td style="text-align: center;">
+                <td>
                   <div class="action-buttons">
                     <button type="button" class="btn-icon btn-edit" (click)="editParameterType(category)"
                       [title]="'Edit Parameter Type' | tr" [attr.aria-label]="('Edit Parameter Type' | tr) + ' ' + category.code">
@@ -718,7 +718,7 @@
               <th>{{ &quot;Longitude&quot; | tr }}</th>
               <th>{{ &quot;Radius (meter)&quot; | tr }}</th>
               <th style="width: 90px;">{{ &quot;Status&quot; | tr }}</th>
-              <th style="width: 110px; text-align: center;">{{ &quot;Actions&quot; | tr }}</th>
+              <th style="width: 110px;">{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
           <tbody>
@@ -737,7 +737,7 @@
                     {{ (pin.status === 'A' ? 'Active' : 'Inactive') | tr }}
                   </span>
                 </td>
-                <td style="text-align: center;">
+                <td>
                   <div class="action-buttons">
                     <button class="btn-icon btn-edit" [title]="&quot;Edit GPS Pin&quot; | tr" (click)="openEditModal(pin)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
