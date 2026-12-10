@@ -250,6 +250,7 @@
                 <th>{{ &quot;Device / OS&quot; | tr }}</th>
                 <th>{{ &quot;IMEI / Device ID&quot; | tr }}</th>
                 <th>{{ &quot;Status&quot; | tr }}</th>
+                <th>{{ 'PIN' | tr }}</th>
                 <th>{{ 'Mobile punches' | tr }}</th>
                 <th>{{ &quot;Actions&quot; | tr }}</th>
               </tr>
@@ -257,7 +258,7 @@
             <tbody>
               @if (mobRegs().length === 0) {
                 <tr>
-                  <td colspan="7" class="text-center text-muted">{{ &quot;No mobile registrations found.&quot; | tr }}</td>
+                  <td colspan="8" class="text-center text-muted">{{ &quot;No mobile registrations found.&quot; | tr }}</td>
                 </tr>
               } @else {
                 @for (m of mobRegs(); track m.mobRegId || m.id || m.empNo) {
@@ -270,6 +271,16 @@
                       <span class="badge" [ngClass]="m.status === 'A' ? 'badge-success' : 'badge-danger'">
                         {{ (m.status === 'A' ? 'Active' : 'Reset / Unlocked') | tr }}
                       </span>
+                    </td>
+                    <td>
+                      @if (m.pinEnabled) {
+                        <button type="button" class="btn btn-secondary btn-sm" [disabled]="loadingPin()"
+                                (click)="viewDevicePin(m.empNo)">
+                          <i class="pi pi-eye" aria-hidden="true"></i> {{ 'View PIN' | tr }}
+                        </button>
+                      } @else {
+                        <span class="text-muted">{{ 'Not enabled' | tr }}</span>
+                      }
                     </td>
                     <td>
                       <span class="badge" [ngClass]="m.punchesStopped ? 'badge-danger' : 'badge-secondary'">

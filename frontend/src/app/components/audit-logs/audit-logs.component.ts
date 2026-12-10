@@ -21,7 +21,7 @@ const TYPES: Record<string, string> = {
 };
 const ACTIONS: Record<string, string> = {
   CREATE: 'Created', UPDATE: 'Updated', DELETE: 'Deleted', RESET: 'Reset',
-  PASSWORD_CHANGE: 'Password changed', PASSWORD_RESET: 'Password reset',
+  PASSWORD_CHANGE: 'Password changed', PASSWORD_RESET: 'Password reset', PIN_VIEW: 'PIN viewed',
   STOP_PUNCHES: 'Mobile punches stopped', RESUME_PUNCHES: 'Mobile punches resumed',
   SUBMIT: 'Submitted', APPROVE: 'Approved', REJECT: 'Rejected'
 };

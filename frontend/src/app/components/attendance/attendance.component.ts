@@ -32,9 +32,26 @@ export class AttendanceComponent implements OnInit {
   mobRegs = signal<any[]>([]);
   isLoading = signal<boolean>(false);
   isSubmitting = signal<boolean>(false);
+  readonly loadingPin = signal(false);
   readonly updatingPunchAccess = signal(false);
   successMessage = signal<string>('');
   private readonly errorMessage = createErrorToast();
+
+  viewDevicePin(empNo: string): void {
+    if (this.loadingPin() || !this.authService.isFullAdmin()) return;
+    this.loadingPin.set(true);
+    this.errorMessage.clear();
+    this.apiService.viewMobileRegistrationPin(empNo).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => this.loadingPin.set(false))
+    ).subscribe({
+      next: ({pin}) => {
+        if (this.activeView() !== 'devices') return;
+        void this.dialogService.alert({title: 'Attendance PIN', message: String(pin), variant: 'primary'});
+      },
+      error: response => this.errorMessage.show(
+        response.status === 404 ? 'No active PIN is configured.' : 'Could not load the attendance PIN.')
+    });
+  }
 
   // Form Model (matching legacy emp-in-out.xhtml)
   selectedEmpNo = '';

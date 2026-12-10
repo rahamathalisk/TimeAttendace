@@ -268,6 +268,10 @@ export class ApiService {
     return this.http.get<any[]>(`${this.baseUrl}/attendance/mobile-registrations`, { params });
   }
 
+  viewMobileRegistrationPin(empNo: string): Observable<{ pin: number }> {
+    return this.http.get<{ pin: number }>(`${this.baseUrl}/attendance/mobile-registrations/${encodeURIComponent(empNo)}/pin`);
+  }
+
   setMobilePunchesStopped(empNo: string, stopped: boolean, reason: string): Observable<void> {
     return this.http.put<void>(
       `${this.baseUrl}/attendance/mobile-registrations/${encodeURIComponent(empNo)}/punch-control`, { stopped, reason }

@@ -1,5 +1,6 @@
 package com.attendance.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.io.Serializable;
 import java.util.Date;
@@ -150,6 +151,7 @@ public class TAMobReg implements Serializable {
         this.version = version;
     }
 
+    @JsonIgnore
     public Integer getPinNo() {
         return pinNo;
     }
