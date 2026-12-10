@@ -8,7 +8,6 @@ import { finalize } from 'rxjs';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { AuditLogEntry, AuditLogPage } from '../../core/models/models';
 import { ApiService } from '../../core/services/api.service';
-import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 
 const TYPES: Record<string, string> = {
   ATTENDANCE_ADJUSTMENT: 'Attendance adjustment', COMPANY: 'Company', DEPARTMENT: 'Department',
@@ -34,7 +33,7 @@ function displayValue(value: unknown): string {
 
 @Component({
   selector: 'app-audit-logs',
-  imports: [TranslatePipe, DatePipe, FormsModule, DdMmYyyyDateInputDirective, SummaryChartComponent],
+  imports: [TranslatePipe, DatePipe, FormsModule, DdMmYyyyDateInputDirective],
   templateUrl: './audit-logs.component.html',
   styleUrl: './audit-logs.component.scss'
 })
@@ -51,8 +50,6 @@ export class AuditLogsComponent {
   private applied: Record<string, string> = {};
   private cursors: Array<string | null> = [null];
   readonly pageNumber = signal(1);
-  readonly actionChart = computed(() => countBars(this.page()?.entries ?? [], entry => entry.action,
-    this.actions.map(([key, label]) => ({ key, label }))).filter(bar => bar.value > 0));
   readonly fields = computed(() => {
     const entry = this.selected();
     if (!entry) return [];

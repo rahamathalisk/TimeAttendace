@@ -38,11 +38,6 @@
     </div>
   </div>
 
-  @if (!isLoading()) {
-    <app-summary-chart [title]="(activeTab() === 'shifts' ? 'Shift patterns' : 'Records by status') | tr"
-      context="Current list" [bars]="masterChart()" />
-  }
-
 
   @if (saveSuccess() && !showModal()) {
     <div class="modal-alert success" role="status">{{ (saveSuccess()) | tr }}</div>

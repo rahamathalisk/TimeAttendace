@@ -143,6 +143,17 @@ export class AuthService {
     );
   }
 
+  requestPasswordOtp(userId: string, change: boolean, language: string): Observable<{ challengeId: string }> {
+    return this.http.post<{ challengeId: string }>(`${this.baseUrl}/password-otp/request`, { userId, change, language });
+  }
+
+  completePasswordOtp(challengeId: string, code: string, currentPassword: string | null,
+                      newPassword: string): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/password-otp/complete`, {
+      challengeId, code, currentPassword, newPassword
+    });
+  }
+
   logout(): void {
     if (this.getSessionId()) {
       this.http.post<void>(`${this.baseUrl}/logout`, {})

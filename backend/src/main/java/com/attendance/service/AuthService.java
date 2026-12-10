@@ -222,6 +222,42 @@ public class AuthService {
         return password.trim();
     }
 
+    record PasswordDestination(String userId, String email, String version) {}
+
+    Optional<PasswordDestination> passwordDestination(String identifier) {
+        return appRegRepository.findByUserId(identifier)
+                .or(() -> appRegRepository.findByEmpNo(identifier))
+                .flatMap(this::passwordDestination);
+    }
+
+    private Optional<PasswordDestination> passwordDestination(TAAppReg account) {
+        if (!"A".equalsIgnoreCase(account.getStatus()) || account.getEmpNo() == null) return Optional.empty();
+        return employeeRepository.findByEmpNo(account.getEmpNo()).map(TAEmployee::getEmail)
+                .map(String::trim).filter(email -> !email.isEmpty())
+                .map(email -> new PasswordDestination(account.getUserId(), email, account.getPassword()));
+    }
+
+    @Transactional
+    public void changePasswordWithEmail(PasswordDestination expected, boolean change, String currentPassword,
+                                        String newPassword) {
+        TAAppReg account = appRegRepository.lockByUserId(expected.userId())
+                .orElseThrow(() -> new IllegalArgumentException(PasswordOtpService.INVALID_CODE));
+        if (passwordDestination(account).filter(expected::equals).isEmpty()) {
+            throw new IllegalArgumentException(PasswordOtpService.INVALID_CODE);
+        }
+        if (change && (currentPassword == null || currentPassword.length() > 256
+                || !passwordEncoder.matches(currentPassword.trim(), account.getPassword(), account.getUserId()))) {
+            throw new IllegalArgumentException("Current password is incorrect.");
+        }
+        String nextPassword = validNewPassword(newPassword);
+        if (passwordEncoder.matches(nextPassword, account.getPassword(), account.getUserId())) {
+            throw new IllegalArgumentException("Choose a different new password.");
+        }
+        savePassword(account, nextPassword, account.getUserId());
+        audit.recordAs(account.getUserId(), "USER_ACCOUNT", account.getUserId(),
+                change ? "PASSWORD_CHANGE" : "PASSWORD_RESET", null, null, "Email verification");
+    }
+
     private void savePassword(TAAppReg account, String password, String updatedBy) {
         account.setPassword(passwordEncoder.hash(password));
         account.setUpdBy(updatedBy.substring(0, Math.min(updatedBy.length(), 30)));

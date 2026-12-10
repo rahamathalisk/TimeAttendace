@@ -7,12 +7,20 @@ import com.attendance.security.LoginThrottle;
 import jakarta.servlet.http.HttpServletRequest;
 import com.attendance.security.UserPrincipal;
 import com.attendance.service.AuthService;
+import com.attendance.service.PasswordOtpService;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -26,6 +34,36 @@ public class AuthController {
 
     @Autowired
     private AuthCookies authCookies;
+
+    @Autowired
+    private PasswordOtpService passwordOtp;
+
+    public record OtpRequest(@NotBlank @Size(max = 50) String userId, boolean change, String language) {}
+    public record OtpCompletion(@NotNull UUID challengeId, @NotBlank @Pattern(regexp = "[0-9]{6}") String code,
+                                @Size(max = 256) String currentPassword, @NotBlank @Size(max = 256) String newPassword) {}
+
+    @PostMapping("/password-otp/request")
+    public ResponseEntity<?> requestPasswordOtp(@Valid @RequestBody OtpRequest request, HttpServletRequest http) {
+        try {
+            UUID id = passwordOtp.request(request.userId(), request.change(), request.language(), http.getRemoteAddr());
+            return ResponseEntity.accepted().body(Map.of("challengeId", id));
+        } catch (ResponseStatusException ex) {
+            return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", ex.getReason()));
+        }
+    }
+
+    @PostMapping("/password-otp/complete")
+    public ResponseEntity<?> completePasswordOtp(@Valid @RequestBody OtpCompletion request, HttpServletRequest http) {
+        try {
+            passwordOtp.complete(request.challengeId(), request.code(), request.currentPassword(),
+                    request.newPassword(), http.getRemoteAddr());
+            return ResponseEntity.noContent().build();
+        } catch (ResponseStatusException ex) {
+            return ResponseEntity.status(ex.getStatusCode()).body(Map.of("message", ex.getReason()));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest, HttpServletRequest http) {

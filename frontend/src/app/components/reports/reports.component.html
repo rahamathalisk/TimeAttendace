@@ -159,9 +159,6 @@
     </div>
 
     <div class="card-body p-0">
-      @if (!isLoading() && !reportType && transactionChart().length) {
-        <app-summary-chart class="report-chart" [title]="&quot;Transactions by type&quot; | tr" context="Filtered records" [bars]="transactionChart()" />
-      }
       @if (isLoading()) {
         <div class="loading-state">
           <i class="pi pi-spin pi-spinner"></i>
@@ -176,7 +173,6 @@
             <span>{{ &quot;Authorized&quot; | tr }} <strong>{{ hours(data.totals.authorized) }}</strong></span>
             <span class="shortage">{{ &quot;Shortage&quot; | tr }} <strong class="shortage-duration">{{ shortageDuration(data.totals.shortage) }}</strong></span>
           </div>
-          <app-summary-chart class="report-chart" [title]="&quot;Hours breakdown&quot; | tr" context="All employees in this report" [bars]="reportChart()" />
           @if (data.employees.length > 1) {
             <div class="employee-report-tabs" role="tablist" [attr.aria-label]="&quot;Report employees&quot; | tr">
               @for (group of data.employees; track group.employee.id; let i = $index) {

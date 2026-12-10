@@ -3,14 +3,13 @@ import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { toLocalIso } from '../../core/date/date-format';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, computed, signal, inject } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DialogService } from '../../core/services/dialog.service';
-import { ChartBar, SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 import {
   LeaveType,
   LeaveBalance,
@@ -26,7 +25,7 @@ type LeaveTab = 'apply' | 'balance' | 'approve' | 'history';
 @Component({
   selector: 'app-leave',
   standalone: true,
-  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe],
   templateUrl: './leave.component.html',
   styleUrls: ['./leave.component.scss']
 })
@@ -48,25 +47,6 @@ export class LeaveComponent implements OnInit {
   pendingApprovals = signal<LeaveApply[]>([]);
   pendingResumptions = signal<LeaveApply[]>([]);
   employees = signal<Employee[]>([]);
-  readonly accrualChart = computed<ChartBar[]>(() => {
-    const logs = this.accrualLogs().filter(log => log.accrualType === 'MONTHLY_ACCRUAL');
-    return [
-      { label: 'Credited', value: logs.reduce((sum, log) => sum + log.daysCredited, 0), tone: 'teal' },
-      { label: 'Above cap', value: logs.reduce((sum, log) => sum + log.daysIgnoredAbove90, 0), tone: 'rose' }
-    ];
-  });
-  readonly requestsChart = computed(() => countBars(this.applications(), app => app.approvalStatus ?? 'APPROVED', [
-    { key: 'PENDING', label: 'Pending', tone: 'amber' },
-    { key: 'APPROVED', label: 'Approved', tone: 'teal' },
-    { key: 'RESUMED', label: 'Resumed', tone: 'blue' },
-    { key: 'REJECTED', label: 'Rejected', tone: 'rose' },
-    { key: 'CANCELLED', label: 'Cancelled', tone: 'slate' }
-  ]));
-  readonly inboxChart = computed<ChartBar[]>(() => [
-    { label: 'Leave requests', value: this.pendingApprovals().length, tone: 'blue' },
-    { label: 'Duty resumptions', value: this.pendingResumptions().length, tone: 'amber' }
-  ]);
-
   // Apply Form Model
   selectedEmpNo = '';
   selectedLeaveTypeId: number | null = null;

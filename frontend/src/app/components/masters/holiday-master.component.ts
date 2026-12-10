@@ -1,17 +1,16 @@
 import { createErrorToast } from '../../core/services/error-toast.service';
 ﻿import { LanguageService, TranslatePipe } from '../../core/i18n';
-import { Component, OnInit, computed, signal, inject } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
 import { ApiService, Holiday } from '../../core/services/api.service';
 import { DialogService } from '../../core/services/dialog.service';
-import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 
 @Component({
   selector: 'app-holiday-master',
   standalone: true,
-  imports: [TranslatePipe, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe],
   template: `
     <div class="page-header page-artwork page-artwork--holiday"><h1 class="page-title">{{ &quot;Holiday Master&quot; | tr }}</h1></div>
     @if (success()) { <p class="alert alert-success" role="status">{{ (success()) | tr }}</p> }
@@ -38,9 +37,6 @@ import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart
         </div>
       </form>
     </section>
-    @if (holidayChart().length) {
-      <app-summary-chart class="holiday-chart" [title]="&quot;Registered holidays by year&quot; | tr" [bars]="holidayChart()" />
-    }
     <section class="card holiday-list">
       <div class="card-header"><h2 class="card-title">{{ &quot;Registered Holidays&quot; | tr }}</h2></div>
       <div class="table-container">
@@ -73,7 +69,6 @@ import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart
     label { display: block; margin-bottom: 0.35rem; font-weight: 600; }
     .wide-field { grid-column: 1 / -1; }
     .holiday-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-    .holiday-chart { margin-bottom: var(--section-gap); }
     @media (max-width: 780px) { .holiday-form { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); } .holiday-notes { grid-column: 1 / -1; } }
     @media (max-width: 560px) { .holiday-form { grid-template-columns: minmax(0, 1fr); } }
   `]
@@ -81,11 +76,6 @@ import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart
 export class HolidayMasterComponent implements OnInit {
   private readonly language = inject(LanguageService);
   readonly holidays = signal<Holiday[]>([]);
-  readonly holidayChart = computed(() => {
-    const years = Array.from(new Set(this.holidays().map(holiday => holiday.date.slice(0, 4)))).sort().reverse();
-    return countBars(this.holidays(), holiday => holiday.date.slice(0, 4),
-      years.slice(0, 5).map(year => ({ key: year, label: year })));
-  });
   readonly editing = signal<string | null>(null);
   readonly busy = signal(false);
   private readonly error = createErrorToast();

@@ -2,7 +2,7 @@ import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
-import { Component, OnInit, signal, computed, inject } from '@angular/core';
+import { Component, OnInit, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -10,14 +10,13 @@ import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { DialogService } from '../../core/services/dialog.service';
 import { AttendanceEntry, Department, Employee } from '../../core/models/models';
-import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 
 export type AttendanceView = 'adjustments' | 'devices';
 
 @Component({
   selector: 'app-attendance',
   standalone: true,
-  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe],
   templateUrl: './attendance.component.html',
   styleUrls: ['./attendance.component.scss']
 })
@@ -28,16 +27,6 @@ export class AttendanceComponent implements OnInit {
   departments = signal<Department[]>([]);
   entries = signal<AttendanceEntry[]>([]);
   mobRegs = signal<any[]>([]);
-  readonly adjustmentChart = computed(() => countBars(this.entries(), entry => entry.entryType, [
-    { key: 'IN', label: 'Missed IN', tone: 'blue' },
-    { key: 'OUT', label: 'Missed OUT', tone: 'slate' },
-    { key: 'PERMISSION', label: 'Permission', tone: 'amber' },
-    { key: 'OUT_DUTY', label: 'Out duty', tone: 'teal' }
-  ]));
-  readonly deviceChart = computed(() => countBars(this.mobRegs(), device => device.status === 'A', [
-    { key: true, label: 'Active', tone: 'teal' },
-    { key: false, label: 'Reset / unlocked', tone: 'amber' }
-  ]));
   isLoading = signal<boolean>(false);
   isSubmitting = signal<boolean>(false);
   successMessage = signal<string>('');

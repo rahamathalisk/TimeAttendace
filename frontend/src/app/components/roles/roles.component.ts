@@ -8,12 +8,11 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { UserRoleItem } from '../../core/models/models';
-import { SummaryChartComponent, countBars } from '../summary-chart/summary-chart.component';
 
 @Component({
   selector: 'app-roles',
   standalone: true,
-  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyPipe, SummaryChartComponent],
+  imports: [TranslatePipe, CommonModule, FormsModule, DdMmYyyyPipe],
   templateUrl: './roles.component.html',
   styleUrls: ['./roles.component.scss']
 })
@@ -80,12 +79,6 @@ export class RolesComponent implements OnInit {
       );
     });
   });
-  readonly roleChart = computed(() => countBars(this.filteredUsers(), user => user.role || 1, [
-    { key: 1, label: 'Employees', tone: 'blue' },
-    { key: 3, label: 'Managers', tone: 'teal' },
-    { key: 2, label: 'Administrators', tone: 'slate' }
-  ]));
-
   constructor(
     private apiService: ApiService,
     public authService: AuthService,

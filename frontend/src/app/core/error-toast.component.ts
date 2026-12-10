@@ -42,10 +42,10 @@ import { ErrorToastService } from './services/error-toast.service';
       background: #fff5f5;
       color: #991b1b;
       box-shadow: 0 12px 30px rgb(15 23 42 / 18%);
-      pointer-events: auto;
     }
     p { margin: 0; overflow-wrap: anywhere; }
     button {
+      pointer-events: auto;
       display: grid;
       place-items: center;
       flex: 0 0 2.25rem;
