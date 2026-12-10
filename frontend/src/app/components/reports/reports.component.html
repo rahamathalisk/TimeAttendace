@@ -166,76 +166,89 @@
         </div>
       } @else if (reportType) {
         @if (report(); as data) {
-          <div class="report-totals">
-            <span>{{ &quot;Scheduled&quot; | tr }} <strong>{{ hours(data.totals.scheduled) }}</strong></span>
-            <span>{{ &quot;Attended&quot; | tr }} <strong>{{ hours(data.totals.attended) }}</strong></span>
-            <span>{{ &quot;Late&quot; | tr }} <strong>{{ hours(data.totals.late) }}</strong></span>
-            <span>{{ &quot;Authorized&quot; | tr }} <strong>{{ hours(data.totals.authorized) }}</strong></span>
-            <span class="shortage">{{ &quot;Shortage&quot; | tr }} <strong class="shortage-duration">{{ shortageDuration(data.totals.shortage) }}</strong></span>
-          </div>
-          @if (data.employees.length > 1) {
-            <div class="report-employee-picker">
-              <div>
-                <label for="report-employee-select">{{ 'Employee shown below' | tr }}</label>
-                <select id="report-employee-select" aria-describedby="report-employee-scope"
-                        [ngModel]="selectedReportEmployeeId()" (ngModelChange)="selectedReportEmployeeId.set($event)">
-                  @for (group of data.employees; track group.employee.id) {
-                    <option [ngValue]="group.employee.id">{{ group.employee.name }} (#{{ group.employee.number }})</option>
+          <div class="attendance-report-results" [class.has-employee-tabs]="data.employees.length > 1">
+            @if (data.employees.length > 1) {
+              <section class="report-employee-picker" aria-labelledby="report-employee-picker-title">
+                <h3 id="report-employee-picker-title">{{ 'Select an employee to view daily rows' | tr }}</h3>
+                <p id="report-employee-scope">{{ 'Downloads include all employees who match the report filters.' | tr }}</p>
+                <div class="report-employee-tabs" role="tablist" aria-orientation="vertical"
+                     aria-labelledby="report-employee-picker-title" aria-describedby="report-employee-scope">
+                  @for (group of data.employees; track group.employee.id; let index = $index) {
+                    @let selected = selectedReportEmployeeId() === group.employee.id;
+                    <button type="button" role="tab" class="report-employee-tab"
+                            [id]="'report-employee-tab-' + group.employee.id"
+                            [attr.aria-selected]="selected" [attr.tabindex]="selected ? 0 : -1"
+                            aria-controls="report-employee-details"
+                            (click)="selectedReportEmployeeId.set(group.employee.id)"
+                            (keydown)="moveEmployeeTab($event, index, data.employees)">
+                      <span>{{ group.employee.name }}</span>
+                      <small><bdi>#{{ group.employee.number }}</bdi></small>
+                    </button>
                   }
-                </select>
-              </div>
-              <p id="report-employee-scope">{{ 'Report totals and downloads include all employees who match the filters above.' | tr }}</p>
-            </div>
-          }
-          @if (selectedReportEmployee(); as group) {
-            <section class="report-employee" aria-labelledby="report-employee-heading">
-              <header class="employee-details">
-                <h4 id="report-employee-heading">{{ group.employee.name }} <small>#{{ group.employee.number }}</small></h4>
-                @if (employeeContext(group.employee); as details) {
-                  <span>{{ details }}</span>
-                }
-              </header>
-              <div class="table-container">
-                <table class="table">
-                  <thead><tr>
-                    <th>{{ &quot;Date&quot; | tr }}</th><th>{{ &quot;Shift&quot; | tr }}</th><th>{{ &quot;In&quot; | tr }}</th><th>{{ &quot;Out&quot; | tr }}</th><th>{{ &quot;In location&quot; | tr }}</th><th>{{ &quot;Out location&quot; | tr }}</th>
-                    <th>{{ &quot;Scheduled&quot; | tr }}</th><th>{{ &quot;Attended&quot; | tr }}</th><th>{{ &quot;Late&quot; | tr }}</th><th>{{ &quot;Authorized&quot; | tr }}</th><th>{{ &quot;Shortage&quot; | tr }}</th><th>{{ &quot;Status&quot; | tr }}</th>
-                  </tr></thead>
-                  <tbody>
-                    @for (day of group.days; track day.date) {
-                      <tr>
-                        <td>{{ day.date | ddmmyyyy }}</td><td>{{ day.shift }}</td>
-                        <td>{{ day.inTime }}@if (day.secondIn && day.secondIn !== day.inTime) {
-                          @if (day.inTime) { / } {{ day.secondIn }}
-                        }</td>
-                        <td>@if (day.secondOut && day.firstOut && day.firstOut !== day.outTime) {
-                          {{ day.firstOut }} @if (day.outTime) { / }
-                        } {{ day.outTime }}</td>
-                        <td>{{ day.inLocation }}</td><td>{{ day.outLocation }}</td>
-                        <td>{{ hours(day.scheduled) }}</td><td>{{ hours(day.attended) }}</td>
-                        <td>{{ hours(day.late) }}</td><td>{{ hours(day.authorized) }}</td>
-                        <td class="shortage-duration" [class.shortage]="day.shortage > 0">{{ shortageDuration(day.shortage) }}</td>
-                        <td [class.outage-status]="day.outageCause">
-                          <span class="badge report-status" [class]="statusBadgeClass(day.status)">{{ (day.outageCause || day.status) | tr }}</span>
-                          @if (day.remarks) {
-                            <div class="outage-remarks" dir="auto">{{ day.remarks }}</div>
-                          }
-                        </td>
-                      </tr>
+                </div>
+              </section>
+            }
+            @if (selectedReportEmployee(); as group) {
+              <section class="report-employee" id="report-employee-details"
+                       [attr.role]="data.employees.length > 1 ? 'tabpanel' : null"
+                       [attr.aria-labelledby]="data.employees.length > 1 ? 'report-employee-tab-' + group.employee.id : 'report-employee-heading'"
+                       [attr.tabindex]="data.employees.length > 1 ? 0 : null">
+                <header class="employee-details">
+                  <div>
+                    <h4 id="report-employee-heading">{{ group.employee.name }} <small><bdi>#{{ group.employee.number }}</bdi></small></h4>
+                    @if (employeeContext(group.employee); as details) {
+                      <span>{{ details }}</span>
                     }
-                  </tbody>
-                  <tfoot><tr>
-                    <th colspan="6" scope="row">{{ &quot;Employee total&quot; | tr }}</th><td>{{ hours(group.totals.scheduled) }}</td>
-                    <td>{{ hours(group.totals.attended) }}</td><td>{{ hours(group.totals.late) }}</td>
-                    <td>{{ hours(group.totals.authorized) }}</td>
-                    <td class="shortage-duration">{{ shortageDuration(group.totals.shortage) }}</td><td></td>
-                  </tr></tfoot>
-                </table>
-              </div>
-            </section>
-          } @else {
-            <p class="text-muted text-center" style="padding: 1rem;">{{ (data.type === 'SHORTAGE' ? 'No shortages match the selected filters.' : 'No attendance records match the selected filters.') | tr }}</p>
-          }
+                  </div>
+                  <bdi class="report-period">
+                    <time [attr.datetime]="data.from">{{ data.from | ddmmyyyy }}</time>
+                    @if (data.to !== data.from) {
+                      <span aria-hidden="true"> – </span><time [attr.datetime]="data.to">{{ data.to | ddmmyyyy }}</time>
+                    }
+                  </bdi>
+                </header>
+                <div class="table-container">
+                  <table class="table">
+                    <thead><tr>
+                      <th>{{ &quot;Date&quot; | tr }}</th><th>{{ &quot;Shift&quot; | tr }}</th><th>{{ &quot;In&quot; | tr }}</th><th>{{ &quot;Out&quot; | tr }}</th><th>{{ &quot;In location&quot; | tr }}</th><th>{{ &quot;Out location&quot; | tr }}</th>
+                      <th>{{ &quot;Scheduled&quot; | tr }}</th><th>{{ &quot;Attended&quot; | tr }}</th><th>{{ &quot;Late&quot; | tr }}</th><th>{{ &quot;Authorized&quot; | tr }}</th><th>{{ &quot;Shortage&quot; | tr }}</th><th>{{ &quot;Status&quot; | tr }}</th>
+                    </tr></thead>
+                    <tbody>
+                      @for (day of group.days; track day.date) {
+                        <tr>
+                          <td>{{ day.date | ddmmyyyy }}</td><td>{{ day.shift }}</td>
+                          <td>{{ day.inTime }}@if (day.secondIn && day.secondIn !== day.inTime) {
+                            @if (day.inTime) { / } {{ day.secondIn }}
+                          }</td>
+                          <td>@if (day.secondOut && day.firstOut && day.firstOut !== day.outTime) {
+                            {{ day.firstOut }} @if (day.outTime) { / }
+                          } {{ day.outTime }}</td>
+                          <td>{{ day.inLocation }}</td><td>{{ day.outLocation }}</td>
+                          <td>{{ hours(day.scheduled) }}</td><td>{{ hours(day.attended) }}</td>
+                          <td>{{ hours(day.late) }}</td><td>{{ hours(day.authorized) }}</td>
+                          <td class="shortage-duration" [class.shortage]="day.shortage > 0">{{ shortageDuration(day.shortage) }}</td>
+                          <td [class.outage-status]="day.outageCause">
+                            <span class="badge report-status" [class]="statusBadgeClass(day.status)">{{ (day.outageCause || day.status) | tr }}</span>
+                            @if (day.remarks) {
+                              <div class="outage-remarks" dir="auto">{{ day.remarks }}</div>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                    <tfoot><tr>
+                      <th colspan="6" scope="row">{{ &quot;Employee total&quot; | tr }}</th><td>{{ hours(group.totals.scheduled) }}</td>
+                      <td>{{ hours(group.totals.attended) }}</td><td>{{ hours(group.totals.late) }}</td>
+                      <td>{{ hours(group.totals.authorized) }}</td>
+                      <td class="shortage-duration">{{ shortageDuration(group.totals.shortage) }}</td><td></td>
+                    </tr></tfoot>
+                  </table>
+                </div>
+              </section>
+            } @else {
+              <p class="text-muted text-center" style="padding: 1rem;">{{ (data.type === 'SHORTAGE' ? 'No shortages match the selected filters.' : 'No attendance records match the selected filters.') | tr }}</p>
+            }
+          </div>
         }
       } @else if (filterType === 'IO') {
         <!-- MODE 2: RAW IN/OUT BIOMETRIC & GPS PUNCHES (IO) -->

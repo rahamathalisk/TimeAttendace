@@ -195,6 +195,22 @@ export class ReportsComponent implements OnInit {
     return [employee.company, employee.department, employee.jobTitle, employee.grade].filter(Boolean).join(' · ');
   }
 
+  moveEmployeeTab(event: KeyboardEvent, index: number, employees: AttendanceReport['employees']): void {
+    const count = employees.length;
+    let next: number;
+    switch (event.key) {
+      case 'ArrowUp': next = (index - 1 + count) % count; break;
+      case 'ArrowDown': next = (index + 1) % count; break;
+      case 'Home': next = 0; break;
+      case 'End': next = count - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    this.selectedReportEmployeeId.set(employees[next].employee.id);
+    const tab = event.currentTarget as HTMLButtonElement;
+    tab.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
+  }
+
   statusBadgeClass(status: string): string {
     switch (status) {
       case 'Absent': return 'badge-danger';
