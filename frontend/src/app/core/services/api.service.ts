@@ -200,6 +200,10 @@ export class ApiService {
     return this.http.delete<void>(`${this.baseUrl}/masters/shifts/${shiftId}`);
   }
 
+  getEmployeeMasterCapabilities(): Observable<{ employeeMasterChanges: boolean }> {
+    return this.http.get<{ employeeMasterChanges: boolean }>(this.baseUrl + '/masters/employee-master/capabilities');
+  }
+
   getEmployees(deptCode?: number, locCode?: number, empNo?: string, jrsrInd?: string): Observable<Employee[]> {
     let params = new HttpParams();
     if (deptCode) params = params.set('deptCode', deptCode);

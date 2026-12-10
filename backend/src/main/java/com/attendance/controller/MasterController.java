@@ -6,6 +6,7 @@ import com.attendance.service.MasterService;
 import jakarta.persistence.EntityExistsException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -203,6 +204,18 @@ public class MasterController {
         return ResponseEntity.ok().build();
     }
 
+    @Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
+
+    @GetMapping("/employee-master/capabilities")
+    public Map<String, Boolean> employeeMasterCapabilities() {
+        return Map.of("employeeMasterChanges", !legacyReadOnly);
+    }
+
+    private ResponseEntity<Map<String, String>> employeeMasterReadOnlyResponse() {
+        return ResponseEntity.status(403).body(Map.of("message", "Employee Master is read-only."));
+    }
+
     // Employees
     @GetMapping("/employees")
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole('ADMIN','MANAGER')")
@@ -228,6 +241,7 @@ public class MasterController {
     @PostMapping("/employees")
     public ResponseEntity<?> saveEmployee(@RequestBody TAEmployee employee, @AuthenticationPrincipal UserPrincipal user) {
         if (!isAdmin(user)) return forbiddenResponse();
+        if (legacyReadOnly) return employeeMasterReadOnlyResponse();
         try {
             return ResponseEntity.ok(masterService.saveEmployee(employee));
         } catch (Exception ex) {
@@ -238,6 +252,7 @@ public class MasterController {
     @DeleteMapping("/employees/{empNo}")
     public ResponseEntity<?> deleteEmployee(@PathVariable String empNo, @AuthenticationPrincipal UserPrincipal user) {
         if (!isAdmin(user)) return forbiddenResponse();
+        if (legacyReadOnly) return employeeMasterReadOnlyResponse();
         masterService.deleteEmployee(empNo);
         return ResponseEntity.ok().build();
     }
