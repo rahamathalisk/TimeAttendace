@@ -188,21 +188,27 @@ public class ReportService {
             reportParagraph(document, message, 11, false, ENGLISH);
             reportParagraph(document, ARABIC.label(message), 11, false, ARABIC);
         }
-        PdfPTable totals = bilingualTotals(report.totals());
-        boolean firstEmployee = true;
-        for (LiveAttendanceReport.EmployeeReport group : report.employees()) {
+        PdfPTable totals = report.employees().size() == 1 ? null : bilingualTotals("Report totals", report.totals());
+        if (totals != null) totals.setSpacingBefore(8);
+        for (int index = 0; index < report.employees().size(); index++) {
+            if (index > 0) {
+                document.newPage();
+                addBilingualHeader(document, "Time & Attendance",
+                        ARABIC.date(report.from()) + " - " + ARABIC.date(report.to()), null, true);
+            }
+            var group = report.employees().get(index);
             var employee = group.employee();
             PdfPTable heading = new PdfPTable(1);
             heading.setWidthPercentage(100);
             heading.setKeepTogether(true);
-            heading.setSpacingBefore(firstEmployee ? 0 : 12);
             heading.addCell(ENGLISH.plainCell(employee.number() + "  " + value(employee.name()),
                     12, true, new Color(10, 68, 81), Element.ALIGN_LEFT));
             document.add(heading);
-            firstEmployee = false;
             reportParagraph(document, employeeContext(employee), 9, false, ENGLISH);
             boolean hasRemarks = group.days().stream().anyMatch(day -> day.outageCause() != null || !day.approvedCorrections().isEmpty());
-            PdfPTable table = new PdfPTable(new float[]{2.2f, 2.35f, 1.25f, 1.25f, 2.1f, 2.1f, 1.45f, 1.4f, 1.15f, 1.5f, 1.6f, hasRemarks ? 4.4f : 2.4f});
+            boolean hasSplitShift = group.days().stream().anyMatch(day -> day.shift().contains(" / "));
+            PdfPTable table = new PdfPTable(new float[]{2.2f, hasSplitShift ? 4.25f : 2.35f, 1.25f, 1.25f, 2.1f,
+                    2.1f, 1.45f, 1.4f, 1.15f, 1.5f, 1.6f, hasRemarks ? 4.4f : 2.4f});
             table.setWidthPercentage(100);
             table.setHeaderRows(1);
             for (String column : ATTENDANCE_COLUMNS) {
@@ -233,13 +239,18 @@ public class ReportService {
                     table.addCell(cell);
                 }
             }
+            PdfPCell footer = new PdfPCell(bilingualTotals("Employee totals", group.totals()));
+            footer.setColspan(ATTENDANCE_COLUMNS.length);
+            footer.setBorder(Rectangle.NO_BORDER);
+            footer.setPaddingTop(4);
+            table.addCell(footer);
             int days = group.days().size();
-            if (report.employees().size() == 1 && days >= 28 && days <= 31) {
-                fitMonthlyAttendanceRows(document, writer, table, totals, days);
+            if (days >= 28 && days <= 31) {
+                fitMonthlyAttendanceRows(document, writer, table, index == report.employees().size() - 1 ? totals : null, days);
             }
             document.add(table);
         }
-        document.add(totals);
+        if (totals != null) document.add(totals);
         document.close();
         return out.toByteArray();
     }
@@ -248,12 +259,14 @@ public class ReportService {
             PdfPTable table, PdfPTable totals, int days) {
         float width = document.right() - document.left();
         table.setTotalWidth(width);
-        totals.setTotalWidth(width);
-        float available = writer.getVerticalPosition(true) - document.bottom()
-                - totals.getTotalHeight() - totals.spacingBefore() - 3;
+        float available = writer.getVerticalPosition(true) - document.bottom() - 3;
+        if (totals != null) {
+            totals.setTotalWidth(width);
+            available -= totals.getTotalHeight() + totals.spacingBefore();
+        }
         float padding = ATTENDANCE_ROW_PADDING + (available - table.getTotalHeight()) / (2 * days);
         padding = Math.max(0.75f, Math.min(4, padding));
-        for (int row = table.getHeaderRows(); row < table.size(); row++) {
+        for (int row = table.getHeaderRows(); row < table.getHeaderRows() + days; row++) {
             for (PdfPCell cell : table.getRow(row).getCells()) {
                 cell.setPaddingTop(padding);
                 cell.setPaddingBottom(padding);
@@ -262,7 +275,7 @@ public class ReportService {
         table.calculateHeights(true);
     }
 
-    private static PdfPTable bilingualTotals(LiveAttendanceReport.Totals totals) {
+    private static PdfPTable bilingualTotals(String title, LiveAttendanceReport.Totals totals) {
         String[] labels = {"Scheduled", "Attended", "Late", "Authorized", "Shortage"};
         String[] values = {LiveAttendanceReport.hours(totals.scheduled()), LiveAttendanceReport.hours(totals.attended()),
                 LiveAttendanceReport.hours(totals.late()), LiveAttendanceReport.hours(totals.authorized()),
@@ -271,8 +284,7 @@ public class ReportService {
         PdfPTable summary = new PdfPTable(labels.length);
         summary.setWidthPercentage(100);
         summary.setKeepTogether(true);
-        summary.setSpacingBefore(8);
-        PdfPCell heading = inlineBilingualLabel("Report totals", 9, ink, Element.ALIGN_LEFT);
+        PdfPCell heading = inlineBilingualLabel(title, 9, ink, Element.ALIGN_LEFT);
         heading.setColspan(labels.length);
         heading.setPaddingBottom(4);
         summary.addCell(heading);

@@ -53,6 +53,7 @@ record ReportLanguage(boolean arabic) {
             entry("Time & Attendance | Detail Report", "الحضور والانصراف | التقرير التفصيلي"),
             entry("No records match the selected period and filters.", "لا توجد سجلات تطابق الفترة وعوامل التصفية."),
             entry("Report totals", "إجماليات التقرير"), entry("Detail", "التفاصيل"), entry("to", "إلى"),
+            entry("Employee totals", "إجماليات الموظف"),
             entry("Date", "التاريخ"), entry("Shift", "الوردية"), entry("In", "الدخول"), entry("Out", "الخروج"),
             entry("In location", "موقع الدخول"), entry("Out location", "موقع الخروج"),
             entry("Scheduled", "المجدول"), entry("Attended", "الحضور"), entry("Late", "التأخير"),
