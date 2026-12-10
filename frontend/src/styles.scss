@@ -255,6 +255,10 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 /* Tables with horizontal scroll handling */
+th, td {
+  text-align: left;
+}
+
 .table-container {
   width: 100%;
   overflow-x: auto;
@@ -264,7 +268,6 @@ h1, h2, h3, h4, h5, h6 {
 .table {
   width: 100%;
   border-collapse: collapse;
-  text-align: start;
   font-size: 0.875rem;
   min-width: 600px; /* Ensures readable horizontal scroll on narrow mobile screens */
 
