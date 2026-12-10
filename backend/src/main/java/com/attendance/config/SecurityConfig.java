@@ -79,15 +79,15 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/auth/register", "/api/auth/profile/password", "/api/auth/users/*/password",
                             "/api/auth/password-otp/**").denyAll()
                         .requestMatchers(HttpMethod.PUT, "/api/auth/profile").denyAll()
-                        .requestMatchers(HttpMethod.POST, "/api/masters/holidays").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/masters/holidays/*").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/masters/holidays/*").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/masters/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/masters/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/masters/**").hasRole("ADMIN")
                         .requestMatchers("/api/attendance/outages", "/api/attendance/outages/**").hasRole("ADMIN")
                         .requestMatchers("/api/attendance/punch-corrections", "/api/attendance/punch-corrections/**").authenticated()
-                        .requestMatchers(HttpMethod.POST, "/api/masters/**", "/api/attendance/**").denyAll()
-                        .requestMatchers(HttpMethod.PUT, "/api/masters/**", "/api/attendance/**").denyAll()
+                        .requestMatchers(HttpMethod.POST, "/api/attendance/**").denyAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/attendance/**").denyAll()
                         .requestMatchers(HttpMethod.PATCH, "/api/masters/**", "/api/attendance/**").denyAll()
-                        .requestMatchers(HttpMethod.DELETE, "/api/masters/**", "/api/attendance/**").denyAll();
+                        .requestMatchers(HttpMethod.DELETE, "/api/attendance/**").denyAll();
                 }
                 auth.requestMatchers("/api/auth/login", "/api/auth/capabilities").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/password-otp/request",

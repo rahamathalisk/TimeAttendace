@@ -50,12 +50,6 @@
 
     <!-- 1. EMPLOYEES TAB (Full JSF Employee Master Schema) -->
     @if (activeTab() === 'employees') {
-      @if (employeeMasterChanges() === false) {
-        <p class="employee-master-notice">
-          {{ 'Employee records are read-only here. Make changes in the legacy admin portal.' | tr }}
-          <a href="/AttendanceAdmin/login/login.jsf">{{ 'Open legacy admin portal' | tr }}</a>
-        </p>
-      }
       <!-- Filter Bar (Modeled after JSF Employee Master Panel1) -->
       <div class="card-header emp-filter-header">
         <div class="emp-filters-grid">
@@ -677,6 +671,12 @@
                       [title]="'Edit Parameter Type' | tr" [attr.aria-label]="('Edit Parameter Type' | tr) + ' ' + category.code">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
                     </button>
+                    @if (category.entryCount === 0) {
+                      <button type="button" class="btn-icon btn-delete" (click)="deleteItem('parameter-types', category)"
+                        [attr.aria-label]="('Delete Parameter Type' | tr) + ' ' + category.code">
+                        <i class="pi pi-trash" aria-hidden="true"></i>
+                      </button>
+                    }
                   </div>
                 </td>
               </tr>

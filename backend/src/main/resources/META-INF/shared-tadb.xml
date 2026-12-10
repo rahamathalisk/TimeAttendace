@@ -10,7 +10,9 @@
     </entity>
     <entity class="com.attendance.entity.TADepartment" access="FIELD">
         <attributes>
-            <transient name="deptNameAr"/>
+            <basic name="deptNameAr">
+                <column name="ArDeptName"/>
+            </basic>
         </attributes>
     </entity>
     <entity class="com.attendance.entity.TATimeAttendSummry" access="FIELD">

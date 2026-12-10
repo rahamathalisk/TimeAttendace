@@ -71,6 +71,12 @@ For the shared-tadb profile, apply only 09-attendance-outage.sql, 12-punch-corre
 
 In shared mode, approved corrections contribute to portal reports from the request table. Legacy attendance and mobile history keep using their existing data. Monthly rate overrides use ta_portal_leave_accrual_rate. Password changes and OTP resets are disabled in this profile because both update legacy accounts.
 
+### Shared Employee Master and Master Setup
+
+After testing an isolated copy and taking a fresh production backup, apply [14-shared-master-grants.sql](14-shared-master-grants.sql) to the existing shared portal account before activating the package. The grants allow administrators to manage employee and master records through the portal. The deployment requires no schema migration.
+
+Deleting a shared employee marks the employee inactive and keeps their employee number, shifts and attendance history. Referenced companies, departments, locations and lookup entries cannot be deleted. Parameter types can be deleted after their entries have been removed.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.

@@ -4,6 +4,7 @@ import com.attendance.security.UserPrincipal;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -44,6 +45,9 @@ public class ManualAudit {
         }
     }
 
+    @Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
+
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final EntityManager entityManager;
@@ -54,9 +58,15 @@ public class ManualAudit {
         this.entityManager = entityManager;
     }
 
+    private String select(RecordType type) {
+        return legacyReadOnly && type == RecordType.DEPARTMENT
+                ? type.select().replace("DeptNameAr", "ArDeptName AS DeptNameAr")
+                : type.select();
+    }
+
     Map<String, Object> before(RecordType type, Object... keys) {
         if (Arrays.stream(keys).anyMatch(key -> key == null)) return null;
-        return jdbc.queryForList(type.select() + " FOR UPDATE", keys).stream().findFirst().orElse(null);
+        return jdbc.queryForList(select(type) + " FOR UPDATE", keys).stream().findFirst().orElse(null);
     }
 
     void saved(RecordType type, Object before, Object... keys) {
@@ -65,7 +75,7 @@ public class ManualAudit {
 
     void savedWithReason(RecordType type, Object before, String reason, Object... keys) {
         entityManager.flush();
-        var after = jdbc.queryForMap(type.select(), keys);
+        var after = jdbc.queryForMap(select(type), keys);
         record(type.name(), key(keys), before == null ? "CREATE" : "UPDATE", before, after, reason);
     }
 

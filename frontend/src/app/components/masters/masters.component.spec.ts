@@ -33,7 +33,6 @@ describe('Employee Master access', () => {
 
   it('shows employee details without Add, Delete, or Save in shared mode', async () => {
     const { api, fixture, master, page } = await openEmployeeMaster(false);
-    expect(page.querySelector('a[href="/AttendanceAdmin/login/login.jsf"]')).not.toBeNull();
     expect(page.querySelector('#btn-add-master')).toBeNull();
     expect(page.querySelector('.emp-master-table .btn-delete')).toBeNull();
 

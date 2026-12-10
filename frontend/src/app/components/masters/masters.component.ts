@@ -45,6 +45,7 @@ export class MastersComponent implements OnInit {
   private readonly language = inject(LanguageService);
   private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  readonly employeeDeletionDeactivates = signal(false);
   readonly employeeMasterChanges = signal<boolean | null>(null);
   readonly maxEmployeePhotoBytes = 65_535;
   activeTab = signal<MasterTab>('employees');
@@ -153,7 +154,10 @@ export class MastersComponent implements OnInit {
 
   ngOnInit(): void {
     this.authService.getCapabilities().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: capabilities => this.employeeMasterChanges.set(capabilities.employeeMasterChanges === true),
+      next: capabilities => {
+        this.employeeMasterChanges.set(capabilities.employeeMasterChanges === true);
+        this.employeeDeletionDeactivates.set(capabilities.employeeDeletionDeactivates === true);
+      },
       error: () => this.employeeMasterChanges.set(false)
     });
     this.route.queryParams.subscribe(params => {
@@ -723,7 +727,10 @@ export class MastersComponent implements OnInit {
     let confirmMsg = 'Are you sure you want to delete this record?';
     if (tab === 'employees') {
       title = 'Delete Employee';
-      confirmMsg = this.language.message("Are you sure you want to delete Employee #{0} ({1})?", item.empNo, item.empName);
+      const message = this.employeeDeletionDeactivates()
+        ? "Mark Employee #{0} ({1}) inactive and keep their attendance history?"
+        : "Are you sure you want to delete Employee #{0} ({1})?";
+      confirmMsg = this.language.message(message, item.empNo, item.empName);
     } else if (tab === 'departments') {
       title = 'Delete Department';
       confirmMsg = this.language.message("Are you sure you want to delete Department \"{0}\"?", item.deptName);
@@ -743,6 +750,9 @@ export class MastersComponent implements OnInit {
     } else if (tab === 'parameters') {
       title = 'Delete System Parameter';
       confirmMsg = this.language.message("Are you sure you want to delete parameter \"{0}\"?", item.lngDesc || item.paraDesc);
+    } else if (tab === 'parameter-types') {
+      title = 'Delete Parameter Type';
+      confirmMsg = this.language.message('Delete the empty parameter type {0}?', item.code);
     } else if (tab === 'pins') {
       title = 'Delete GPS Pin';
       confirmMsg = this.language.message("Are you sure you want to delete GPS Pin #{0}?", item.id || item.pinId);
@@ -751,7 +761,7 @@ export class MastersComponent implements OnInit {
     const confirmed = await this.dialogService.confirm({
       title,
       message: confirmMsg,
-      confirmText: 'Delete',
+      confirmText: tab === 'employees' && this.employeeDeletionDeactivates() ? 'Mark inactive' : 'Delete',
       cancelText: 'Cancel',
       variant: 'danger'
     });
@@ -791,9 +801,9 @@ export class MastersComponent implements OnInit {
         next: () => this.apiService.getShifts().subscribe(d => this.shifts.set(d)),
         error: err => this.saveError.show('Failed to delete shift: ' + (err.error?.message || err.message))
       });
-    } else if (tab === 'parameters') {
-      const recd = item.recdId || item.paraType;
-      const code = item.parmCd || item.paraCode;
+    } else if (tab === 'parameters' || tab === 'parameter-types') {
+      const recd = tab === 'parameter-types' ? item.code : item.recdId || item.paraType;
+      const code = tab === 'parameter-types' ? TYPE_HEADER_CODE : item.parmCd || item.paraCode;
       if (recd && code) {
         this.apiService.deleteParameter(recd, code).subscribe({
           next: () => this.apiService.getParameters(undefined, true).subscribe(d => this.parameters.set(d)),
