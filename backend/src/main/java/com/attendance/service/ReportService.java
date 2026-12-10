@@ -201,12 +201,12 @@ public class ReportService {
             document.add(heading);
             firstEmployee = false;
             reportParagraph(document, employeeContext(employee), 9, false, ENGLISH);
-            boolean hasOutage = group.days().stream().anyMatch(day -> day.outageCause() != null);
-            PdfPTable table = new PdfPTable(new float[]{2.2f, 2.35f, 1.25f, 1.25f, 2.1f, 2.1f, 1.45f, 1.4f, 1.15f, 1.5f, 1.6f, hasOutage ? 4.4f : 2.4f});
+            boolean hasRemarks = group.days().stream().anyMatch(day -> day.outageCause() != null || !day.approvedCorrections().isEmpty());
+            PdfPTable table = new PdfPTable(new float[]{2.2f, 2.35f, 1.25f, 1.25f, 2.1f, 2.1f, 1.45f, 1.4f, 1.15f, 1.5f, 1.6f, hasRemarks ? 4.4f : 2.4f});
             table.setWidthPercentage(100);
             table.setHeaderRows(1);
             for (String column : ATTENDANCE_COLUMNS) {
-                String label = hasOutage && "Status".equals(column) ? "Status / Remarks" : column;
+                String label = hasRemarks && "Status".equals(column) ? "Status / Remarks" : column;
                 PdfPCell cell = bilingualCell(paired(label, ARABIC.label(label)), 8, true, Color.WHITE, Element.ALIGN_CENTER);
                 cell.setBackgroundColor(new Color(24, 91, 112));
                 cell.setBorderColor(new Color(211, 224, 228));
@@ -218,14 +218,13 @@ public class ReportService {
                 var dayOfWeek = day.date().getDayOfWeek();
                 values[0] = ARABIC.date(day.date()) + " "
                         + dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, ENGLISH.locale());
-                if (day.outageCause() != null) {
-                    values[11] = day.outageCause() + "\n" + printableValue(day.remarks());
-                }
+                String remarks = attendanceRemarks(day, ENGLISH);
+                if (!remarks.isBlank()) values[11] += "\n" + remarks;
                 for (int col = 0; col < values.length; col++) {
                     boolean emphasis = col == 10 && day.shortage() > 0;
                     Color ink = emphasis ? new Color(146, 55, 12) : new Color(31, 48, 62);
                     PdfPCell cell = bilingualCell(values[col], 8, emphasis, ink,
-                            col == 0 || (col == 11 && day.outageCause() != null) ? Element.ALIGN_LEFT : Element.ALIGN_CENTER);
+                            col == 0 || (col == 11 && !remarks.isBlank()) ? Element.ALIGN_LEFT : Element.ALIGN_CENTER);
                     cell.setPadding(4);
                     cell.setPaddingTop(ATTENDANCE_ROW_PADDING);
                     cell.setPaddingBottom(ATTENDANCE_ROW_PADDING);
@@ -339,7 +338,7 @@ public class ReportService {
                     for (String text : profile) row.createCell(col++).setCellValue(value(text));
                     for (String text : attendanceCells(day, lang)) row.createCell(col++).setCellValue(text);
                     var remarks = row.createCell(col);
-                    remarks.setCellValue(value(day.remarks()));
+                    remarks.setCellValue(attendanceRemarks(day, lang));
                     remarks.setCellStyle(remarksStyle);
                 }
             }
@@ -378,6 +377,16 @@ public class ReportService {
 
     private static String combinePunches(String first, String second) {
         return first.equals(second) || second.isBlank() ? first : first.isBlank() ? second : first + " / " + second;
+    }
+
+    private static String attendanceRemarks(LiveAttendanceReport.Day day, ReportLanguage lang) {
+        List<String> remarks = new ArrayList<>();
+        if (day.remarks() != null) remarks.add(printableValue(day.remarks()));
+        for (var correction : day.approvedCorrections()) {
+            remarks.add(lang.label("IN".equals(correction.direction()) ? "Approved IN correction" : "Approved OUT correction")
+                    + " " + correction.time());
+        }
+        return String.join("\n", remarks);
     }
 
     private static String employeeContext(LiveAttendanceReport.Employee employee) {
@@ -510,6 +519,7 @@ public class ReportService {
                 row.put("status", day.status());
                 row.put("outageCause", day.outageCause());
                 row.put("remarks", day.remarks());
+                row.put("approvedCorrections", day.approvedCorrections());
                 rows.add(row);
             }
         }

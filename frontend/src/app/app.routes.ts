@@ -88,6 +88,11 @@ export const routes: Routes = [
         pathMatch: 'full'
       },
       {
+        path: 'punch-corrections',
+        loadComponent: () => import('./components/attendance/punch-corrections.component').then(m => m.PunchCorrectionsComponent),
+        title: 'Punch Correction Requests'
+      },
+      {
         path: 'attendance-outages',
         loadComponent: () => import('./components/attendance/attendance-outages.component').then(m => m.AttendanceOutagesComponent),
         canActivate: [adminGuard],

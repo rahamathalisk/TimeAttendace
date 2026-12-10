@@ -24,6 +24,8 @@ import {
   LeaveApply,
   LeaveActionLog,
   AttendanceEntry,
+  PunchCorrectionDraft,
+  PunchCorrectionRequest,
   AttendanceOutage,
   AttendanceOutageDraft,
   AttendanceEnquiryItem,
@@ -59,6 +61,18 @@ export class ApiService {
 
   getAuditLogs(filters: Record<string, string>): Observable<AuditLogPage> {
     return this.http.get<AuditLogPage>(`${this.baseUrl}/audit-logs`, { params: filters });
+  }
+
+  getPunchCorrections(queue = false): Observable<PunchCorrectionRequest[]> {
+    return this.http.get<PunchCorrectionRequest[]>(`${this.baseUrl}/attendance/punch-corrections${queue ? '/queue' : ''}`);
+  }
+
+  requestPunchCorrection(draft: PunchCorrectionDraft): Observable<PunchCorrectionRequest> {
+    return this.http.post<PunchCorrectionRequest>(`${this.baseUrl}/attendance/punch-corrections`, draft);
+  }
+
+  decidePunchCorrection(id: number, approve: boolean, note: string): Observable<PunchCorrectionRequest> {
+    return this.http.put<PunchCorrectionRequest>(`${this.baseUrl}/attendance/punch-corrections/${id}/decision`, { approve, note });
   }
 
   getAttendanceOutages(): Observable<AttendanceOutage[]> {

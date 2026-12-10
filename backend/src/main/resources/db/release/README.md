@@ -65,6 +65,12 @@ Apply [11-mobile-punch-control.sql](11-mobile-punch-control.sql) before deployin
 
 The block is per employee and remains effective after device registration changes. Mobile inserts identified by `MOB_ATTEND` in `PROG_ID` or `CRE_PROG_ID` are rejected while blocked. The migration leaves previous punches untouched, and manual corrections still work. Audit Logs records each stop or resume action.
 
+### Employee punch correction requests
+
+Apply [12-punch-correction-requests.sql](12-punch-correction-requests.sql) before deploying the request screen and updated TA reports. Grant the app account `SELECT`, `INSERT` and `UPDATE` on `ta_punch_correction_request`. The migration creates an empty table and preserves existing punches.
+
+Employees request a missing IN or OUT for their own employee record. Managers review requests in their current department, and administrators can review across departments. Reviewers cannot approve or reject their own requests. Approval posts an adjustment in the same transaction as the approval decision. Audit Logs records submission, approval and rejection. Detail and Shortage reports mark approved corrections while the associated adjustment is active.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.

@@ -35,7 +35,9 @@ public class LiveAttendanceReport {
                            String jobTitle, String grade, LocalDate joined, LocalDate terminated) {}
     public record Day(LocalDate date, String shift, String inTime, String outTime, String firstOut, String secondIn,
                       String secondOut, String inLocation, String outLocation, int scheduled, int attended,
-                      int late, int authorized, int shortage, String status, String outageCause, String remarks) {}
+                      int late, int authorized, int shortage, String status, String outageCause, String remarks,
+                      List<ApprovedCorrection> approvedCorrections) {}
+    public record ApprovedCorrection(String direction, String time) {}
     public record Totals(int scheduled, int attended, int late, int authorized, int shortage) {}
     public record EmployeeReport(Employee employee, List<Day> days, Totals totals) {}
     public record Report(Type type, LocalDate from, LocalDate to, List<EmployeeReport> employees, Totals totals) {}
@@ -162,6 +164,16 @@ public class LiveAttendanceReport {
             add(leaves, rs.getInt(1), new Leave(date(rs, 2), until, rs.getString(6), "Y".equals(rs.getString(7))));
         });
 
+        Map<EmployeeDay, List<ApprovedCorrection>> corrections = new HashMap<>();
+        jdbc.query("""
+                SELECT a.EMPSEQ, a.TRNT_DT, r.direction, TIME(a.TRNT_TIME)
+                FROM ta_punch_correction_request r JOIN ta_time_attend_entry a ON a.DOCNO = r.adjustment_doc_no
+                WHERE r.request_status = 'APPROVED' AND a.STATUS = 'A'
+                    AND a.EMPSEQ IN (:ids) AND a.TRNT_DT BETWEEN :from AND :to
+                ORDER BY a.TRNT_TIME, r.request_id
+                """, filters, rs -> {
+            add(corrections, key(rs), new ApprovedCorrection(rs.getString(3), CLOCK.format(time(rs, 4))));
+        });
         Map<LocalDate, String> holidayNames = holidays.namesBetween(from, to);
         Map<EmployeeDay, AttendanceOutageService.Outage> outageDays = new HashMap<>();
         for (var outage : outages.forReport(from, to, employeeIds)) {
@@ -178,8 +190,8 @@ public class LiveAttendanceReport {
                 Leave leave = leaveOn(leaves.getOrDefault(employee.id(), List.of()), day);
                 var outage = outageDays.getOrDefault(key, outageDays.get(new EmployeeDay(null, day)));
                 Day row = calculate(day, now, shift, leave, holidayNames.get(day), punches.getOrDefault(key, List.of()),
-                        adjustments.getOrDefault(key, List.of()), outage);
-                if (type == Type.DETAIL || row.shortage() > 0 || outage != null) rows.add(row);
+                        adjustments.getOrDefault(key, List.of()), outage, corrections.getOrDefault(key, List.of()));
+                if (type == Type.DETAIL || row.shortage() > 0 || outage != null || !row.approvedCorrections().isEmpty()) rows.add(row);
             }
             if (!rows.isEmpty()) results.add(new EmployeeReport(employee, rows, sum(rows)));
         }
@@ -195,7 +207,8 @@ public class LiveAttendanceReport {
     }
 
     private static Day calculate(LocalDate date, LocalDateTime now, Shift shift, Leave leave, String holidayName,
-                                 List<Punch> punches, List<Interval> adjustments, AttendanceOutageService.Outage outage) {
+                                 List<Punch> punches, List<Interval> adjustments, AttendanceOutageService.Outage outage,
+                                 List<ApprovedCorrection> corrections) {
         Interval morning = shift == null ? null : interval(date, shift.start(), shift.end());
         Interval afternoon = shift == null ? null : interval(date, shift.secondStart(), shift.secondEnd());
         LocalDateTime splitAt = afternoon == null ? null : afternoon.from();
@@ -225,7 +238,7 @@ public class LiveAttendanceReport {
         return new Day(date, shiftLabel(morning, afternoon), clock(firstIn), clock(lastOut), clock(first.out()), clock(second.in()),
                 clock(second.out()), firstIn == null ? null : firstIn.location(), lastOut == null ? null : lastOut.location(),
                 scheduled, attended, late, authorized, shortage, status,
-                outage == null ? null : outage.cause().label(), outage == null ? null : outage.remarks());
+                outage == null ? null : outage.cause().label(), outage == null ? null : outage.remarks(), List.copyOf(corrections));
     }
 
     private static String status(boolean stillScheduled, boolean holiday, String holidayName, boolean rest, Leave leave,

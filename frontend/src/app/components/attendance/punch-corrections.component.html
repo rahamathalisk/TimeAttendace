@@ -1,0 +1,95 @@
+<div class="page-header page-artwork page-artwork--attendance">
+  <h1 class="page-title">{{ 'Punch Correction Requests' | tr }}</h1>
+</div>
+
+@if (auth.isAdmin()) {
+  <div class="view-actions" role="group" [attr.aria-label]="'Punch Correction Requests' | tr">
+    <button type="button" class="btn" [class.btn-primary]="queue()" [class.btn-secondary]="!queue()"
+            [attr.aria-pressed]="queue()" [disabled]="busy()" (click)="setView(true)">{{ 'Approval queue' | tr }}</button>
+    <button type="button" class="btn" [class.btn-primary]="!queue()" [class.btn-secondary]="queue()"
+            [attr.aria-pressed]="!queue()" [disabled]="busy()" (click)="setView(false)">{{ 'My requests' | tr }}</button>
+  </div>
+}
+
+@if (success()) { <p class="alert alert-success" role="status">{{ success() | tr }}</p> }
+
+@if (!queue()) {
+  <section class="card" aria-labelledby="punch-request-heading">
+    <div class="card-header"><h2 class="card-title" id="punch-request-heading">{{ 'Request a missed punch correction' | tr }}</h2></div>
+    <form class="card-body punch-form" (ngSubmit)="submit()">
+      <div>
+        <label for="correction-date">{{ 'Date' | tr }}</label>
+        <input id="correction-date" type="date" name="date" [max]="today" [(ngModel)]="draft.date" [disabled]="busy()" required />
+      </div>
+      <div>
+        <label for="correction-type">{{ 'Punch type' | tr }}</label>
+        <select id="correction-type" name="direction" [(ngModel)]="draft.direction" [disabled]="busy()">
+          <option value="IN">{{ 'Missed IN' | tr }}</option><option value="OUT">{{ 'Missed OUT' | tr }}</option>
+        </select>
+      </div>
+      <div>
+        <label for="correction-time">{{ 'Punch time' | tr }}</label>
+        <input id="correction-time" type="time" name="time" [(ngModel)]="draft.time" [disabled]="busy()" required />
+      </div>
+      <div class="reason-field">
+        <label for="correction-reason">{{ 'Reason' | tr }}</label>
+        <textarea id="correction-reason" name="reason" dir="auto" rows="2" maxlength="500"
+                  [(ngModel)]="draft.reason" [disabled]="busy()" required></textarea>
+      </div>
+      <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'Submit request' | tr }}</button>
+    </form>
+  </section>
+}
+
+<section class="card" aria-labelledby="punch-list-heading" [attr.aria-busy]="loading()">
+  <div class="card-header">
+    <h2 class="card-title" id="punch-list-heading">{{ (queue() ? 'Approval queue' : 'My requests') | tr }}</h2>
+  </div>
+  @if (loading()) {
+    <p class="card-body">{{ 'Loading...' | tr }}</p>
+  } @else if (rows().length) {
+    <div class="table-container">
+      <table class="table">
+        <thead><tr>
+          @if (queue()) { <th scope="col">{{ 'Employee' | tr }}</th> }
+          <th scope="col">{{ 'Date' | tr }}</th><th scope="col">{{ 'Punch type' | tr }}</th>
+          <th scope="col">{{ 'Punch time' | tr }}</th><th scope="col">{{ 'Reason' | tr }}</th>
+          <th scope="col">{{ (queue() ? 'Actions' : 'Status') | tr }}</th>
+        </tr></thead>
+        <tbody>
+          @for (row of rows(); track row.id) {
+            <tr>
+              @if (queue()) { <td>{{ row.employeeName }} <bdi>#{{ row.employeeNumber }}</bdi></td> }
+              <td>{{ row.date | ddmmyyyy }}</td><td>{{ (row.direction === 'IN' ? 'Missed IN' : 'Missed OUT') | tr }}</td>
+              <td><bdi>{{ row.time.slice(0, 5) }}</bdi></td><td class="request-note" dir="auto">{{ row.reason }}</td>
+              <td>
+                @if (queue()) {
+                  <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="review(row)">{{ 'Review request' | tr }}</button>
+                } @else {
+                  <span class="badge" [class.badge-success]="row.status === 'APPROVED'" [class.badge-danger]="row.status === 'REJECTED'"
+                        [class.badge-warning]="row.status === 'PENDING'">{{ (row.status === 'APPROVED' ? 'Approved' : row.status === 'REJECTED' ? 'Rejected' : 'Pending') | tr }}</span>
+                  @if (row.decisionNote) { <div class="request-note" dir="auto">{{ row.decisionNote }}</div> }
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else {
+    <p class="card-body">{{ 'No punch correction requests to show.' | tr }}</p>
+  }
+  @if (selected(); as row) {
+    <form class="card-body review-form" (ngSubmit)="decide(row, true)">
+      <h3>{{ 'Review request' | tr }} · {{ row.employeeName }} <bdi>#{{ row.employeeNumber }}</bdi></h3>
+      <p>{{ row.date | ddmmyyyy }} · {{ (row.direction === 'IN' ? 'Missed IN' : 'Missed OUT') | tr }} <bdi>{{ row.time.slice(0, 5) }}</bdi></p>
+      <label for="correction-review-note">{{ 'Decision note (required for rejection)' | tr }}</label>
+      <textarea id="correction-review-note" dir="auto" name="note" [(ngModel)]="note" rows="2" maxlength="500" [disabled]="busy()"></textarea>
+      <div class="view-actions">
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="selected.set(null)">{{ 'Cancel' | tr }}</button>
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="decide(row, false)">{{ 'Reject' | tr }}</button>
+        <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'Approve' | tr }}</button>
+      </div>
+    </form>
+  }
+</section>

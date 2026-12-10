@@ -435,6 +435,22 @@ export interface UserRoleItem {
 }
 export type AttendanceReportType = 'DETAIL' | 'SHORTAGE';
 
+export interface PunchCorrectionDraft {
+  date: string;
+  time: string;
+  direction: 'IN' | 'OUT';
+  reason: string;
+}
+
+export interface PunchCorrectionRequest extends PunchCorrectionDraft {
+  id: number;
+  employeeNumber: string;
+  employeeName: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  decisionNote: string | null;
+  decidedBy: string | null;
+}
+
 export type AttendanceOutageCause = 'NETWORK' | 'APPLICATION' | 'DEVICE' | 'OTHER';
 
 export interface AttendanceOutageDraft {
@@ -460,6 +476,7 @@ export interface AttendanceReportTotals {
 }
 
 export interface AttendanceReportDay extends AttendanceReportTotals {
+  approvedCorrections?: { direction: 'IN' | 'OUT'; time: string }[];
   outageCause?: string | null;
   remarks?: string | null;
   date: string;

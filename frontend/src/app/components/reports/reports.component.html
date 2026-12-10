@@ -231,6 +231,10 @@
                             @if (day.remarks) {
                               <div class="outage-remarks" dir="auto">{{ day.remarks }}</div>
                             }
+                            @for (correction of day.approvedCorrections; track $index) {
+                              <div class="outage-remarks">{{ (correction.direction === 'IN' ? 'Approved IN correction' : 'Approved OUT correction') | tr }}
+                                <bdi>{{ correction.time }}</bdi></div>
+                            }
                           </td>
                         </tr>
                       }

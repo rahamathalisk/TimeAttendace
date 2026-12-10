@@ -126,7 +126,7 @@
       <button
         type="button"
         class="top-nav-link"
-        [class.active]="isRouteActive(['/attendance', '/attendance-outages', '/reports'])"
+        [class.active]="isRouteActive(['/attendance', '/attendance-outages', '/punch-corrections', '/reports'])"
         [attr.aria-expanded]="openDropdown() === 'attendance'"
         (click)="toggleDropdown('attendance')"
       >
@@ -140,6 +140,10 @@
           <button type="button" class="dropdown-option" (click)="navigateTo('/reports', { mode: 'enquiry' })">
             <i class="pi pi-file-pdf" aria-hidden="true"></i>
             <span>{{ &quot;Reports &amp; Attendance Enquiry&quot; | tr }}</span>
+          </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/punch-corrections')">
+            <i class="pi pi-clock" aria-hidden="true"></i>
+            <span>{{ 'Punch Correction Requests' | tr }}</span>
           </button>
           @if (authService.isFullAdmin()) {
             <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'adjustments' })">
@@ -218,6 +222,13 @@
       >
         <i class="pi pi-clock" aria-hidden="true"></i>
         <span>{{ &quot;Time Attendance Reports&quot; | tr }}</span>
+      </button>
+    </div>
+    <div class="nav-menu-group">
+      <button type="button" class="top-nav-link" [class.active]="isRouteActive(['/punch-corrections'])"
+              [attr.aria-current]="isRouteActive(['/punch-corrections']) ? 'page' : null" (click)="navigateTo('/punch-corrections')">
+        <i class="pi pi-pencil" aria-hidden="true"></i>
+        <span>{{ 'Punch Correction Requests' | tr }}</span>
       </button>
     </div>
 

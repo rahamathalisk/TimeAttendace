@@ -12,6 +12,7 @@ import { ApiService } from '../../core/services/api.service';
 const TYPES: Record<string, string> = {
   ATTENDANCE_ADJUSTMENT: 'Attendance adjustment', COMPANY: 'Company', DEPARTMENT: 'Department',
   ATTENDANCE_OUTAGE: 'Attendance outage',
+  PUNCH_CORRECTION_REQUEST: 'Punch correction request',
   LEAVE_ACCRUAL_RATE: 'Leave accrual rate',
   DEPARTMENT_LOCATION: 'Department location', EMPLOYEE: 'Employee Master', GPS_PIN: 'GPS pin',
   HOLIDAY: 'Holiday', LEAVE_BALANCE: 'Leave balance', LEAVE_WORKFLOW: 'Leave approval hierarchy',
@@ -21,7 +22,8 @@ const TYPES: Record<string, string> = {
 const ACTIONS: Record<string, string> = {
   CREATE: 'Created', UPDATE: 'Updated', DELETE: 'Deleted', RESET: 'Reset',
   PASSWORD_CHANGE: 'Password changed', PASSWORD_RESET: 'Password reset',
-  STOP_PUNCHES: 'Mobile punches stopped', RESUME_PUNCHES: 'Mobile punches resumed'
+  STOP_PUNCHES: 'Mobile punches stopped', RESUME_PUNCHES: 'Mobile punches resumed',
+  SUBMIT: 'Submitted', APPROVE: 'Approved', REJECT: 'Rejected'
 };
 const FIELD_LABELS: Record<string, string> = {
   EMPNO: 'Employee number', EmpNo: 'Employee number', EmpName: 'Employee name',
