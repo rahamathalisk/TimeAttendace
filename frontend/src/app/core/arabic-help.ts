@@ -52,7 +52,7 @@ export const ARABIC_HELP: Readonly<Record<string, string>> = {
   "Select Refresh Metrics to reload the selected date.": "اختر تحديث المؤشرات لإعادة تحميل بيانات التاريخ المحدد.",
   "Reports & Attendance Enquiry": "تقارير الدوام والاستعلام",
   "Set the From Date and To Date. If available, filter by department, location, level or employee.": "حدّد تاريخ البداية والنهاية. صفِّ حسب القسم أو الموقع أو المستوى أو الموظف إن كانت الخيارات متاحة.",
-  "Choose Detail Report for daily attendance or Shortage Report for days with a shortage. Choose IN / OUT, Official / Outside Duties or Permissions to see those transaction records.": "اختر التقرير التفصيلي للدوام اليومي أو تقرير النقص لأيام نقص الساعات. اختر الدخول والخروج أو المهام الرسمية والخارجية أو الاستئذانات لعرض سجلاتها.",
+  "Choose Detail Report for daily attendance or Shortage Report for shortages and recorded outages. Choose IN / OUT, Official / Outside Duties or Permissions to see those transaction records.": "اختر التقرير التفصيلي للحضور اليومي، أو تقرير النقص لعرض حالات نقص الساعات والأعطال المسجلة. اختر الدخول والخروج أو المهام الرسمية والخارجية أو الأذونات لعرض حركاتها.",
   "Select Filter Records. Review the daily rows and totals. Shortage is shown in hours and minutes.": "اختر تصفية السجلات وراجع الصفوف اليومية والإجماليات. يظهر النقص بالساعات والدقائق.",
   "Download PDF includes attendance detail and shortage in one bilingual report. Select Export Excel for the selected report type when it is available for your role.": "يتضمن ملف PDF تفاصيل الدوام ونقص الساعات في تقرير واحد باللغتين. اختر تصدير Excel لنوع التقرير المحدد إذا كان متاحًا لصلاحيتك.",
   "Reports calculate from the available attendance and leave records when you open them. If results are missing, check the date range, filters and employee shift setup.": "تُحسب التقارير من سجلات الدوام والإجازات المتاحة عند فتحها. إذا غابت النتائج، راجع الفترة وعوامل التصفية وإعداد وردية الموظف.",
@@ -119,5 +119,10 @@ export const ARABIC_HELP: Readonly<Record<string, string>> = {
   "Enter an employee number to look up their changes. Optionally set the date range, change type or action and select Apply filters.": "أدخل رقم الموظف للبحث عن تعديلاته. يمكنك تعيين فترة أو نوع تغيير أو إجراء، ثم تطبيق عوامل التصفية.",
   "Check the Changed by and Date and time columns. Select View to see the stored values before and after the change and any captured reason.": "راجع عمودي من أجرى التغيير والتاريخ والوقت. اختر عرض لرؤية القيم قبل التغيير وبعده وأي سبب محفوظ.",
   "Use Previous and Next to browse results, or Clear to reset the filters.": "استخدم السابق والتالي لتصفّح النتائج أو المسح لإعادة ضبط عوامل التصفية.",
-  "Dates and times use Kuwait time. Leave the employee filter blank to include changes to records such as holidays and locations.": "تُعرض التواريخ والأوقات بتوقيت الكويت. اترك رقم الموظف فارغًا لإدراج تغييرات مثل العطلات والمواقع."
+  "Dates and times use Kuwait time. Leave the employee filter blank to include changes to records such as holidays and locations.": "تُعرض التواريخ والأوقات بتوقيت الكويت. اترك رقم الموظف فارغًا لإدراج تغييرات مثل العطلات والمواقع.",
+  "Time Attendance → Attendance Outages": "الحضور والانصراف ← أعطال تسجيل الحضور",
+  "Choose the outage date and cause. Select all employees or one affected employee.": "حدد تاريخ العطل وسببه، ثم اختر جميع الموظفين أو موظفًا واحدًا متأثرًا.",
+  "Enter the remarks to display in the attendance report, then select Save outage.": "أدخل الملاحظات التي ستظهر في تقرير الحضور، ثم اختر حفظ العطل.",
+  "Run the TA report for that date. Check the outage cause, remarks and zero shortage for affected employees.": "شغّل تقرير الحضور لذلك التاريخ وتحقق من سبب العطل والملاحظات ومن أن النقص يساوي صفرًا للموظفين المتأثرين.",
+  "Use the edit or remove action in Recorded outages to correct an incident. Review the change in Audit Logs.": "استخدم التعديل أو الإزالة في قائمة الأعطال المسجلة لتصحيح العطل، وراجع التغيير في سجلات التدقيق.",
 };

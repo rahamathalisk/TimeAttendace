@@ -201,11 +201,13 @@ public class ReportService {
             document.add(heading);
             firstEmployee = false;
             reportParagraph(document, employeeContext(employee), 9, false, ENGLISH);
-            PdfPTable table = new PdfPTable(new float[]{2.2f, 2.35f, 1.25f, 1.25f, 2.1f, 2.1f, 1.45f, 1.4f, 1.15f, 1.5f, 1.6f, 2.4f});
+            boolean hasOutage = group.days().stream().anyMatch(day -> day.outageCause() != null);
+            PdfPTable table = new PdfPTable(new float[]{2.2f, 2.35f, 1.25f, 1.25f, 2.1f, 2.1f, 1.45f, 1.4f, 1.15f, 1.5f, 1.6f, hasOutage ? 4.4f : 2.4f});
             table.setWidthPercentage(100);
             table.setHeaderRows(1);
             for (String column : ATTENDANCE_COLUMNS) {
-                PdfPCell cell = bilingualCell(paired(column, ARABIC.label(column)), 8, true, Color.WHITE, Element.ALIGN_CENTER);
+                String label = hasOutage && "Status".equals(column) ? "Status / Remarks" : column;
+                PdfPCell cell = bilingualCell(paired(label, ARABIC.label(label)), 8, true, Color.WHITE, Element.ALIGN_CENTER);
                 cell.setBackgroundColor(new Color(24, 91, 112));
                 cell.setBorderColor(new Color(211, 224, 228));
                 cell.setPadding(4);
@@ -216,11 +218,14 @@ public class ReportService {
                 var dayOfWeek = day.date().getDayOfWeek();
                 values[0] = ARABIC.date(day.date()) + " "
                         + dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, ENGLISH.locale());
+                if (day.outageCause() != null) {
+                    values[11] = day.outageCause() + "\n" + printableValue(day.remarks());
+                }
                 for (int col = 0; col < values.length; col++) {
                     boolean emphasis = col == 10 && day.shortage() > 0;
                     Color ink = emphasis ? new Color(146, 55, 12) : new Color(31, 48, 62);
                     PdfPCell cell = bilingualCell(values[col], 8, emphasis, ink,
-                            col == 0 ? Element.ALIGN_LEFT : Element.ALIGN_CENTER);
+                            col == 0 || (col == 11 && day.outageCause() != null) ? Element.ALIGN_LEFT : Element.ALIGN_CENTER);
                     cell.setPadding(4);
                     cell.setPaddingTop(ATTENDANCE_ROW_PADDING);
                     cell.setPaddingBottom(ATTENDANCE_ROW_PADDING);
@@ -320,6 +325,10 @@ public class ReportService {
                 columns.createCell(col).setCellValue(lang.label(name));
                 columns.getCell(col++).setCellStyle(header);
             }
+            columns.createCell(col).setCellValue(lang.label("Remarks"));
+            columns.getCell(col).setCellStyle(header);
+            CellStyle remarksStyle = workbook.createCellStyle();
+            remarksStyle.setWrapText(true);
             int index = 5;
             for (var group : report.employees()) {
                 var e = group.employee();
@@ -329,12 +338,16 @@ public class ReportService {
                     col = 0;
                     for (String text : profile) row.createCell(col++).setCellValue(value(text));
                     for (String text : attendanceCells(day, lang)) row.createCell(col++).setCellValue(text);
+                    var remarks = row.createCell(col);
+                    remarks.setCellValue(value(day.remarks()));
+                    remarks.setCellStyle(remarksStyle);
                 }
             }
             sheet.createFreezePane(0, 5);
             for (int i = 0; i < identity.length + ATTENDANCE_COLUMNS.length; i++) {
                 sheet.setColumnWidth(i, ((i >= 6 && i <= 9) || (i >= 12 && i <= 16) ? 15 : 24) * 256);
             }
+            sheet.setColumnWidth(identity.length + ATTENDANCE_COLUMNS.length, 46 * 256);
             workbook.write(out);
             return out.toByteArray();
         }
@@ -359,7 +372,8 @@ public class ReportService {
                 day.secondOut().isBlank() ? day.outTime() : combinePunches(day.firstOut(), day.secondOut()),
                 value(day.inLocation()), value(day.outLocation()), LiveAttendanceReport.hours(day.scheduled()),
                 LiveAttendanceReport.hours(day.attended()), LiveAttendanceReport.hours(day.late()),
-                LiveAttendanceReport.hours(day.authorized()), lang.shortage(day.shortage()), lang.status(day.status())};
+                LiveAttendanceReport.hours(day.authorized()), lang.shortage(day.shortage()),
+                lang.status(day.outageCause() == null ? day.status() : day.outageCause())};
     }
 
     private static String combinePunches(String first, String second) {
@@ -494,6 +508,8 @@ public class ReportService {
                 row.put("lateMinutes", day.late());
                 row.put("shortageMinutes", day.shortage());
                 row.put("status", day.status());
+                row.put("outageCause", day.outageCause());
+                row.put("remarks", day.remarks());
                 rows.add(row);
             }
         }

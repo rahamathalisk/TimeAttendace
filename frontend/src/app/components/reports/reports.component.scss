@@ -190,3 +190,5 @@
   &.status-leave { background: #ccfbf1; color: #115e59; border: 1px solid #99f6e4; }
   &.status-half-day-leave { background: #fce7f3; color: #9d174d; border: 1px solid #fbcfe8; }
 }
+.outage-status { min-inline-size: 10rem; max-inline-size: 19rem; }
+.outage-remarks { margin-block-start: 0.3rem; white-space: pre-line; overflow-wrap: anywhere; }

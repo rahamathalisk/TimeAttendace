@@ -216,6 +216,7 @@ export class ReportsComponent implements OnInit {
       case 'Weekly holiday': return 'status-holiday';
       case 'Rest day': return 'badge-secondary';
       case 'Missing punch': return 'status-missing-punch';
+      case 'Attendance outage': return 'badge-info';
       case 'Shortage': return 'badge-warning';
       case 'Complete': return 'badge-success';
       case 'No shift': return 'status-no-shift';

@@ -137,7 +137,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         route: '/reports',
         steps: [
           'Set the From Date and To Date. If available, filter by department, location, level or employee.',
-          'Choose Detail Report for daily attendance or Shortage Report for days with a shortage. Choose IN / OUT, Official / Outside Duties or Permissions to see those transaction records.',
+          'Choose Detail Report for daily attendance or Shortage Report for shortages and recorded outages. Choose IN / OUT, Official / Outside Duties or Permissions to see those transaction records.',
           'Select Filter Records. Review the daily rows and totals. Shortage is shown in hours and minutes.',
           'Download PDF includes attendance detail and shortage in one bilingual report. Select Export Excel for the selected report type when it is available for your role.'
         ],
@@ -150,6 +150,16 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Select the employee and choose Missed IN, Missed OUT, Permission or Out Duty.',
           'Enter the entry date and punch time, or the from and to times for a permission or out-duty entry. Review the duration and add the location and reason as applicable.',
           'Select Submit Entry. Check the Recent Adjustment Log and use Delete Adjustment on the correct row if an entry must be removed.'
+        ]
+      },
+      {
+        title: 'Attendance Outages', menu: 'Time Attendance → Attendance Outages',
+        route: '/attendance-outages', access: 'admin',
+        steps: [
+          'Choose the outage date and cause. Select all employees or one affected employee.',
+          'Enter the remarks to display in the attendance report, then select Save outage.',
+          'Run the TA report for that date. Check the outage cause, remarks and zero shortage for affected employees.',
+          'Use the edit or remove action in Recorded outages to correct an incident. Review the change in Audit Logs.'
         ]
       },
       {

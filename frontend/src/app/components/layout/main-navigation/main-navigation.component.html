@@ -126,7 +126,7 @@
       <button
         type="button"
         class="top-nav-link"
-        [class.active]="isRouteActive(['/attendance', '/reports'])"
+        [class.active]="isRouteActive(['/attendance', '/attendance-outages', '/reports'])"
         [attr.aria-expanded]="openDropdown() === 'attendance'"
         (click)="toggleDropdown('attendance')"
       >
@@ -145,6 +145,10 @@
             <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'adjustments' })">
               <i class="pi pi-pencil" aria-hidden="true"></i>
               <span>{{ &quot;Adjustments (Missed IN/OUT)&quot; | tr }}</span>
+            </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/attendance-outages')">
+              <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+              <span>{{ 'Attendance Outages' | tr }}</span>
             </button>
             <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'devices' })">
               <i class="pi pi-mobile" aria-hidden="true"></i>

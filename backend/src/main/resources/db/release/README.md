@@ -43,6 +43,12 @@ Run [07-user-profile.sql](07-user-profile.sql) before deploying My Profile. Gran
 
 Run [08-manual-audit.sql](08-manual-audit.sql) before deploying manual auditing. Grant the app account `INSERT` and `SELECT` on `ta_manual_audit`. Grant database read access only to authorized audit readers. The in-app Audit Logs page is restricted to administrators. The app records successful changes with the signed-in user, UTC time, record key, before and after values where applicable, and any supplied reason. Existing business logs remain available. The table tracks changes made through the app after deployment.
 
+### Attendance outages
+
+Run [09-attendance-outage.sql](09-attendance-outage.sql) before deploying the outage page and updated TA reports. Grant the app account `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `ta_attendance_outage`. The migration adds one empty table. It leaves existing attendance rows untouched.
+
+Under **Time Attendance → Attendance Outages**, an admin can record an outage for all employees or one employee. An employee-specific entry takes precedence over an all-employee entry for the same date. Both TA report types show affected rows with zero shortage and the saved remarks. Editing or removing the outage applies on the next report run. Audit Logs records each change.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.

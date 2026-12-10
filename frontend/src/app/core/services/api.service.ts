@@ -23,6 +23,8 @@ import {
   LeaveApply,
   LeaveActionLog,
   AttendanceEntry,
+  AttendanceOutage,
+  AttendanceOutageDraft,
   AttendanceEnquiryItem,
   AttendanceReport,
   AttendanceReportType,
@@ -56,6 +58,20 @@ export class ApiService {
 
   getAuditLogs(filters: Record<string, string>): Observable<AuditLogPage> {
     return this.http.get<AuditLogPage>(`${this.baseUrl}/audit-logs`, { params: filters });
+  }
+
+  getAttendanceOutages(): Observable<AttendanceOutage[]> {
+    return this.http.get<AttendanceOutage[]>(`${this.baseUrl}/attendance/outages`);
+  }
+
+  saveAttendanceOutage(draft: AttendanceOutageDraft, id: number | null): Observable<AttendanceOutage> {
+    const url = `${this.baseUrl}/attendance/outages`;
+    return id === null ? this.http.post<AttendanceOutage>(url, draft)
+      : this.http.put<AttendanceOutage>(`${url}/${id}`, draft);
+  }
+
+  removeAttendanceOutage(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/attendance/outages/${id}`);
   }
 
   // --- MASTERS ---

@@ -221,7 +221,12 @@
                         <td>{{ hours(day.scheduled) }}</td><td>{{ hours(day.attended) }}</td>
                         <td>{{ hours(day.late) }}</td><td>{{ hours(day.authorized) }}</td>
                         <td class="shortage-duration" [class.shortage]="day.shortage > 0">{{ shortageDuration(day.shortage) }}</td>
-                        <td><span class="badge report-status" [class]="statusBadgeClass(day.status)">{{ (day.status) | tr }}</span></td>
+                        <td [class.outage-status]="day.outageCause">
+                          <span class="badge report-status" [class]="statusBadgeClass(day.status)">{{ (day.outageCause || day.status) | tr }}</span>
+                          @if (day.remarks) {
+                            <div class="outage-remarks" dir="auto">{{ day.remarks }}</div>
+                          }
+                        </td>
                       </tr>
                     }
                   </tbody>

@@ -427,6 +427,22 @@ export interface UserRoleItem {
 }
 export type AttendanceReportType = 'DETAIL' | 'SHORTAGE';
 
+export type AttendanceOutageCause = 'NETWORK' | 'APPLICATION' | 'DEVICE' | 'OTHER';
+
+export interface AttendanceOutageDraft {
+  date: string;
+  scope: 'ALL' | 'EMPLOYEE';
+  employeeId: number | null;
+  cause: AttendanceOutageCause;
+  remarks: string;
+}
+
+export interface AttendanceOutage extends Omit<AttendanceOutageDraft, 'scope'> {
+  id: number;
+  employeeNumber: string | null;
+  employeeName: string | null;
+}
+
 export interface AttendanceReportTotals {
   scheduled: number;
   attended: number;
@@ -436,6 +452,8 @@ export interface AttendanceReportTotals {
 }
 
 export interface AttendanceReportDay extends AttendanceReportTotals {
+  outageCause?: string | null;
+  remarks?: string | null;
   date: string;
   shift: string;
   inTime: string;

@@ -1,0 +1,42 @@
+:host {
+  display: grid;
+  gap: var(--section-gap);
+}
+
+.page-header, .card, .alert {
+  margin-block: 0;
+}
+
+.outage-form {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.outage-notice {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: baseline;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.65rem 0.8rem;
+  color: #23465f;
+  background: #edf6fc;
+  border: 1px solid #d4e6f4;
+  border-radius: 0.55rem;
+}
+
+.form-group label { display: block; margin-block-end: 0.3rem; }
+.full-width { grid-column: 1 / -1; }
+.form-actions, .row-actions { display: flex; gap: 0.45rem; }
+.form-actions { justify-content: flex-end; }
+.nowrap { white-space: nowrap; }
+.table-remarks { min-inline-size: 11rem; white-space: pre-line; overflow-wrap: anywhere; }
+
+@media (max-width: 860px) {
+  .outage-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .outage-form { grid-template-columns: minmax(0, 1fr); }
+}

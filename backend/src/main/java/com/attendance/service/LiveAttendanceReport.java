@@ -35,12 +35,12 @@ public class LiveAttendanceReport {
                            String jobTitle, String grade, LocalDate joined, LocalDate terminated) {}
     public record Day(LocalDate date, String shift, String inTime, String outTime, String firstOut, String secondIn,
                       String secondOut, String inLocation, String outLocation, int scheduled, int attended,
-                      int late, int authorized, int shortage, String status) {}
+                      int late, int authorized, int shortage, String status, String outageCause, String remarks) {}
     public record Totals(int scheduled, int attended, int late, int authorized, int shortage) {}
     public record EmployeeReport(Employee employee, List<Day> days, Totals totals) {}
     public record Report(Type type, LocalDate from, LocalDate to, List<EmployeeReport> employees, Totals totals) {}
 
-    private record EmployeeDay(int employeeId, LocalDate date) {}
+    private record EmployeeDay(Integer employeeId, LocalDate date) {}
     private record Punch(LocalDateTime time, int type, String location) {}
     private record Interval(LocalDateTime from, LocalDateTime to) {}
     private record Shift(LocalDate effective, LocalTime start, LocalTime end,
@@ -55,10 +55,12 @@ public class LiveAttendanceReport {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final HolidayService holidays;
+    private final AttendanceOutageService outages;
 
-    public LiveAttendanceReport(NamedParameterJdbcTemplate jdbc, HolidayService holidays) {
+    public LiveAttendanceReport(NamedParameterJdbcTemplate jdbc, HolidayService holidays, AttendanceOutageService outages) {
         this.jdbc = jdbc;
         this.holidays = holidays;
+        this.outages = outages;
     }
 
     @Transactional(readOnly = true)
@@ -94,7 +96,8 @@ public class LiveAttendanceReport {
                 "S".equalsIgnoreCase(rs.getString(7)) ? "Senior" : "J".equalsIgnoreCase(rs.getString(7)) ? "Junior" : "",
                 date(rs, 8), date(rs, 9)));
         if (employees.isEmpty()) return new Report(type, from, to, List.of(), sum(List.of()));
-        filters.addValue("ids", employees.stream().map(Employee::id).toList());
+        List<Integer> employeeIds = employees.stream().map(Employee::id).toList();
+        filters.addValue("ids", employeeIds);
 
         Map<Integer, List<Shift>> shifts = new HashMap<>();
         jdbc.query("""
@@ -160,6 +163,10 @@ public class LiveAttendanceReport {
         });
 
         Map<LocalDate, String> holidayNames = holidays.namesBetween(from, to);
+        Map<EmployeeDay, AttendanceOutageService.Outage> outageDays = new HashMap<>();
+        for (var outage : outages.forReport(from, to, employeeIds)) {
+            outageDays.put(new EmployeeDay(outage.employeeId(), outage.date()), outage);
+        }
         List<EmployeeReport> results = new ArrayList<>();
         for (Employee employee : employees) {
             List<Day> rows = new ArrayList<>();
@@ -169,9 +176,10 @@ public class LiveAttendanceReport {
                 EmployeeDay key = new EmployeeDay(employee.id(), day);
                 Shift shift = shiftOn(shifts.getOrDefault(employee.id(), List.of()), day);
                 Leave leave = leaveOn(leaves.getOrDefault(employee.id(), List.of()), day);
+                var outage = outageDays.getOrDefault(key, outageDays.get(new EmployeeDay(null, day)));
                 Day row = calculate(day, now, shift, leave, holidayNames.get(day), punches.getOrDefault(key, List.of()),
-                        adjustments.getOrDefault(key, List.of()));
-                if (type == Type.DETAIL || row.shortage() > 0) rows.add(row);
+                        adjustments.getOrDefault(key, List.of()), outage);
+                if (type == Type.DETAIL || row.shortage() > 0 || outage != null) rows.add(row);
             }
             if (!rows.isEmpty()) results.add(new EmployeeReport(employee, rows, sum(rows)));
         }
@@ -187,7 +195,7 @@ public class LiveAttendanceReport {
     }
 
     private static Day calculate(LocalDate date, LocalDateTime now, Shift shift, Leave leave, String holidayName,
-                                 List<Punch> punches, List<Interval> adjustments) {
+                                 List<Punch> punches, List<Interval> adjustments, AttendanceOutageService.Outage outage) {
         Interval morning = shift == null ? null : interval(date, shift.start(), shift.end());
         Interval afternoon = shift == null ? null : interval(date, shift.secondStart(), shift.secondEnd());
         LocalDateTime splitAt = afternoon == null ? null : afternoon.from();
@@ -207,16 +215,17 @@ public class LiveAttendanceReport {
         if (leave != null) authorized += leave.halfDay() ? scheduled / 2 : scheduled;
         Interval finalShift = afternoon == null ? morning : afternoon;
         boolean stillScheduled = date.isAfter(now.toLocalDate()) || (finalShift != null && finalShift.to().isAfter(now));
-        int shortage = stillScheduled ? 0 : Math.max(0, scheduled - attended - authorized);
+        int shortage = stillScheduled || outage != null ? 0 : Math.max(0, scheduled - attended - authorized);
         int late = scheduled == 0 || shift == null || leave != null ? 0
                 : lateMinutes(morning, first.in(), shift.grace()) + lateMinutes(afternoon, second.in(), shift.grace());
-        String status = status(stillScheduled, holiday, holidayName, rest, leave, morning, afternoon,
+        String status = outage != null ? "Attendance outage" : status(stillScheduled, holiday, holidayName, rest, leave, morning, afternoon,
                 first.incomplete() || second.incomplete(), punches.isEmpty(), attended, authorized, shortage);
         Punch lastOut = second.out() == null ? first.out() : second.out();
         Punch firstIn = first.in() == null ? second.in() : first.in();
         return new Day(date, shiftLabel(morning, afternoon), clock(firstIn), clock(lastOut), clock(first.out()), clock(second.in()),
                 clock(second.out()), firstIn == null ? null : firstIn.location(), lastOut == null ? null : lastOut.location(),
-                scheduled, attended, late, authorized, shortage, status);
+                scheduled, attended, late, authorized, shortage, status,
+                outage == null ? null : outage.cause().label(), outage == null ? null : outage.remarks());
     }
 
     private static String status(boolean stillScheduled, boolean holiday, String holidayName, boolean rest, Leave leave,

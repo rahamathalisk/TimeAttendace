@@ -88,6 +88,12 @@ export const routes: Routes = [
         pathMatch: 'full'
       },
       {
+        path: 'attendance-outages',
+        loadComponent: () => import('./components/attendance/attendance-outages.component').then(m => m.AttendanceOutagesComponent),
+        canActivate: [adminGuard],
+        title: 'Attendance Outages'
+      },
+      {
         path: 'attendance',
         component: AttendanceComponent,
         canActivate: [adminOrManagerGuard],
