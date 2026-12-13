@@ -56,7 +56,7 @@ export class MastersComponent implements OnInit {
   // Employee Roster Filter Panel State (From JSF Employee Master)
   empFilterDept = signal<number | null>(null);
   empFilterLoc = signal<number | null>(null);
-  empFilterStatus = signal<string>('ALL');
+  empFilterStatus = signal<'ALL' | 'A' | 'D'>('ALL');
   empFilterJrsr = signal<string>('ALL');
 
   // Master Data
@@ -829,7 +829,7 @@ export class MastersComponent implements OnInit {
     this.empFilterJrsr.set('ALL');
   }
 
-  filteredEmployees(): Employee[] {
+  readonly filteredEmployees = computed(() => {
     let list = this.employees();
 
     // Text Search
@@ -861,9 +861,10 @@ export class MastersComponent implements OnInit {
     }
 
     // Status Filter
-    const st = this.empFilterStatus();
-    if (st !== 'ALL') {
-      list = list.filter(e => (e.status || 'A') === st);
+    const status = this.empFilterStatus();
+    if (status !== 'ALL') {
+      const showActive = status === 'A';
+      list = list.filter(employee => (employee.status === 'A') === showActive);
     }
 
     // Junior / Senior Filter
@@ -872,8 +873,11 @@ export class MastersComponent implements OnInit {
       list = list.filter(e => e.jrsrInd === js);
     }
 
+    if (status === 'ALL') {
+      return [...list].sort((first, second) => Number(second.status === 'A') - Number(first.status === 'A'));
+    }
     return list;
-  }
+  });
 
   filteredDepartments(): Department[] {
     const query = this.filterSearch().trim().toLowerCase();

@@ -433,6 +433,8 @@
   "Junior": "مبتدئ",
   "Senior": "أقدم",
   "-- All Statuses --": "جميع الحالات",
+  "Employee status": "حالة الموظف",
+  "All employees (active first)": "جميع الموظفين (النشطون أولًا)",
   "Active Only": "النشط فقط",
   "Inactive Only": "غير النشط فقط",
   "Reset Filters": "إعادة ضبط عوامل التصفية",

@@ -91,8 +91,9 @@
           </div>
 
           <div class="filter-field">
-            <select [ngModel]="empFilterStatus()" (ngModelChange)="empFilterStatus.set($event)">
-              <option value="ALL">{{ &quot;-- All Statuses --&quot; | tr }}</option>
+            <select id="employee-status-filter" [attr.aria-label]="'Employee status' | tr"
+              [ngModel]="empFilterStatus()" (ngModelChange)="empFilterStatus.set($event)">
+              <option value="ALL">{{ &quot;All employees (active first)&quot; | tr }}</option>
               <option value="A">{{ &quot;Active Only&quot; | tr }}</option>
               <option value="D">{{ &quot;Inactive Only&quot; | tr }}</option>
             </select>

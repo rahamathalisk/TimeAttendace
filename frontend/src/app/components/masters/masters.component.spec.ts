@@ -61,4 +61,39 @@ describe('Employee Master access', () => {
     expect(page.querySelector('fieldset.modal-emp-form[disabled]')).toBeNull();
     expect(page.querySelector('#btn-save-master')).not.toBeNull();
   });
+
+  it('shows active employees first and filters the same statuses displayed in the table', async () => {
+    const { fixture, master, page } = await openEmployeeMaster(true);
+    master.employees.set([
+      { empNo: '103', empName: 'Inactive Employee', status: 'D' },
+      { empNo: '102', empName: 'Active Employee', status: 'A' },
+      { empNo: '104', empName: 'Blocked Employee', status: 'B' },
+      { empNo: '101', empName: 'Another Active Employee', status: 'A' }
+    ]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const status = page.querySelector<HTMLSelectElement>('#employee-status-filter')!;
+    const employeeNumbers = () => Array.from(
+      page.querySelectorAll('.emp-master-table tbody code'), cell => cell.textContent?.trim()
+    );
+    expect(status.value).toBe('ALL');
+    expect(employeeNumbers()).toEqual(['102', '101', '103', '104']);
+
+    status.value = 'D';
+    status.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(employeeNumbers()).toEqual(['103', '104']);
+
+    status.value = 'A';
+    status.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(employeeNumbers()).toEqual(['102', '101']);
+
+    page.querySelector<HTMLButtonElement>('.emp-filters-grid .filter-actions button')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(status.value).toBe('ALL');
+    expect(employeeNumbers()).toEqual(['102', '101', '103', '104']);
+  });
 });
