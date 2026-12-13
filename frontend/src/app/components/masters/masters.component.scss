@@ -430,17 +430,24 @@ fieldset.modal-emp-form {
   }
 }
 
+.employee-table-container {
+  container-type: inline-size;
+}
+
 .emp-master-table {
   font-size: 0.825rem;
+  min-width: 0;
 
-  th {
-    white-space: nowrap;
-    padding: 0.75rem 0.85rem;
+  th,
+  td {
+    padding: 0.55rem 0.45rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
   }
 
-  td {
-    padding: 0.75rem 0.85rem;
-    vertical-align: middle;
+  .employee-actions-cell {
+    white-space: nowrap;
   }
 
   .emp-no-wrapper {
@@ -498,7 +505,6 @@ fieldset.modal-emp-form {
     padding: 0.15rem 0.45rem;
     border-radius: 0.35rem;
     display: inline-block;
-    white-space: nowrap;
   }
 
   .dept-badge {
@@ -510,7 +516,6 @@ fieldset.modal-emp-form {
     padding: 0.15rem 0.45rem;
     border-radius: 0.35rem;
     display: inline-block;
-    white-space: nowrap;
   }
 
   .date-text {
@@ -557,6 +562,50 @@ fieldset.modal-emp-form {
       background: #f0fdfa;
       color: #0d9488;
       border: 1px solid #99f6e4;
+    }
+  }
+}
+
+@container (max-width: 960px) {
+  .emp-master-table {
+    display: block;
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tbody {
+      display: block;
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.6rem 0.85rem;
+      padding: 0.75rem;
+    }
+
+    td {
+      display: block;
+      padding: 0;
+    }
+
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 0.2rem;
+      color: var(--text-secondary);
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .employee-actions-cell,
+    .empty-table-cell {
+      grid-column: 1 / -1;
     }
   }
 }

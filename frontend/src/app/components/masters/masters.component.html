@@ -110,13 +110,11 @@
         </div>
       </div>
 
-      <div class="table-container">
-        <table class="table emp-master-table">
-          <thead>
-            <tr>
-              <th style="width: 50px;">{{ &quot;Sr.No&quot; | tr }}</th>
+      <div class="table-container employee-table-container">
+        <table class="table emp-master-table" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
               <th>{{ &quot;Emp No&quot; | tr }}</th>
-              <th>{{ (employeeMasterChanges() ? 'Update' : 'Details') | tr }}</th>
               <th>{{ &quot;Employee Name&quot; | tr }}</th>
               <th>{{ &quot;Designation&quot; | tr }}</th>
               <th>{{ &quot;Nationality&quot; | tr }}</th>
@@ -128,23 +126,20 @@
               <th>{{ &quot;Contact Details&quot; | tr }}</th>
               <th>{{ &quot;Category&quot; | tr }}</th>
               <th>{{ &quot;Status&quot; | tr }}</th>
-              @if (employeeMasterChanges()) {
-                <th style="width: 90px;">{{ &quot;Actions&quot; | tr }}</th>
-              }
+              <th>{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             @if (filteredEmployees().length === 0) {
-              <tr>
-                <td [attr.colspan]="employeeMasterChanges() ? 15 : 14" class="text-center text-muted empty-table-cell">
+              <tr role="row">
+                <td role="cell" colspan="13" class="text-center text-muted empty-table-cell">
                   {{ &quot;No employee records found matching current filters.&quot; | tr }}
                 </td>
               </tr>
             } @else {
-              @for (emp of filteredEmployees(); track emp.empSeq || emp.empNo; let idx = $index) {
-                <tr>
-                  <td class="text-muted">{{ idx + 1 }}</td>
-                  <td>
+              @for (emp of filteredEmployees(); track emp.empSeq || emp.empNo) {
+                <tr role="row">
+                  <td role="cell" [attr.data-label]="&quot;Emp No&quot; | tr">
                     <div class="emp-no-wrapper">
                       @if (emp.photoBase64 || emp.photo) {
                         <img [src]="emp.photoBase64 || emp.photo" [alt]="&quot;Photo&quot; | tr" class="emp-photo-thumb" />
@@ -156,14 +151,7 @@
                       <code>{{ emp.empNo }}</code>
                     </div>
                   </td>
-                  <td>
-                    <button type="button" class="btn btn-secondary btn-sm btn-edit" (click)="openEditModal(emp)"
-                      [attr.aria-label]="((employeeMasterChanges() ? 'Edit Employee' : 'View Employee') | tr) + ' ' + emp.empNo">
-                      <i [class]="employeeMasterChanges() ? 'pi pi-pen-to-square' : 'pi pi-eye'" aria-hidden="true"></i>
-                      {{ (employeeMasterChanges() ? 'Update' : 'View') | tr }}
-                    </button>
-                  </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Employee Name&quot; | tr">
                     <div class="emp-names-cell">
                       <span class="emp-name-en">{{ emp.empName }}</span>
                       @if (emp.arEmpName) {
@@ -171,30 +159,30 @@
                       }
                     </div>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Designation&quot; | tr">
                     <span class="desig-badge">{{ getDesigName(emp.desigCode) }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Nationality&quot; | tr">
                     <span>{{ getNationalityName(emp.nationality) }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Department&quot; | tr">
                     <span class="dept-badge">{{ getDeptName(emp.deptCode) }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Location&quot; | tr">
                     <span class="text-secondary text-sm">{{ getLocName(emp.locCode) }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Joining Date&quot; | tr">
                     <span class="date-text">{{ emp.doj ? (emp.doj | date:'dd/MM/yyyy') : '-' }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Date of Birth&quot; | tr">
                     <span class="date-text text-muted">{{ emp.dob ? (emp.dob | date:'dd/MM/yyyy') : '-' }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Term. Date&quot; | tr">
                     <span class="date-text" [class.text-danger]="emp.terminateDate">
                       {{ emp.terminateDate ? (emp.terminateDate | date:'dd/MM/yyyy') : '-' }}
                     </span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Contact Details&quot; | tr">
                     <div class="contact-info-cell">
                       @if (emp.email) {
                         <div class="contact-line">
@@ -213,25 +201,31 @@
                       }
                     </div>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Category&quot; | tr">
                     <span class="level-badge" [class.level-senior]="emp.jrsrInd === 'S'" [class.level-junior]="emp.jrsrInd !== 'S'">
                       {{ (emp.jrsrInd === 'S' ? 'Senior' : 'Junior') | tr }}
                     </span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Status&quot; | tr">
                     <span class="badge" [ngClass]="emp.status === 'A' ? 'badge-success' : 'badge-danger'">
                       {{ (emp.status === 'A' ? 'Active' : 'Inactive') | tr }}
                     </span>
                   </td>
-                  @if (employeeMasterChanges()) {
-                    <td>
-                      <div class="action-buttons">
-                        <button class="btn-icon btn-delete" [title]="&quot;Delete Employee&quot; | tr" (click)="deleteItem('employees', emp)">
-                          <i class="pi pi-trash"></i>
+                  <td role="cell" class="employee-actions-cell">
+                    <div class="action-buttons">
+                      <button type="button" class="btn btn-secondary btn-sm btn-edit" (click)="openEditModal(emp)"
+                        [attr.aria-label]="((employeeMasterChanges() ? 'Edit Employee' : 'View Employee') | tr) + ' ' + emp.empNo">
+                        <i [class]="employeeMasterChanges() ? 'pi pi-pen-to-square' : 'pi pi-eye'" aria-hidden="true"></i>
+                        {{ (employeeMasterChanges() ? 'Update' : 'View') | tr }}
+                      </button>
+                      @if (employeeMasterChanges()) {
+                        <button type="button" class="btn-icon btn-delete" [title]="&quot;Delete Employee&quot; | tr"
+                          [attr.aria-label]="'Delete Employee' | tr" (click)="deleteItem('employees', emp)">
+                          <i class="pi pi-trash" aria-hidden="true"></i>
                         </button>
-                      </div>
-                    </td>
-                  }
+                      }
+                    </div>
+                  </td>
                 </tr>
               }
             }
