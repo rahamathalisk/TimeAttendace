@@ -696,8 +696,8 @@ export class LeaveComponent implements OnInit {
   }
 
   // --- 5. PRINT SLIP ---
-  printLeaveSlip(appId: number): void {
-    this.apiService.getLeavePrintPdf(appId).subscribe({
+  printLeaveSlip(appId: number, resumption = false): void {
+    this.apiService.getLeavePrintPdf(appId, resumption).subscribe({
       next: (blob) => {
         const url = window.URL.createObjectURL(blob);
         const a = document.createElement('a');

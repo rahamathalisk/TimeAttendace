@@ -376,8 +376,8 @@ export class ApiService {
     return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${leaveAppId}/resumption/reject`, { remarks });
   }
 
-  getLeavePrintPdf(id: number): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/leave/${id}/print`, { responseType: 'blob' });
+  getLeavePrintPdf(id: number, resumption = false): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/leave/${id}/print`, { params: { resumption }, responseType: 'blob' });
   }
 
   // --- REPORTS & ENQUIRY ---
