@@ -89,10 +89,10 @@
               </td>
               <td class="table-remarks" dir="auto">{{ outage.remarks }}</td>
               <td>
-                <div class="row-actions">
-                  <button type="button" class="btn btn-secondary btn-sm" [title]="'Edit outage' | tr" [attr.aria-label]="'Edit outage' | tr"
-                          [disabled]="busy()" (click)="edit(outage)"><i class="pi pi-pencil" aria-hidden="true"></i></button>
-                  <button type="button" class="btn btn-secondary btn-sm" [title]="'Remove attendance outage' | tr" [attr.aria-label]="'Remove attendance outage' | tr"
+                <div class="action-buttons">
+                  <button type="button" class="btn-icon btn-edit" [title]="'Edit outage' | tr" [attr.aria-label]="'Edit outage' | tr"
+                          [disabled]="busy()" (click)="edit(outage)"><i class="pi pi-pen-to-square" aria-hidden="true"></i></button>
+                  <button type="button" class="btn-icon btn-delete" [title]="'Remove attendance outage' | tr" [attr.aria-label]="'Remove attendance outage' | tr"
                           [disabled]="busy()" (click)="remove(outage)"><i class="pi pi-trash" aria-hidden="true"></i></button>
                 </div>
               </td>

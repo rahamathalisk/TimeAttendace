@@ -419,10 +419,10 @@
                     <td>
                       <div class="action-btn-group">
                         <button class="btn btn-sm btn-success" (click)="onApprove(app.leaveAppId!, app.docNo)" [title]="&quot;Approve current level&quot; | tr">
-                          <i class="pi pi-check"></i> {{ &quot;Approve&quot; | tr }}
+                          <i class="pi pi-check" aria-hidden="true"></i> {{ &quot;Approve&quot; | tr }}
                         </button>
                         <button class="btn btn-sm btn-danger" (click)="openRejectModal(app.leaveAppId!, app.docNo)" [title]="&quot;Reject Leave&quot; | tr">
-                          <i class="pi pi-times"></i> {{ &quot;Reject&quot; | tr }}
+                          <i class="pi pi-times" aria-hidden="true"></i> {{ &quot;Reject&quot; | tr }}
                         </button>
                       </div>
                     </td>
@@ -480,10 +480,10 @@
                     <td>
                       <div class="action-btn-group">
                         <button class="btn btn-sm btn-success" (click)="onApproveResumption(res.leaveAppId!, res.docNo)">
-                          <i class="pi pi-check"></i> {{ &quot;Approve Resumption&quot; | tr }}
+                          <i class="pi pi-check" aria-hidden="true"></i> {{ &quot;Approve Resumption&quot; | tr }}
                         </button>
                         <button class="btn btn-sm btn-danger" (click)="onRejectResumption(res.leaveAppId!, res.docNo)">
-                          <i class="pi pi-times"></i> {{ &quot;Reject&quot; | tr }}
+                          <i class="pi pi-times" aria-hidden="true"></i> {{ &quot;Reject&quot; | tr }}
                         </button>
                       </div>
                     </td>
@@ -578,12 +578,12 @@
                     <td>
                       @if (app.approvalStatus === 'APPROVED' || app.approvalStatus === 'RESUMED') {
                         <button class="btn btn-sm btn-secondary" (click)="printLeaveSlip(app.leaveAppId!)" [title]="&quot;Print Official PDF Slip&quot; | tr">
-                          <i class="pi pi-print text-primary"></i>
+                          <i class="pi pi-print text-primary" aria-hidden="true"></i>
                           <span>{{ &quot;PDF Slip&quot; | tr }}</span>
                         </button>
                       } @else if (app.approvalStatus === 'PENDING' && app.empNo === authService.currentUser()?.empNo) {
                         <button class="btn btn-sm btn-secondary" (click)="onCancelOwn(app.leaveAppId!, app.docNo)">
-                          <i class="pi pi-times"></i> {{ &quot;Cancel Request&quot; | tr }}
+                          <i class="pi pi-times" aria-hidden="true"></i> {{ &quot;Cancel Request&quot; | tr }}
                         </button>
                       } @else {
                         <span class="text-muted">-</span>
@@ -592,7 +592,7 @@
                     <td>
                       @if (app.approvalStatus === 'APPROVED' && app.resumptionStatus !== 'APPROVED' && app.resumptionStatus !== 'PENDING') {
                         <button class="btn btn-sm btn-primary" (click)="openResumptionModal(app)">
-                          <i class="pi pi-sign-in"></i> {{ &quot;Resume Duty&quot; | tr }}
+                          <i class="pi pi-sign-in" aria-hidden="true"></i> {{ &quot;Resume Duty&quot; | tr }}
                         </button>
                       } @else if (app.resumptionStatus === 'PENDING') {
                         <span class="text-warning font-medium"><i class="pi pi-clock"></i> {{ &quot;Pending Approval&quot; | tr }}</span>

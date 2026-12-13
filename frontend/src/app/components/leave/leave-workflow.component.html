@@ -89,15 +89,15 @@
                       }
                     </div>
                     <div class="level-actions">
-                      <button type="button" class="icon-button" [title]="&quot;Move up&quot; | tr" (click)="move(i, -1)"
+                      <button type="button" class="btn-icon" [title]="&quot;Move up&quot; | tr" (click)="move(i, -1)"
                         [disabled]="busy() || i === 0" [attr.aria-label]="('Move up' | tr) + ' — ' + (i + 1)">
                         <i class="pi pi-arrow-up" aria-hidden="true"></i>
                       </button>
-                      <button type="button" class="icon-button" [title]="&quot;Move down&quot; | tr" (click)="move(i, 1)"
+                      <button type="button" class="btn-icon" [title]="&quot;Move down&quot; | tr" (click)="move(i, 1)"
                         [disabled]="busy() || i === levels().length - 1" [attr.aria-label]="('Move down' | tr) + ' — ' + (i + 1)">
                         <i class="pi pi-arrow-down" aria-hidden="true"></i>
                       </button>
-                      <button type="button" class="icon-button remove-level" [title]="&quot;Remove level&quot; | tr" (click)="remove(i)"
+                      <button type="button" class="btn-icon btn-delete" [title]="&quot;Remove level&quot; | tr" (click)="remove(i)"
                         [disabled]="busy()" [attr.aria-label]="('Remove level' | tr) + ' — ' + (i + 1)">
                         <i class="pi pi-trash" aria-hidden="true"></i>
                       </button>
