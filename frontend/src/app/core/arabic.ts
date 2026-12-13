@@ -382,6 +382,8 @@
   "Resumption Rejected": "رُفضت المباشرة",
   "Print Official PDF Slip": "طباعة النموذج الرسمي بصيغة PDF",
   "PDF Slip": "نموذج PDF",
+  "Leave Application PDF": "طلب الإجازة (PDF)",
+  "Leave Resumption PDF": "مباشرة العمل (PDF)",
   "Resume Duty": "مباشرة العمل",
   "Completed": "مكتمل",
   "Update Employee Leave Initially / Adjust Balance": "إعداد رصيد الموظف الافتتاحي أو تعديله",

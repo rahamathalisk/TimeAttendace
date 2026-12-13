@@ -577,10 +577,18 @@
                     </td>
                     <td>
                       @if (app.approvalStatus === 'APPROVED' || app.approvalStatus === 'RESUMED') {
-                        <button class="btn btn-sm btn-secondary" (click)="printLeaveSlip(app.leaveAppId!)" [title]="&quot;Print Official PDF Slip&quot; | tr">
-                          <i class="pi pi-print text-primary"></i>
-                          <span>{{ &quot;PDF Slip&quot; | tr }}</span>
-                        </button>
+                        <div class="leave-print-actions">
+                          <button type="button" class="btn btn-sm btn-secondary" (click)="printLeaveSlip(app.leaveAppId!)">
+                            <i class="pi pi-print text-primary" aria-hidden="true"></i>
+                            <span>{{ 'Leave Application PDF' | tr }}</span>
+                          </button>
+                          @if (app.resumptionDate && (app.resumptionStatus === 'APPROVED' || app.approvalStatus === 'RESUMED')) {
+                            <button type="button" class="btn btn-sm btn-secondary" (click)="printLeaveSlip(app.leaveAppId!, true)">
+                              <i class="pi pi-print text-primary" aria-hidden="true"></i>
+                              <span>{{ 'Leave Resumption PDF' | tr }}</span>
+                            </button>
+                          }
+                        </div>
                       } @else if (app.approvalStatus === 'PENDING' && app.empNo === authService.currentUser()?.empNo) {
                         <button class="btn btn-sm btn-secondary" (click)="onCancelOwn(app.leaveAppId!, app.docNo)">
                           <i class="pi pi-times"></i> {{ &quot;Cancel Request&quot; | tr }}

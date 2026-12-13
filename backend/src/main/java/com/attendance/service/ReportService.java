@@ -10,6 +10,7 @@ import com.lowagie.text.Image;
 import com.lowagie.text.PageSize;
 import com.lowagie.text.Phrase;
 import com.lowagie.text.Rectangle;
+import com.lowagie.text.pdf.PdfContentByte;
 import com.lowagie.text.pdf.PdfPCell;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfWriter;
@@ -22,7 +23,9 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
@@ -63,10 +66,18 @@ public class ReportService {
 
     private static final ReportLanguage ENGLISH = ReportLanguage.from("en");
     private static final ReportLanguage ARABIC = ReportLanguage.from("ar");
+    private static final Color REPORT_TEAL = new Color(24, 91, 112);
+    private static final Color REPORT_INK = new Color(31, 48, 62);
+    private static final Color REPORT_RULE = new Color(211, 224, 228);
+    private static final Color REPORT_TINT = new Color(242, 248, 250);
     private static final float ATTENDANCE_ROW_PADDING = 1.5f;
 
-    public byte[] generateLeavePrintPdf(Integer leaveAppId, UserPrincipal user) throws Exception {
+    public byte[] generateLeavePrintPdf(Integer leaveAppId, UserPrincipal user, boolean resumption) throws Exception {
         TALeaveApply app = leaveService.getLeaveApplication(leaveAppId, user);
+        if (resumption && (app.getResumptionDate() == null
+                || !("APPROVED".equals(app.getResumptionStatus()) || "RESUMED".equals(app.getApprovalStatus())))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The leave resumption must be approved before printing.");
+        }
         TAEmployee employee = masterService.getEmployeeByEmpNo(app.getEmpNo()).orElse(null);
         TADepartment department = employee == null || employee.getDeptCode() == null
                 ? null : departmentRepository.findById(employee.getDeptCode()).orElse(null);
@@ -76,38 +87,45 @@ public class ReportService {
         Document document = new Document(PageSize.A4, 36, 36, 36, 36);
         PdfWriter.getInstance(document, out);
         document.open();
-        addBilingualHeader(document, "LEAVE APPLICATION FORM",
-                "Doc No: " + app.getDocNo() + "  |  Date: " + date.format(app.getCreDt()),
-                ARABIC.label("Doc No:") + " " + app.getDocNo() + "  |  " + ARABIC.label("Date:") + " " + date.format(app.getCreDt()), false);
+        addBilingualHeader(document, resumption ? "LEAVE RESUMPTION FORM" : "LEAVE APPLICATION FORM",
+                null, null, false);
 
-        PdfPTable fields = new PdfPTable(new float[]{1.25f, 2.5f, 1.25f});
-        fields.setWidthPercentage(100);
-        addLeaveField(fields, "Employee No:", app.getEmpNo());
-        addLeaveField(fields, "Employee Name:", paired(employee == null ? app.getEmpName() : employee.getEmpName(),
+        PdfPTable employeeFields = leaveFields();
+        Date issueDate = resumption ? app.getResumptionApprovedDt() : app.getCreDt();
+        addLeaveField(employeeFields, "Document Reference:", Objects.toString(app.getDocNo(), null));
+        addLeaveField(employeeFields, "Issue Date:", issueDate == null ? null : date.format(issueDate));
+        addLeaveField(employeeFields, "Employee Name:", paired(employee == null ? app.getEmpName() : employee.getEmpName(),
                 employee == null ? null : employee.getArEmpName()));
-        addLeaveField(fields, "Department:", paired(department == null ? app.getDeptName() : department.getDeptName(),
+        addLeaveField(employeeFields, "Employee No:", app.getEmpNo());
+        addLeaveField(employeeFields, "Department:", paired(department == null ? app.getDeptName() : department.getDeptName(),
                 department == null ? null : department.getDeptNameAr()));
-        addLeaveField(fields, "Leave Type:", leaveType == null ? "-" : paired(leaveType.getLeaveName(),
+        addLeaveField(employeeFields, "Leave Type:", leaveType == null ? "-" : paired(leaveType.getLeaveName(),
                 leaveType.getLeaveNameAr() == null || leaveType.getLeaveNameAr().isBlank()
                         ? ARABIC.label(leaveType.getLeaveName()) : leaveType.getLeaveNameAr()));
-        addLeaveField(fields, "Status:", paired(app.getApprovalStatus(), ARABIC.status(app.getApprovalStatus())));
+        document.add(employeeFields);
+
+        PdfPTable fields = leaveFields();
+        fields.setSpacingBefore(6);
         addLeaveField(fields, "From Date:", date.format(app.getFromDate()));
         addLeaveField(fields, "To Date:", date.format(app.getToDate()));
         addLeaveField(fields, "Total Days:", String.valueOf(app.getTotalDays()));
-        if (app.getActualDays() != null) {
-            addLeaveField(fields, "Actual Days Used:", app.getActualDays().toPlainString());
+        if (resumption) {
+            addLeaveField(fields, "Duty Resumption Date:", date.format(app.getResumptionDate()));
+            addLeaveField(fields, "Resumption Status:", paired("APPROVED", ARABIC.status("APPROVED")));
+            if (app.getActualDays() != null) {
+                addLeaveField(fields, "Actual Days Used:", app.getActualDays().toPlainString());
+            }
+            addLeaveField(fields, "Resumption Remarks:", printableValue(app.getResumptionRemarks()));
+        } else {
+            String status = "RESUMED".equals(app.getApprovalStatus()) ? "APPROVED" : app.getApprovalStatus();
+            addLeaveField(fields, "Status:", paired(status, ARABIC.status(status)));
+            String halfDay = "Y".equalsIgnoreCase(app.getIsHalfDay()) ? "Yes" : "No";
+            String halfDayPeriod = "Yes".equals(halfDay) ? app.getHalfDayPeriod() : null;
+            addLeaveField(fields, "Half Day:", paired(halfDay, ARABIC.label(halfDay))
+                    + (halfDayPeriod == null || halfDayPeriod.isBlank() ? "" : "\n" + paired(halfDayPeriod, ARABIC.status(halfDayPeriod))));
+            addLeaveField(fields, "Reason:", printableValue(app.getReason()));
+            addLeaveField(fields, "Contact Phone:", app.getContactPhone());
         }
-        if (app.getResumptionDate() != null) {
-            String status = app.getResumptionStatus();
-            addLeaveField(fields, "Duty Resumption Date:", paired(date.format(app.getResumptionDate()),
-                    status == null ? null : paired(status, ARABIC.status(status))));
-        }
-        String halfDay = "Y".equalsIgnoreCase(app.getIsHalfDay()) ? "Yes" : "No";
-        String halfDayPeriod = "Yes".equals(halfDay) ? app.getHalfDayPeriod() : null;
-        addLeaveField(fields, "Half Day:", paired(halfDay, ARABIC.label(halfDay))
-                + (halfDayPeriod == null || halfDayPeriod.isBlank() ? "" : "\n" + paired(halfDayPeriod, ARABIC.status(halfDayPeriod))));
-        addLeaveField(fields, "Reason:", printableValue(app.getReason()));
-        addLeaveField(fields, "Contact Phone:", app.getContactPhone());
         document.add(fields);
 
         PdfPTable signatures = new PdfPTable(3);
@@ -115,9 +133,20 @@ public class ReportService {
         signatures.setSpacingBefore(18);
         signatures.setKeepTogether(true);
         for (String label : List.of("Employee Signature", "Manager Approval", "HR Stamp & Date")) {
-            PdfPCell cell = bilingualCell(paired(label, ARABIC.label(label)), 9, false, Color.DARK_GRAY, Element.ALIGN_CENTER);
-            cell.setPaddingTop(20);
+            PdfPCell cell = bilingualCell(paired(label, ARABIC.label(label)), 9, false, REPORT_INK, Element.ALIGN_CENTER);
+            cell.setBorder(Rectangle.NO_BORDER);
+            cell.setPaddingTop(48);
             cell.setPaddingBottom(8);
+            cell.setCellEvent((ignored, bounds, canvases) -> {
+                PdfContentByte line = canvases[PdfPTable.LINECANVAS];
+                line.saveState();
+                line.setColorStroke(REPORT_RULE);
+                line.setLineWidth(0.8f);
+                line.roundRectangle(bounds.getLeft() + 3, bounds.getBottom(),
+                        bounds.getWidth() - 6, bounds.getHeight(), 4);
+                line.stroke();
+                line.restoreState();
+            });
             signatures.addCell(cell);
         }
         document.add(signatures);
@@ -125,16 +154,28 @@ public class ReportService {
         return out.toByteArray();
     }
 
+    private static PdfPTable leaveFields() {
+        PdfPTable fields = new PdfPTable(new float[]{1.25f, 2.5f, 1.25f});
+        fields.setWidthPercentage(100);
+        return fields;
+    }
+
     private static void addLeaveField(PdfPTable fields, String label, String value) {
-        Color labelColor = new Color(29, 73, 96);
-        PdfPCell english = bilingualCell(label, 9, true, labelColor, Element.ALIGN_LEFT);
-        PdfPCell data = bilingualCell(value == null || value.isBlank() ? "-" : value, 9, false, Color.DARK_GRAY, Element.ALIGN_CENTER);
-        PdfPCell arabic = bilingualCell(ARABIC.label(label), 9, true, labelColor, Element.ALIGN_RIGHT);
+        PdfPCell english = bilingualCell(label, 9, true, REPORT_TEAL, Element.ALIGN_LEFT);
+        PdfPCell data = bilingualCell(value == null || value.isBlank() ? "-" : value, 9, false, REPORT_INK, Element.ALIGN_CENTER);
+        PdfPCell arabic = bilingualCell(ARABIC.label(label), 9, true, REPORT_TEAL, Element.ALIGN_RIGHT);
+        english.setBackgroundColor(REPORT_TINT);
+        arabic.setBackgroundColor(REPORT_TINT);
+        boolean firstRow = fields.size() == 0;
         for (PdfPCell cell : List.of(english, data, arabic)) {
             cell.setPadding(5);
-            cell.setBorderColor(new Color(211, 224, 228));
+            cell.setBorderColor(REPORT_RULE);
+            cell.setBorderWidth(0.55f);
+            if (firstRow) {
+                cell.setBorderWidthTop(1.25f);
+                cell.setBorderColorTop(REPORT_TEAL);
+            }
             cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-            if (cell != data) cell.setBackgroundColor(new Color(242, 248, 250));
             fields.addCell(cell);
         }
     }
@@ -214,8 +255,8 @@ public class ReportService {
             for (String column : ATTENDANCE_COLUMNS) {
                 String label = hasRemarks && "Status".equals(column) ? "Status / Remarks" : column;
                 PdfPCell cell = bilingualCell(paired(label, ARABIC.label(label)), 8, true, Color.WHITE, Element.ALIGN_CENTER);
-                cell.setBackgroundColor(new Color(24, 91, 112));
-                cell.setBorderColor(new Color(211, 224, 228));
+                cell.setBackgroundColor(REPORT_TEAL);
+                cell.setBorderColor(REPORT_RULE);
                 cell.setPadding(4);
                 table.addCell(cell);
             }
@@ -228,14 +269,14 @@ public class ReportService {
                 if (!remarks.isBlank()) values[11] += "\n" + remarks;
                 for (int col = 0; col < values.length; col++) {
                     boolean emphasis = col == 10 && day.shortage() > 0;
-                    Color ink = emphasis ? new Color(146, 55, 12) : new Color(31, 48, 62);
+                    Color ink = emphasis ? new Color(146, 55, 12) : REPORT_INK;
                     PdfPCell cell = bilingualCell(values[col], 8, emphasis, ink,
                             col == 0 || (col == 11 && !remarks.isBlank()) ? Element.ALIGN_LEFT : Element.ALIGN_CENTER);
                     cell.setPadding(4);
                     cell.setPaddingTop(ATTENDANCE_ROW_PADDING);
                     cell.setPaddingBottom(ATTENDANCE_ROW_PADDING);
                     cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-                    cell.setBorderColor(new Color(211, 224, 228));
+                    cell.setBorderColor(REPORT_RULE);
                     table.addCell(cell);
                 }
             }
@@ -280,7 +321,7 @@ public class ReportService {
         String[] values = {LiveAttendanceReport.hours(totals.scheduled()), LiveAttendanceReport.hours(totals.attended()),
                 LiveAttendanceReport.hours(totals.late()), LiveAttendanceReport.hours(totals.authorized()),
                 ENGLISH.shortage(totals.shortage())};
-        Color ink = new Color(31, 48, 62);
+        Color ink = REPORT_INK;
         PdfPTable summary = new PdfPTable(labels.length);
         summary.setWidthPercentage(100);
         summary.setKeepTogether(true);
@@ -295,8 +336,8 @@ public class ReportService {
             metric.addCell(caption);
             metric.addCell(ENGLISH.plainCell(values[i], 8, true, ink, Element.ALIGN_CENTER));
             PdfPCell cell = new PdfPCell(metric);
-            cell.setBackgroundColor(new Color(242, 248, 250));
-            cell.setBorderColor(new Color(211, 224, 228));
+            cell.setBackgroundColor(REPORT_TINT);
+            cell.setBorderColor(REPORT_RULE);
             cell.setPadding(3);
             summary.addCell(cell);
         }
@@ -431,10 +472,12 @@ public class ReportService {
                 : bilingualCell(paired(title, ARABIC.label(title)), 15, true, Color.DARK_GRAY, Element.ALIGN_CENTER);
         heading.setBorder(Rectangle.NO_BORDER);
         titles.addCell(heading);
-        PdfPCell dates = bilingualCell(paired(subtitle, subtitleArabic), 9, false, Color.GRAY, Element.ALIGN_CENTER);
-        dates.setBorder(Rectangle.NO_BORDER);
-        dates.setPaddingTop(compact ? 3 : 5);
-        titles.addCell(dates);
+        if (subtitle != null) {
+            PdfPCell dates = bilingualCell(paired(subtitle, subtitleArabic), 9, false, Color.GRAY, Element.ALIGN_CENTER);
+            dates.setBorder(Rectangle.NO_BORDER);
+            dates.setPaddingTop(compact ? 3 : 5);
+            titles.addCell(dates);
+        }
         PdfPTable headerTable = new PdfPTable(3);
         headerTable.setWidthPercentage(100);
         headerTable.setWidths(new float[]{1.6f, 6.8f, 1.6f});

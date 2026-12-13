@@ -52,14 +52,15 @@ public class ReportController {
         }
     }
 
-    // Leave Application Printout PDF
     @GetMapping("/leave/{leaveAppId}/print")
-    public ResponseEntity<byte[]> printLeaveApplication(@PathVariable Integer leaveAppId,
-                                                       @AuthenticationPrincipal UserPrincipal user) {
+    public ResponseEntity<byte[]> printLeaveForm(@PathVariable Integer leaveAppId,
+                                                @RequestParam(defaultValue = "false") boolean resumption,
+                                                @AuthenticationPrincipal UserPrincipal user) {
         try {
-            byte[] pdf = reportService.generateLeavePrintPdf(leaveAppId, user);
+            byte[] pdf = reportService.generateLeavePrintPdf(leaveAppId, user, resumption);
+            String form = resumption ? "Leave_Resumption_" : "Leave_Application_";
             return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"Leave_Application_" + leaveAppId + ".pdf\"")
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + form + leaveAppId + ".pdf\"")
                     .contentType(MediaType.APPLICATION_PDF)
                     .body(pdf);
         } catch (AccessDeniedException | ResponseStatusException ex) {
