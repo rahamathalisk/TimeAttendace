@@ -208,24 +208,6 @@ export interface Employee {
   updDate?: string;
 }
 
-export interface OfficeLocPin {
-  id?: number;
-  pinId?: number;
-  deptNo?: number;
-  deptCode?: number;
-  deptName?: string;
-  location?: number;
-  locCode?: number;
-  locName?: string;
-  gate?: number;
-  latitude: string | number;
-  longitude: string | number;
-  radius?: string | number;
-  radiusMeters?: string | number;
-  locDescription?: string;
-  status?: string;
-}
-
 export interface AttendanceEntry {
   entryId?: number;
   docNo?: number;

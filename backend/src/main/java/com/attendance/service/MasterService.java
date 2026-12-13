@@ -46,9 +46,6 @@ public class MasterService {
     private TADeptLocationRepository deptLocationRepository;
 
     @Autowired
-    private TAOfficeLocPinsRepository officeLocPinsRepository;
-
-    @Autowired
     private TAParameterRepository parameterRepository;
 
     @Autowired
@@ -121,6 +118,7 @@ public class MasterService {
         return saved;
     }
 
+    // Shared installations retain legacy pin references when removing master records.
     public void deleteDepartment(Integer deptCode) {
         var before = audit.before(DEPARTMENT, deptCode);
         requireUnusedMaster("Department", """
@@ -257,86 +255,6 @@ public class MasterService {
         deptLocationRepository.deleteById(deptLocSeq);
         deptLocationRepository.flush();
         audit.deleted(DEPARTMENT_LOCATION, before, deptLocSeq);
-    }
-
-    // Geo Pins
-    public List<TAOfficeLocPins> getOfficeLocPins(Integer deptNo, Integer location) {
-        List<TAOfficeLocPins> pins;
-        if (deptNo != null && location != null) {
-            pins = officeLocPinsRepository.findByDeptNoAndLocationAndStatus(deptNo, location, "A");
-        } else {
-            pins = officeLocPinsRepository.findAll();
-        }
-        enrichPins(pins);
-        return pins;
-    }
-
-    private void enrichPins(List<TAOfficeLocPins> pins) {
-        if (pins == null || pins.isEmpty()) return;
-        Map<Integer, String> deptMap = new HashMap<>();
-        departmentRepository.findAll().forEach(d -> deptMap.put(d.getDeptCode(), d.getDeptName()));
-
-        Map<Integer, String> locMap = new HashMap<>();
-        locationRepository.findAll().forEach(l -> locMap.put(l.getLocCode(), l.getLocDesc()));
-
-        for (TAOfficeLocPins p : pins) {
-            if (p.getDeptNo() != null) {
-                p.setDeptName(deptMap.get(p.getDeptNo()));
-            }
-            if (p.getLocation() != null) {
-                p.setLocName(locMap.get(p.getLocation()));
-            }
-        }
-    }
-
-    @Transactional(isolation = Isolation.REPEATABLE_READ)
-    public TAOfficeLocPins saveOfficeLocPin(TAOfficeLocPins pin) {
-        var before = audit.before(GPS_PIN, pin.getId());
-        if (pin.getCntryCd() == null) {
-            pin.setCntryCd(1);
-        }
-        if (pin.getGate() == null) {
-            pin.setGate(1);
-        }
-        if (pin.getStatus() == null || pin.getStatus().trim().isEmpty()) {
-            pin.setStatus("A");
-        }
-        if (pin.getCreBy() == null || pin.getCreBy().trim().isEmpty()) {
-            pin.setCreBy("admin");
-        }
-        if (pin.getCreDate() == null) {
-            pin.setCreDate(new Date());
-        }
-        pin.setUpdDate(new Date());
-        pin.setUpdBy("admin");
-        TAOfficeLocPins saved;
-        if (legacyReadOnly && pin.getId() == null) {
-            // The shared table has no generated ID. A locking read serializes allocation with inserts.
-            var ids = jdbcTemplate.queryForList(
-                    "SELECT ID FROM ta_office_loc_pins ORDER BY ID DESC LIMIT 1 FOR UPDATE", Integer.class);
-            pin.setId(ids.isEmpty() ? 1 : Math.addExact(ids.getFirst(), 1));
-            jdbcTemplate.update("""
-                    INSERT INTO ta_office_loc_pins
-                        (ID, DEPTNO, GATE, LATITUDE, LONGITUDE, RADIUS, STATUS, LOCATION,
-                         CREDATE, CREBY, UPDDATE, UPDBY, CNTRYCD)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, pin.getId(), pin.getDeptNo(), pin.getGate(), pin.getLatitude(), pin.getLongitude(),
-                    pin.getRadius(), pin.getStatus(), pin.getLocation(), pin.getCreDate(), pin.getCreBy(),
-                    pin.getUpdDate(), pin.getUpdBy(), pin.getCntryCd());
-            saved = pin;
-        } else {
-            saved = officeLocPinsRepository.save(pin);
-        }
-        audit.saved(GPS_PIN, before, saved.getId());
-        enrichPins(Collections.singletonList(saved));
-        return saved;
-    }
-
-    public void deleteOfficeLocPin(Integer id) {
-        var before = audit.before(GPS_PIN, id);
-        officeLocPinsRepository.deleteById(id);
-        officeLocPinsRepository.flush();
-        audit.deleted(GPS_PIN, before, id);
     }
 
     // Parameters

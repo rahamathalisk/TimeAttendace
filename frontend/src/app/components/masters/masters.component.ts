@@ -19,11 +19,10 @@ import {
   Shift,
   Employee,
   Designation,
-  NationalityItem,
-  OfficeLocPin
+  NationalityItem
 } from '../../core/models/models';
 
-type MasterTab = 'employees' | 'departments' | 'companies' | 'locations' | 'dept-locations' | 'shifts' | 'parameters' | 'parameter-types' | 'pins';
+type MasterTab = 'employees' | 'departments' | 'companies' | 'locations' | 'dept-locations' | 'shifts' | 'parameters' | 'parameter-types';
 
 interface ParameterCategory {
   code: string;
@@ -49,7 +48,6 @@ export class MastersComponent implements OnInit {
   readonly employeeMasterChanges = signal<boolean | null>(null);
   readonly maxEmployeePhotoBytes = 65_535;
   activeTab = signal<MasterTab>('employees');
-  isLoading = signal<boolean>(false);
   filterSearch = signal<string>('');
   paramCategory = signal('');
 
@@ -67,7 +65,6 @@ export class MastersComponent implements OnInit {
   deptLocations = signal<DeptLocation[]>([]);
   shifts = signal<Shift[]>([]);
   parameters = signal<Parameter[]>([]);
-  pins = signal<OfficeLocPin[]>([]);
   designations = signal<Designation[]>([]);
   nationalities = signal<NationalityItem[]>([]);
   // Shift groups from parameters (where recdId === 'SGRP' && parmCd !== '999')
@@ -143,7 +140,6 @@ export class MastersComponent implements OnInit {
   deptLocFilterDept = signal<number | null>(null);
   newShift: Partial<Shift> = { empNo: '', deptCode: 1, location: 1, shiftGrp: 1, inTime: '07:30', outTime: '16:30', shift2InTime: '', shift2OutTime: '', graceInTime: 60, graceOutTime: 60, status: 'A' };
   newParam: Partial<Parameter> = { recdId: 'DESG', parmCd: '', lngDesc: '', shtDesc: '', string1: '', string2: '', number1: undefined, number2: undefined, date1Str: '', date2Str: '', date3Str: '', date4Str: '', status: 'A' };
-  newPin: Partial<OfficeLocPin> = { deptNo: 1, location: 1, gate: 1, latitude: '29.386153', longitude: '47.983688', radius: '500', status: 'A' };
 
   constructor(
     private apiService: ApiService,
@@ -161,8 +157,9 @@ export class MastersComponent implements OnInit {
       error: () => this.employeeMasterChanges.set(false)
     });
     this.route.queryParams.subscribe(params => {
-      const tab = params['tab'] as MasterTab | undefined;
-      if (tab && ['employees', 'departments', 'companies', 'locations', 'dept-locations', 'shifts', 'parameters', 'parameter-types', 'pins'].includes(tab)) {
+      const requestedTab = params['tab'];
+      const tab = (requestedTab === 'pins' ? 'locations' : requestedTab) as MasterTab | undefined;
+      if (tab && ['employees', 'departments', 'companies', 'locations', 'dept-locations', 'shifts', 'parameters', 'parameter-types'].includes(tab)) {
         this.setTab(tab);
       }
       if (tab === 'parameters' && typeof params['category'] === 'string') this.paramCategory.set(params['category']);
@@ -178,8 +175,6 @@ export class MastersComponent implements OnInit {
   }
 
   loadAllMasters(): void {
-    this.isLoading.set(true);
-
     this.apiService.getEmployees().subscribe({
       next: data => this.employees.set(data),
       error: err => console.error('Error fetching employees:', err)
@@ -223,17 +218,6 @@ export class MastersComponent implements OnInit {
     this.apiService.getNationalities().subscribe({
       next: data => this.nationalities.set(data),
       error: err => console.error('Error fetching nationalities:', err)
-    });
-
-    this.apiService.getOfficeLocPins().subscribe({
-      next: data => {
-        this.pins.set(data);
-        this.isLoading.set(false);
-      },
-      error: err => {
-        console.error('Error fetching pins:', err);
-        this.isLoading.set(false);
-      }
     });
   }
 
@@ -407,17 +391,6 @@ export class MastersComponent implements OnInit {
     } else if (tab === 'parameter-types') {
       this.modalTitle.set('Add Parameter Type');
       this.parameterTypeForm = { code: '', name: '' };
-    } else if (tab === 'pins') {
-      this.modalTitle.set('Add GPS Geo-Fence Pin');
-      this.newPin = {
-        deptNo: this.departments()[0]?.deptCode || 1,
-        location: this.locations()[0]?.locCode || 1,
-        gate: 1,
-        latitude: '29.386153',
-        longitude: '47.983688',
-        radius: '500',
-        status: 'A'
-      };
     }
     this.showModal.set(true);
   }
@@ -484,9 +457,6 @@ export class MastersComponent implements OnInit {
         date3Str: item.date3Str || '',
         date4Str: item.date4Str || ''
       };
-    } else if (tab === 'pins') {
-      this.modalTitle.set(this.language.message("Edit GPS Pin #{0}", item.id || item.pinId));
-      this.newPin = { ...item, id: item.id || item.pinId, deptNo: item.deptNo || item.deptCode, location: item.location || item.locCode };
     } else if (tab === 'departments') {
       this.modalTitle.set(this.language.message("Edit Department #{0}", item.deptCode));
       this.newDept = { ...item };
@@ -706,18 +676,6 @@ export class MastersComponent implements OnInit {
         },
         error: err => this.saveError.show('Failed to save parameter: ' + (err.error?.message || err.message))
       });
-    } else if (tab === 'pins') {
-      if (!this.newPin.latitude || !this.newPin.longitude) {
-        this.saveError.show('Latitude and Longitude are required.');
-        return;
-      }
-      this.apiService.saveOfficeLocPin(this.newPin).subscribe({
-        next: () => {
-          this.closeModal();
-          this.apiService.getOfficeLocPins().subscribe(d => this.pins.set(d));
-        },
-        error: err => this.saveError.show('Failed to save GPS pin: ' + (err.error?.message || err.message))
-      });
     }
   }
 
@@ -753,9 +711,6 @@ export class MastersComponent implements OnInit {
     } else if (tab === 'parameter-types') {
       title = 'Delete Parameter Type';
       confirmMsg = this.language.message('Delete the empty parameter type {0}?', item.code);
-    } else if (tab === 'pins') {
-      title = 'Delete GPS Pin';
-      confirmMsg = this.language.message("Are you sure you want to delete GPS Pin #{0}?", item.id || item.pinId);
     }
 
     const confirmed = await this.dialogService.confirm({
@@ -808,14 +763,6 @@ export class MastersComponent implements OnInit {
         this.apiService.deleteParameter(recd, code).subscribe({
           next: () => this.apiService.getParameters(undefined, true).subscribe(d => this.parameters.set(d)),
           error: err => this.saveError.show('Failed to delete parameter: ' + (err.error?.message || err.message))
-        });
-      }
-    } else if (tab === 'pins') {
-      const pinId = item.id || item.pinId;
-      if (pinId) {
-        this.apiService.deleteOfficeLocPin(pinId).subscribe({
-          next: () => this.apiService.getOfficeLocPins().subscribe(d => this.pins.set(d)),
-          error: err => this.saveError.show('Failed to delete GPS pin: ' + (err.error?.message || err.message))
         });
       }
     }
@@ -924,18 +871,6 @@ export class MastersComponent implements OnInit {
       );
     }
     return list;
-  }
-
-  filteredPins(): OfficeLocPin[] {
-    const query = this.filterSearch().trim().toLowerCase();
-    if (!query) return this.pins();
-    return this.pins().filter(p =>
-      String(p.id || p.pinId).includes(query) ||
-      (p.deptName && p.deptName.toLowerCase().includes(query)) ||
-      (p.locName && p.locName.toLowerCase().includes(query)) ||
-      (p.latitude && String(p.latitude).includes(query)) ||
-      (p.longitude && String(p.longitude).includes(query))
-    );
   }
 
   private saveParameterType(): void {

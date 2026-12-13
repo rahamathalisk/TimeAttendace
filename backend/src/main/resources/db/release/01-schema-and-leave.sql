@@ -19,12 +19,6 @@ PREPARE ta_release_stmt FROM @ta_release_ddl;
 EXECUTE ta_release_stmt;
 DEALLOCATE PREPARE ta_release_stmt;
 
-SET @ta_release_ddl = IF(EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'ta_office_loc_pins' AND column_name = 'ID' AND extra NOT LIKE '%auto_increment%') AND NOT EXISTS (SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = 'ta_office_loc_pins' AND index_name = 'PRIMARY'),
-    'ALTER TABLE ta_office_loc_pins MODIFY COLUMN ID int NOT NULL AUTO_INCREMENT, ADD PRIMARY KEY (ID)', 'DO 0');
-PREPARE ta_release_stmt FROM @ta_release_ddl;
-EXECUTE ta_release_stmt;
-DEALLOCATE PREPARE ta_release_stmt;
-
 SET @ta_release_ddl = IF(EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'ta_shift' AND column_name = 'WorkHours' AND column_type = 'decimal(2,1)' AND is_nullable = 'YES' AND column_default IS NULL),
     'ALTER TABLE ta_shift MODIFY COLUMN WorkHours decimal(5,2) NULL DEFAULT NULL', 'DO 0');
 PREPARE ta_release_stmt FROM @ta_release_ddl;

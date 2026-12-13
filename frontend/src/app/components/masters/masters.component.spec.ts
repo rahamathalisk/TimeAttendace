@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { Employee } from '../../core/models/models';
@@ -96,4 +96,34 @@ describe('Employee Master access', () => {
     expect(status.value).toBe('ALL');
     expect(employeeNumbers()).toEqual(['102', '101', '103', '104']);
   });
+});
+
+it('opens Locations for a GPS Pins bookmark and saves the radius through Location Master', async () => {
+  const sharq = { locCode: 1, locDesc: 'Sharq', latitude: '29.386153', longitude: '47.983689', radius: 1500 };
+  const saveLocation = vi.fn().mockReturnValue(of(sharq));
+  TestBed.configureTestingModule({
+    imports: [MastersComponent],
+    providers: [
+      provideRouter([]),
+      { provide: ActivatedRoute, useValue: { queryParams: of({ tab: 'pins' }) } },
+      { provide: ApiService, useValue: { saveLocation, getLocations: () => of([sharq]) } },
+      { provide: AuthService, useValue: {
+        getCapabilities: () => of({ accountChanges: false, employeeMasterChanges: true })
+      } }
+    ]
+  });
+  const fixture = TestBed.createComponent(MastersComponent);
+  const master = fixture.componentInstance;
+  vi.spyOn(master, 'loadAllMasters').mockImplementation(() => master.locations.set([sharq]));
+  fixture.detectChanges();
+  await fixture.whenStable();
+
+  expect(master.activeTab()).toBe('locations');
+  const page: HTMLElement = fixture.nativeElement;
+  expect(page.querySelector('tbody')?.textContent).toContain('1500 m');
+  page.querySelector<HTMLButtonElement>('tbody .btn-edit')!.click();
+  fixture.detectChanges();
+  master.newLoc.radius = 1200;
+  page.querySelector<HTMLButtonElement>('#btn-save-master')!.click();
+  expect(saveLocation).toHaveBeenCalledWith(expect.objectContaining({ locCode: 1, radius: 1200 }));
 });

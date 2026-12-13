@@ -113,27 +113,6 @@ public class MasterController {
         return ResponseEntity.ok().build();
     }
 
-    // Geo Pins / Office Loc Pins
-    @GetMapping({"/geo-pins", "/office-loc-pins"})
-    public List<TAOfficeLocPins> getGeoPins(
-            @RequestParam(required = false) Integer deptNo,
-            @RequestParam(required = false) Integer location) {
-        return masterService.getOfficeLocPins(deptNo, location);
-    }
-
-    @PostMapping({"/geo-pins", "/office-loc-pins"})
-    public ResponseEntity<?> saveGeoPin(@RequestBody TAOfficeLocPins pin, @AuthenticationPrincipal UserPrincipal user) {
-        if (!isAdmin(user)) return forbiddenResponse();
-        return ResponseEntity.ok(masterService.saveOfficeLocPin(pin));
-    }
-
-    @DeleteMapping({"/geo-pins/{id}", "/office-loc-pins/{id}"})
-    public ResponseEntity<?> deleteGeoPin(@PathVariable Integer id, @AuthenticationPrincipal UserPrincipal user) {
-        if (!isAdmin(user)) return forbiddenResponse();
-        masterService.deleteOfficeLocPin(id);
-        return ResponseEntity.ok().build();
-    }
-
     // Parameters
     @GetMapping({"/parameters", "/parameters/{recdId}"})
     public List<TAParameter> getParameters(@PathVariable(required = false) String recdId,

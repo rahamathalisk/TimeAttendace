@@ -13,7 +13,6 @@ import {
   Employee,
   Designation,
   NationalityItem,
-  OfficeLocPin,
   LiveDeptStatus,
   LeaveType,
   LeaveBalance,
@@ -223,18 +222,6 @@ export class ApiService {
 
   getNationalities(): Observable<NationalityItem[]> {
     return this.http.get<NationalityItem[]>(`${this.baseUrl}/masters/nationalities`);
-  }
-
-  getOfficeLocPins(): Observable<OfficeLocPin[]> {
-    return this.http.get<OfficeLocPin[]>(`${this.baseUrl}/masters/office-loc-pins`);
-  }
-
-  saveOfficeLocPin(pin: Partial<OfficeLocPin>): Observable<OfficeLocPin> {
-    return this.http.post<OfficeLocPin>(`${this.baseUrl}/masters/office-loc-pins`, pin);
-  }
-
-  deleteOfficeLocPin(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/masters/office-loc-pins/${id}`);
   }
 
   // --- ATTENDANCE ---

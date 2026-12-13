@@ -212,11 +212,6 @@ export const HELP_SECTIONS: HelpSection[] = [
         'Review the short description, status and applicable string, number or time fields for that parameter.',
         'Save and verify the row. Use Delete Parameter on the intended row if it should be removed.'
       ]),
-      master('GPS Pins', 'pins', [
-        'Select Add Entry or Edit GPS Pin. Choose the department and location.',
-        'Enter the gate number, latitude, longitude and allowed radius in meters. Save and verify the pin.',
-        'Use Delete GPS Pin on the intended row if it should be removed.'
-      ]),
       {
         title: 'Holiday Master', menu: 'Master Setup → Holiday Master', route: '/holiday-master', access: 'admin',
         steps: [
