@@ -114,13 +114,21 @@ it('opens Locations for a GPS Pins bookmark and saves the radius through Locatio
   });
   const fixture = TestBed.createComponent(MastersComponent);
   const master = fixture.componentInstance;
-  vi.spyOn(master, 'loadAllMasters').mockImplementation(() => master.locations.set([sharq]));
+  vi.spyOn(master, 'loadAllMasters').mockImplementation(() => master.locations.set([
+    sharq,
+    { locCode: 2, locDesc: 'Missing coordinates' },
+    { locCode: 3, locDesc: 'Invalid coordinates', latitude: '91', longitude: '47' }
+  ]));
   fixture.detectChanges();
   await fixture.whenStable();
 
   expect(master.activeTab()).toBe('locations');
   const page: HTMLElement = fixture.nativeElement;
   expect(page.querySelector('tbody')?.textContent).toContain('1500 m');
+  const mapLinks = page.querySelectorAll<HTMLAnchorElement>('tbody a.location-map-link');
+  expect(mapLinks).toHaveLength(1);
+  expect(mapLinks[0].href).toBe('https://www.google.com/maps/search/?api=1&query=29.386153%2C47.983689');
+  expect(mapLinks[0].target).toBe('_blank');
   page.querySelector<HTMLButtonElement>('tbody .btn-edit')!.click();
   fixture.detectChanges();
   master.newLoc.radius = 1200;

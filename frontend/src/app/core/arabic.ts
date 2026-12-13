@@ -471,6 +471,7 @@
   "Radius (meter)": "نصف القطر بالمتر",
   "m": "م",
   "Edit Location": "تعديل الموقع",
+  "View on map": "عرض على الخريطة",
   "Delete Location": "حذف الموقع",
   "Search department or location...": "ابحث عن قسم أو موقع",
   "Showing": "عرض",

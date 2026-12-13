@@ -386,7 +386,15 @@
               <tr>
                 <td>{{ idx + 1 }}</td>
                 <td><code>#{{ loc.locCode }}</code></td>
-                <td class="font-medium text-main">{{ loc.locName || loc.locDesc }}</td>
+                <td class="font-medium text-main">
+                  {{ loc.locName || loc.locDesc }}
+                  @if (locationMapUrl(loc); as mapUrl) {
+                    <a class="location-map-link" [href]="mapUrl" target="_blank" rel="noopener noreferrer">
+                      <i class="pi pi-map-marker" aria-hidden="true"></i>
+                      {{ 'View on map' | tr }}
+                    </a>
+                  }
+                </td>
                 <td><code>{{ loc.latitude || '—' }}</code></td>
                 <td><code>{{ loc.longitude || '—' }}</code></td>
                 <td><span class="badge badge-info">{{ loc.radius == null ? '—' : loc.radius + ' ' + ('m' | tr) }}</span></td>

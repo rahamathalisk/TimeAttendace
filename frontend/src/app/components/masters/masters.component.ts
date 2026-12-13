@@ -856,6 +856,20 @@ export class MastersComponent implements OnInit {
     );
   }
 
+  locationMapUrl(location: Location): string | null {
+    const latitude = location.latitude?.trim() ?? '';
+    const longitude = location.longitude?.trim() ?? '';
+    const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+    if (!decimal.test(latitude) || !decimal.test(longitude)
+      || Math.abs(Number(latitude)) > 90 || Math.abs(Number(longitude)) > 180) {
+      return null;
+    }
+
+    const query = encodeURIComponent(`${latitude},${longitude}`);
+    return `https://www.google.com/maps/search/?api=1&query=${query}`;
+  }
+
   filteredDeptLocations(): DeptLocation[] {
     let list = this.deptLocations();
     const dept = this.deptLocFilterDept();

@@ -678,3 +678,12 @@ fieldset.modal-emp-form {
   }
 }
 
+.location-map-link {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  margin-block-start: 0.25rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
