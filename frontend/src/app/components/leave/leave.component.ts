@@ -74,17 +74,10 @@ export class LeaveComponent implements OnInit {
   contactPhone = '';
   employeeDetails = signal<LeaveEmployeeDetails | null>(null);
   requestDetails = signal<{ id: number; details: LeaveRequestDetails } | null>(null);
-  submittedDocumentNo: number | null = null;
-  halfDayPeriod: '' | 'AM' | 'PM' = '';
-  isExtension = false;
-  extensionOf: number | null = null;
   travellingAbroad = false;
   contactAddress = '';
   contactEmail = '';
-  contactMobile = '';
-  delegateEmpNo = '';
   comments = '';
-  attachment: File | null = null;
   submitting = signal(false);
 
   // Enter / Adjust Initial Leave Balance Modal
@@ -253,7 +246,6 @@ export class LeaveComponent implements OnInit {
         this.applicationLeaveTypes.set(types);
         if (!types.some(type => type.leaveTypeId === this.selectedLeaveTypeId)) {
           this.selectedLeaveTypeId = types[0]?.leaveTypeId ?? null;
-          this.resetLeaveSelection();
         }
         if (!types.length && this.activeTab() === 'apply') {
           this.errorMsg.show('No active leave types are configured for this database.');
@@ -271,27 +263,17 @@ export class LeaveComponent implements OnInit {
     return this.applicationLeaveTypes().find(type => type.leaveTypeId === this.selectedLeaveTypeId);
   }
 
-  resetLeaveSelection(): void {
-    this.halfDayPeriod = '';
-    this.isExtension = false;
-    this.extensionOf = null;
-  }
-
   changeFromDate(date: string): void {
     if (this.fromDate.slice(0, 4) !== date.slice(0, 4)) this.balances.set([]);
     this.fromDate = date;
-    this.extensionOf = null;
     this.loadBalances();
   }
 
   changeApplyEmployee(empNo: string): void {
     this.selectedEmpNo = empNo;
-    this.submittedDocumentNo = null;
-    this.delegateEmpNo = '';
     this.contactPhone = '';
     this.contactAddress = '';
     this.travellingAbroad = false;
-    this.resetLeaveSelection();
     this.balances.set([]);
     this.applications.set([]);
     this.loadEmployeeDetails();
@@ -304,35 +286,18 @@ export class LeaveComponent implements OnInit {
     if (!empNo || this.employeeDetails()?.empNo === empNo) return;
     this.employeeDetails.set(null);
     this.contactEmail = '';
-    this.contactMobile = '';
+    this.contactPhone = '';
     this.apiService.getLeaveEmployeeDetails(empNo).subscribe({
       next: details => {
         if (empNo !== this.getEffectiveEmpNo()) return;
         this.employeeDetails.set(details);
         this.contactEmail = details.email ?? '';
-        this.contactMobile = details.mobile ?? '';
+        this.contactPhone = details.mobile ?? '';
       },
       error: () => {
         if (empNo === this.getEffectiveEmpNo()) this.errorMsg.show('Could not load employee details.');
       }
     });
-  }
-
-  extensionOptions(): LeaveApply[] {
-    return this.applications().filter(app => app.empNo === this.getEffectiveEmpNo()
-      && app.leaveTypeId === this.selectedLeaveTypeId
-      && app.approvalStatus === 'APPROVED' && app.toDate.slice(0, 10) < this.fromDate);
-  }
-
-  selectFile(input: HTMLInputElement): void {
-    const file = input.files?.[0] ?? null;
-    if (file && file.size > 5 * 1024 * 1024) {
-      input.value = '';
-      this.attachment = null;
-      this.errorMsg.show('Choose an attachment up to 5 MB.');
-      return;
-    }
-    this.attachment = file;
   }
 
   showRequestDetails(id: number): void {
@@ -434,8 +399,7 @@ export class LeaveComponent implements OnInit {
 
   calculateDays(): number {
     const { days, weeklyHolidays, officialHolidays } = this.leaveDayCounts();
-    const chargeable = days - weeklyHolidays - officialHolidays;
-    return this.halfDayPeriod ? (days === 1 && chargeable === 1 ? 0.5 : 0) : chargeable;
+    return days - weeklyHolidays - officialHolidays;
   }
 
   leaveDayCounts(): { days: number; weeklyHolidays: number; officialHolidays: number } {
@@ -506,7 +470,7 @@ export class LeaveComponent implements OnInit {
   }
 
   // --- 1. SIMPLIFIED APPLY ---
-  onSubmitApplication(attachmentInput?: HTMLInputElement): void {
+  onSubmitApplication(): void {
     if (this.submitting()) return;
     if (!this.selectedLeaveTypeId || !this.fromDate || !this.toDate || !this.reason.trim()) {
       this.errorMsg.show('Please fill in all required fields.');
@@ -515,14 +479,6 @@ export class LeaveComponent implements OnInit {
 
     if (this.toDate < this.fromDate) {
       this.errorMsg.show('To Date must be on or after From Date.');
-      return;
-    }
-    if (this.halfDayPeriod && this.fromDate !== this.toDate) {
-      this.errorMsg.show('A half-day leave request must start and end on the same date.');
-      return;
-    }
-    if (this.isExtension && !this.extensionOf) {
-      this.errorMsg.show('Select the approved leave to extend.');
       return;
     }
     const days = this.calculateDays();
@@ -541,31 +497,24 @@ export class LeaveComponent implements OnInit {
       fromDate: this.fromDate,
       toDate: this.toDate,
       totalDays: days,
-      isHalfDay: this.halfDayPeriod ? 'Y' : 'N',
-      halfDayPeriod: this.halfDayPeriod || undefined,
-      extensionOf: this.isExtension ? this.extensionOf ?? undefined : undefined,
+      isHalfDay: 'N',
       travellingAbroad: this.travellingAbroad,
       contactAddress: this.contactAddress.trim() || undefined,
       contactEmail: this.contactEmail.trim() || undefined,
-      contactMobile: this.contactMobile.trim() || undefined,
-      delegateEmpNo: this.delegateEmpNo || undefined,
       comments: this.comments.trim() || undefined,
       reason: this.reason.trim(),
       contactPhone: this.contactPhone ? this.contactPhone.trim() : undefined
     };
 
     this.submitting.set(true);
-    this.apiService.applyLeave(payload, this.attachment).subscribe({
+    this.apiService.applyLeave(payload).subscribe({
       next: (created) => {
         this.submitting.set(false);
-        this.submittedDocumentNo = created.docNo ?? null;
         const docLabel = created?.docNo || created?.leaveAppId || '';
         this.successMsg.set(`Leave request ${docLabel ? '#' + docLabel + ' ' : ''}submitted successfully! Awaiting supervisor approval.`);
         this.errorMsg.clear();
         this.reason = '';
         this.comments = '';
-        this.attachment = null;
-        if (attachmentInput) attachmentInput.value = '';
         this.loadBalances();
         this.loadApplications();
         this.loadPendingApprovals();

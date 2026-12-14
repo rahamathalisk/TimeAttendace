@@ -40,8 +40,7 @@
         </div>
 
         <div class="card-body">
-          <form (ngSubmit)="onSubmitApplication(attachmentInput)" class="form-grid">
-            <h4 class="leave-request-section">{{ 'Employee Details' | tr }}</h4>
+          <form (ngSubmit)="onSubmitApplication()" class="form-grid">
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Employee *&quot; | tr }}</label>
@@ -56,38 +55,16 @@
                 }
               </div>
             </div>
-            @if (employeeDetails(); as employee) {
-              <dl class="leave-field-grid">
-                <div><dt>{{ 'Application No.' | tr }}</dt><dd>{{ submittedDocumentNo ?? ('Assigned on submission' | tr) }}</dd></div>
-                <div><dt>{{ 'Employee No' | tr }}</dt><dd>{{ employee.empNo }}</dd></div>
-                <div><dt>{{ 'Employee Name' | tr }}</dt><dd>{{ (language.language() === 'ar' ? employee.nameAr : null) || employee.name }}</dd></div>
-                <div><dt>{{ 'Joining Date' | tr }}</dt><dd>{{ (employee.joiningDate | ddmmyyyy) || '—' }}</dd></div>
-                <div><dt>{{ 'Grade' | tr }}</dt><dd>{{ (employee.grade === 'S' ? 'Senior' : employee.grade === 'J' ? 'Junior' : employee.grade || '—') | tr }}</dd></div>
-                <div><dt>{{ 'Job Title' | tr }}</dt><dd>{{ employee.title || '—' }}</dd></div>
-                <div><dt>{{ 'Department' | tr }}</dt><dd>{{ employee.department || '—' }}</dd></div>
-                <div><dt>{{ 'Location' | tr }}</dt><dd>{{ employee.location || '—' }}</dd></div>
-              </dl>
-            }
             <h4 class="leave-request-section">{{ 'Leave Request' | tr }}</h4>
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Leave Type *&quot; | tr }}</label>
-                <select [(ngModel)]="selectedLeaveTypeId" name="leaveTypeId" (ngModelChange)="resetLeaveSelection()">
+                <select [(ngModel)]="selectedLeaveTypeId" name="leaveTypeId">
                   @for (t of applicationLeaveTypes(); track t.leaveTypeId) {
                     <option [ngValue]="t.leaveTypeId">{{ language.language() === 'ar' && t.leaveNameAr ? t.leaveNameAr : (t.leaveName | tr) }} ({{ t.leaveCode }})</option>
                   }
                 </select>
               </div>
-              @if (selectedType()?.allowHalfDay === 'Y') {
-                <div class="form-group">
-                  <label for="leave-duration">{{ 'Leave Duration' | tr }}</label>
-                  <select id="leave-duration" name="halfDayPeriod" [(ngModel)]="halfDayPeriod">
-                    <option value="">{{ 'Full Day' | tr }}</option>
-                    <option value="AM">{{ 'Half Day (Morning)' | tr }}</option>
-                    <option value="PM">{{ 'Half Day (Afternoon)' | tr }}</option>
-                  </select>
-                </div>
-              }
             </div>
 
             <!-- Date Range -->
@@ -102,34 +79,6 @@
                 <input type="date" [(ngModel)]="toDate" name="toDate" required />
               </div>
             </div>
-            @let counts = leaveDayCounts();
-            @let available = availableAtLeaveStart();
-            <dl class="leave-field-grid">
-              <div><dt>{{ 'Last Working Day' | tr }}</dt><dd>{{ ((halfDayPeriod === 'PM' ? fromDate : nearestWorkingDay(fromDate, -1)) | ddmmyyyy) || '—' }}</dd></div>
-              <div><dt>{{ 'Leave Starts On' | tr }}</dt><dd>{{ (fromDate | ddmmyyyy) || '—' }}</dd></div>
-              <div><dt>{{ 'Leave Ends On' | tr }}</dt><dd>{{ (toDate | ddmmyyyy) || '—' }}</dd></div>
-              <div><dt>{{ 'Expected Resumption Date' | tr }}</dt><dd>{{ ((halfDayPeriod === 'AM' ? toDate : nearestWorkingDay(toDate, 1)) | ddmmyyyy) || '—' }}</dd></div>
-              <div><dt>{{ 'Weekly Holidays' | tr }}</dt><dd>{{ counts.weeklyHolidays }}</dd></div>
-              <div><dt>{{ 'Official Holidays' | tr }}</dt><dd>{{ counts.officialHolidays }}</dd></div>
-              <div><dt>{{ 'Paid Days' | tr }}</dt><dd>{{ selectedType()?.isPaid === 'Y' ? calculateDays() : 0 }}</dd></div>
-              <div><dt>{{ 'Unpaid Days' | tr }}</dt><dd>{{ selectedType()?.isPaid === 'N' ? calculateDays() : 0 }}</dd></div>
-              <div><dt>{{ 'Entitlement' | tr }}</dt><dd>{{ selectedType()?.maxDaysPerYear ?? '—' }}</dd></div>
-              <div><dt>{{ 'Balance at Leave Start' | tr }}</dt><dd>{{ available === null ? '—' : (available | number:'1.0-2') }}</dd></div>
-              <div><dt>{{ 'Balance After Request' | tr }}</dt><dd>{{ available === null ? '—' : (available - calculateDays() | number:'1.0-2') }}</dd></div>
-            </dl>
-            <label class="leave-request-check"><input type="checkbox" name="isExtension" [(ngModel)]="isExtension"
-              (ngModelChange)="extensionOf = null" /> {{ 'Leave Extension' | tr }}</label>
-            @if (isExtension) {
-              <div class="form-group">
-                <label for="leave-extension-of">{{ 'Leave Extension No.' | tr }}</label>
-                <select id="leave-extension-of" name="extensionOf" [(ngModel)]="extensionOf" required>
-                  <option [ngValue]="null">{{ 'Select approved leave' | tr }}</option>
-                  @for (app of extensionOptions(); track app.leaveAppId) {
-                    <option [ngValue]="app.leaveAppId">#{{ app.docNo }} · {{ app.fromDate | ddmmyyyy }} – {{ app.toDate | ddmmyyyy }}</option>
-                  }
-                </select>
-              </div>
-            }
 
             <div class="form-group">
               <label>{{ &quot;Reason for Leave *&quot; | tr }}</label>
@@ -146,23 +95,9 @@
             <div class="form-row">
               <div class="form-group"><label for="leave-email">{{ 'Email' | tr }}</label>
                 <input id="leave-email" type="email" email maxlength="254" name="contactEmail" [(ngModel)]="contactEmail" /></div>
-              <div class="form-group"><label for="leave-mobile">{{ 'Mobile' | tr }}</label>
-                <input id="leave-mobile" type="tel" maxlength="25" name="contactMobile" [(ngModel)]="contactMobile" /></div>
-              <div class="form-group"><label for="leave-phone">{{ 'Phone' | tr }}</label>
-                <input id="leave-phone" type="tel" maxlength="20" name="contactPhone" [(ngModel)]="contactPhone" /></div>
-            </div>
-            <div class="form-row">
-              <div class="form-group"><label for="leave-delegate">{{ 'Delegated Employee' | tr }}</label>
-                <select id="leave-delegate" name="delegateEmpNo" [(ngModel)]="delegateEmpNo">
-                  <option value="">{{ 'Select' | tr }}</option>
-                  @for (person of employeeDetails()?.delegates ?? []; track person.empNo) {
-                    <option [value]="person.empNo">{{ person.name }} (#{{ person.empNo }})</option>
-                  }
-                </select></div>
-              <div class="form-group"><label for="leave-attachment">{{ 'Attachment' | tr }}</label>
-                <input #attachmentInput id="leave-attachment" type="file" accept="application/pdf,image/jpeg,image/png"
-                  (change)="selectFile(attachmentInput)" />
-                <small>{{ 'PDF, JPEG or PNG up to 5 MB' | tr }}</small></div>
+              <div class="form-group"><label for="leave-phone">{{ 'Mobile / Phone' | tr }}</label>
+                <input id="leave-phone" type="tel" maxlength="20" name="contactPhone" autocomplete="tel"
+                  [(ngModel)]="contactPhone" /></div>
             </div>
             <div class="form-group">
               <label for="leave-comments">{{ 'Comments' | tr }}</label>
@@ -178,60 +113,48 @@
         </div>
       </div>
 
-      <!-- Live Balance Summary Card -->
-      <div class="card balance-preview-card">
+      <section class="card leave-summary" aria-labelledby="leave-summary-heading">
         <div class="card-header">
-          <h3 class="card-title">{{ &quot;Live Balance Check&quot; | tr }}</h3>
+          <h3 class="card-title" id="leave-summary-heading">{{ 'Leave Summary' | tr }}</h3>
         </div>
-
         <div class="card-body">
-          @if (selectedLeaveBalance(); as bal) {
-            <div class="balance-metric-box">
-              <span class="type-name">
-                <i class="pi pi-calendar"></i>
-                <span>{{ (bal.leaveName || 'Available Leave') | tr }}</span>
-              </span>
-              <div class="balance-big">{{ bal.balanceDays }}</div>
-              <span class="days-label">{{ &quot;Days Remaining&quot; | tr }}</span>
-            </div>
-            <div class="balance-breakdown">
-              <div class="breakdown-item">
-                <span class="item-label">
-                  <i class="pi pi-bookmark text-muted"></i>
-                  <span>{{ (getLeaveCode(bal) === 'ANNUAL' ? 'Opening / Annual target' : 'Opening / Entitled') | tr }}</span>
-                </span>
-                <span class="item-value">{{ bal.entitledDays }} {{ &quot;Days&quot; | tr }}</span>
-              </div>
-              <div class="breakdown-item">
-                <span class="item-label">
-                  <i class="pi pi-minus-circle text-danger"></i>
-                  <span>{{ &quot;Used / Deducted&quot; | tr }}</span>
-                </span>
-                <span class="item-value text-danger font-semibold">{{ bal.usedDays }} {{ &quot;Days&quot; | tr }}</span>
-              </div>
-              <div class="breakdown-item">
-                <span class="item-label">
-                  <i class="pi pi-clock text-warning"></i>
-                  <span>{{ &quot;Pending Approval&quot; | tr }}</span>
-                </span>
-                <span class="item-value text-warning font-semibold">{{ bal.pendingDays }} {{ &quot;Days&quot; | tr }}</span>
-              </div>
-              <div class="breakdown-item requested">
-                <span class="item-label">
-                  <i class="pi pi-file-edit text-primary"></i>
-                  <span>{{ &quot;Requested in this form&quot; | tr }}</span>
-                </span>
-                <span class="item-value text-primary font-bold">{{ calculateDays() }} {{ &quot;Days&quot; | tr }}</span>
-              </div>
-            </div>
-          } @else {
-            <div class="empty-state">
-              <i class="pi pi-info-circle"></i>
-              <span>{{ &quot;Select employee and leave type to view available balance.&quot; | tr }}</span>
-            </div>
+          @if (employeeDetails(); as employee) {
+            <h4 class="leave-request-section">{{ 'Employee Details' | tr }}</h4>
+            <dl class="leave-field-grid leave-employee-fields">
+              <div><dt>{{ 'Employee No' | tr }}</dt><dd>{{ employee.empNo }}</dd></div>
+              <div><dt>{{ 'Employee Name' | tr }}</dt><dd>{{ (language.language() === 'ar' ? employee.nameAr : null) || employee.name }}</dd></div>
+              <div><dt>{{ 'Grade' | tr }}</dt><dd>{{ (employee.grade === 'S' ? 'Senior' : employee.grade === 'J' ? 'Junior' : employee.grade || '—') | tr }}</dd></div>
+              <div><dt>{{ 'Job Title' | tr }}</dt><dd>{{ employee.title || '—' }}</dd></div>
+              <div><dt>{{ 'Department' | tr }}</dt><dd>{{ employee.department || '—' }}</dd></div>
+              <div><dt>{{ 'Location' | tr }}</dt><dd>{{ employee.location || '—' }}</dd></div>
+            </dl>
           }
+          @let counts = leaveDayCounts();
+          @let available = availableAtLeaveStart();
+          @let type = selectedType();
+          @let balance = selectedLeaveBalance();
+          @let requested = calculateDays();
+          <dl class="leave-field-grid">
+            <div><dt>{{ 'Last Working Day' | tr }}</dt><dd>{{ (nearestWorkingDay(fromDate, -1) | ddmmyyyy) || '—' }}</dd></div>
+            <div><dt>{{ 'Expected Resumption Date' | tr }}</dt><dd>{{ (nearestWorkingDay(toDate, 1) | ddmmyyyy) || '—' }}</dd></div>
+            <div><dt>{{ 'Leave Starts On' | tr }}</dt><dd>{{ (fromDate | ddmmyyyy) || '—' }}</dd></div>
+            <div><dt>{{ 'Leave Ends On' | tr }}</dt><dd>{{ (toDate | ddmmyyyy) || '—' }}</dd></div>
+            <div><dt>{{ 'Weekly Holidays' | tr }}</dt><dd>{{ counts.weeklyHolidays }}</dd></div>
+            <div><dt>{{ 'Official Holidays' | tr }}</dt><dd>{{ counts.officialHolidays }}</dd></div>
+            <div><dt>{{ 'Paid Days' | tr }}</dt><dd>{{ type?.isPaid === 'Y' ? requested : 0 }}</dd></div>
+            <div><dt>{{ 'Unpaid Days' | tr }}</dt><dd>{{ type?.isPaid === 'N' ? requested : 0 }}</dd></div>
+          </dl>
+          <h4 class="leave-request-section">{{ 'Live Balance Check' | tr }}</h4>
+          <dl class="leave-field-grid">
+            <div><dt>{{ 'Entitlement' | tr }}</dt><dd>{{ type?.maxDaysPerYear ?? '—' }}</dd></div>
+            <div><dt>{{ 'Requested in this form' | tr }}</dt><dd>{{ requested }}</dd></div>
+            <div><dt>{{ 'Used / Deducted' | tr }}</dt><dd>{{ balance?.usedDays ?? (type ? 0 : '—') }}</dd></div>
+            <div><dt>{{ 'Pending Approval' | tr }}</dt><dd>{{ balance?.pendingDays ?? (type ? 0 : '—') }}</dd></div>
+            <div class="leave-balance-value"><dt>{{ 'Balance at Leave Start' | tr }}</dt><dd>{{ available === null ? '—' : (available | number:'1.0-2') }}</dd></div>
+            <div class="leave-balance-value"><dt>{{ 'Balance After Request' | tr }}</dt><dd>{{ available === null ? '—' : (available - requested | number:'1.0-2') }}</dd></div>
+          </dl>
         </div>
-      </div>
+      </section>
     </div>
   }
 
@@ -825,8 +748,15 @@
             <div><dt>{{ 'Travelling Abroad' | tr }}</dt><dd>{{ (request.details.travellingAbroad ? 'Yes' : 'No') | tr }}</dd></div>
             <div><dt>{{ 'Leave Address' | tr }}</dt><dd>{{ request.details.address || '—' }}</dd></div>
             <div><dt>{{ 'Email' | tr }}</dt><dd>{{ request.details.email || '—' }}</dd></div>
-            <div><dt>{{ 'Mobile' | tr }}</dt><dd>{{ request.details.mobile || '—' }}</dd></div>
-            <div><dt>{{ 'Phone' | tr }}</dt><dd>{{ request.details.phone || '—' }}</dd></div>
+            <div>
+              <dt>{{ 'Mobile / Phone' | tr }}</dt>
+              <dd>
+                <bdi>{{ request.details.phone || request.details.mobile || '—' }}</bdi>
+                @if (request.details.phone && request.details.mobile && request.details.phone !== request.details.mobile) {
+                  <span> / </span><bdi>{{ request.details.mobile }}</bdi>
+                }
+              </dd>
+            </div>
             <div><dt>{{ 'Delegated Employee' | tr }}</dt><dd>{{ request.details.delegate || '—' }}</dd></div>
             <div><dt>{{ 'Comments' | tr }}</dt><dd>{{ request.details.comments || '—' }}</dd></div>
           </dl>
