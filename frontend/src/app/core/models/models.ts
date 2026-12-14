@@ -278,6 +278,7 @@ export interface LeaveRequestApprovalStep {
   nameAr: string | null;
   status: 'APPROVED' | 'PENDING' | 'WAITING' | 'REJECTED' | 'CANCELLED' | 'SKIPPED';
   decidedAt: string | null;
+  comments?: string | null;
 }
 
 export interface LeaveRequestDetails {
@@ -314,6 +315,25 @@ export interface LeaveRequestDetails {
   delegate?: string;
   comments?: string;
   attachmentName?: string;
+}
+
+export interface LeaveBalanceMovement {
+  id: number;
+  applicationId: number;
+  documentNo: number | null;
+  leaveType: string | null;
+  event: string;
+  from: string;
+  to: string;
+  resumedOn: string | null;
+  fridays: number;
+  fridayCredit: number;
+  requestedDays: number;
+  actualDays: number | null;
+  before: { used: number; pending: number; available: number };
+  after: { used: number; pending: number; available: number };
+  actor: string;
+  recordedAt: string;
 }
 
 export interface LeaveAccrualSchedule {

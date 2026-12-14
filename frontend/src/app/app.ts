@@ -40,7 +40,8 @@ export class App {
       const dialog = this.appDialog()?.nativeElement;
       if (dialog) {
         this.dialogTrigger ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
-        dialog.querySelector<HTMLElement>('.btn-cancel, .btn-confirm')?.focus();
+        dialog.querySelector<HTMLElement>('textarea')?.focus();
+        if (!dialog.contains(document.activeElement)) dialog.querySelector<HTMLElement>('.btn-cancel, .btn-confirm')?.focus();
       } else {
         if (this.dialogTrigger?.isConnected) this.dialogTrigger.focus();
         this.dialogTrigger = null;
@@ -115,7 +116,7 @@ export class App {
 
     const dialog = this.appDialog()?.nativeElement;
     if (!dialog || event.key !== 'Tab') return;
-    const buttons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    const buttons = Array.from(dialog.querySelectorAll<HTMLElement>('button:not(:disabled), textarea:not(:disabled)'));
     const first = buttons[0];
     const last = buttons.at(-1);
     const focused = document.activeElement;

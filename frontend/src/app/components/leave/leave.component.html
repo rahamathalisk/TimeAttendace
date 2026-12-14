@@ -131,7 +131,7 @@
               <textarea id="leave-comments" rows="2" maxlength="1000" name="comments" [(ngModel)]="comments" dir="auto"></textarea>
             </div>
 
-            <small class="text-muted">{{ &quot;Fridays and registered holidays are excluded from the leave balance deduction.&quot; | tr }}</small>
+            <small class="text-muted">{{ &quot;Friday days are held until final resumption approval, then credited back. Registered holidays remain excluded.&quot; | tr }}</small>
             <button type="submit" class="btn btn-primary submit-btn" [disabled]="submitting() || !applicationLeaveTypes().length || !holidayDates()">
               <i class="pi pi-send"></i>
               <span>{{ &quot;Submit Application (&quot; | tr }}{{ calculateDays() }} {{ &quot;Days)&quot; | tr }}</span>
@@ -179,7 +179,8 @@
             <div><dt>{{ 'Used / Deducted' | tr }}</dt><dd>{{ balance?.usedDays ?? (type ? 0 : '—') }}</dd></div>
             <div><dt>{{ 'Pending Approval' | tr }}</dt><dd>{{ balance?.pendingDays ?? (type ? 0 : '—') }}</dd></div>
             <div class="leave-balance-value"><dt>{{ 'Balance at Leave Start' | tr }}</dt><dd>{{ available === null ? '—' : (available | number:'1.0-2') }}</dd></div>
-            <div class="leave-balance-value"><dt>{{ 'Balance After Request' | tr }}</dt><dd>{{ available === null ? '—' : (available - requested | number:'1.0-2') }}</dd></div>
+            <div><dt>{{ 'Friday Days Held' | tr }}</dt><dd>{{ counts.weeklyHolidays }}</dd></div>
+            <div class="leave-balance-value"><dt>{{ 'Balance After Request' | tr }}</dt><dd>{{ available === null ? '—' : (available - requested - counts.weeklyHolidays | number:'1.0-2') }}</dd></div>
           </dl>
           @if (employeeDetails(); as employee) {
             <section aria-labelledby="apply-approval-chain-heading">
@@ -351,6 +352,50 @@
       </div>
 
       <!-- KUWAIT LABOUR LAW ACCRUAL & >90 DAYS EXCESS TRACKING TABLE -->
+      <section class="card balance-table" aria-labelledby="leave-movement-title">
+        <div class="card-header">
+          <h2 class="card-title" id="leave-movement-title">{{ 'Leave Balance Movements' | tr }}</h2>
+        </div>
+        @if (balanceMovementsState() === 'loading') {
+          <p class="balance-table-empty" role="status">{{ 'Loading leave balance history…' | tr }}</p>
+        } @else if (balanceMovementsState() === 'error') {
+          <p class="balance-table-empty" role="status">{{ 'Could not load leave balance history.' | tr }}</p>
+        } @else if (!balanceMovements().length) {
+          <p class="balance-table-empty">{{ 'No recorded request movements for this year.' | tr }}</p>
+        } @else {
+          <div class="table-container balance-table-scroll" role="region" aria-labelledby="leave-movement-title" tabindex="0">
+            <table class="table">
+              <thead><tr>
+                <th>{{ 'Doc #' | tr }}</th><th>{{ 'Action' | tr }}</th><th>{{ 'Leave Type' | tr }}</th>
+                <th>{{ 'Dates' | tr }}</th><th>{{ 'Resumed On' | tr }}</th>
+                <th>{{ 'Requested Days' | tr }}</th><th>{{ 'Actual Days Used' | tr }}</th>
+                <th>{{ 'Fridays' | tr }}</th><th>{{ 'Friday Credit' | tr }}</th><th>{{ 'Other Return Adjustment' | tr }}</th>
+                <th>{{ 'Used Days' | tr }}</th><th>{{ 'Pending Approval' | tr }}</th>
+                <th>{{ 'Available Balance' | tr }}</th><th>{{ 'Recorded By' | tr }}</th><th>{{ 'Date' | tr }}</th>
+              </tr></thead>
+              <tbody>
+                @for (movement of balanceMovements(); track movement.id) {
+                  <tr>
+                    <td><bdi>#{{ movement.documentNo ?? movement.applicationId }}</bdi></td>
+                    <td>{{ movement.event | tr }}</td><td>{{ (movement.leaveType || '—') | tr }}</td>
+                    <td><bdi>{{ movement.from | ddmmyyyy }}</bdi> {{ 'to' | tr }} <bdi>{{ movement.to | ddmmyyyy }}</bdi></td>
+                    <td>{{ (movement.resumedOn | ddmmyyyy) || '—' }}</td>
+                    <td>{{ movement.requestedDays }}</td><td>{{ movement.actualDays ?? '—' }}</td>
+                    <td>{{ movement.fridays }}</td><td>{{ movement.fridayCredit }}</td>
+                    <td>{{ movement.event === 'RESUMPTION_APPROVED'
+                      ? ((movement.before.used - movement.after.used - movement.fridayCredit) | number:'1.0-2') : '—' }}</td>
+                    <td><bdi>{{ movement.before.used }} → {{ movement.after.used }}</bdi></td>
+                    <td><bdi>{{ movement.before.pending }} → {{ movement.after.pending }}</bdi></td>
+                    <td><bdi>{{ movement.before.available }} → {{ movement.after.available }}</bdi></td>
+                    <td><bdi>{{ movement.actor }}</bdi></td><td><bdi>{{ movement.recordedAt | date:'dd/MM/yyyy HH:mm' }}</bdi></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+
       <section class="card balance-table" aria-labelledby="accrual-log-title">
         <div class="card-header">
           <h2 class="card-title" id="accrual-log-title">{{ &quot;Leave Accrual &amp; Cap Tracking Log&quot; | tr }}</h2>
@@ -628,6 +673,12 @@
                       }">
                         {{ (app.approvalStatus || 'APPROVED') | tr }}
                       </span>
+                      @if (app.leaveAppId && canTrackOwnRequest(app)) {
+                        <button type="button" class="approval-track-button"
+                          (click)="showRequestApprovalChain(app, 'LEAVE')">
+                          <i class="pi pi-sitemap" aria-hidden="true"></i> {{ 'Track Leave Approval' | tr }}
+                        </button>
+                      }
                     </td>
                     <td>
                       @if (app.resumptionStatus === 'APPROVED' || app.approvalStatus === 'RESUMED') {
@@ -638,6 +689,13 @@
                         <span class="badge badge-danger">{{ &quot;Resumption Rejected&quot; | tr }}</span>
                       } @else {
                         <span class="text-muted">-</span>
+                      }
+                      @if (app.leaveAppId && canTrackOwnRequest(app) && (app.resumptionDate
+                        || app.approvalStatus === 'RESUMED' || (app.resumptionStatus && app.resumptionStatus !== 'NONE'))) {
+                        <button type="button" class="approval-track-button"
+                          (click)="showRequestApprovalChain(app, 'RESUMPTION')">
+                          <i class="pi pi-sitemap" aria-hidden="true"></i> {{ 'Track Resumption Approval' | tr }}
+                        </button>
                       }
                     </td>
                     <td>
@@ -908,7 +966,10 @@
                     @else if (step.status === 'PENDING') { {{ (nextRequestApprovalLevel() ? 'Current Approver' : 'Final Approver') | tr }} }
                     @else { {{ step.status | tr }} }
                   </span>
-                  @if (step.decidedAt) { <bdi class="request-decision-date">{{ step.decidedAt | ddmmyyyy }}</bdi> }
+                  @if (step.decidedAt) { <bdi class="request-decision-date">{{ step.decidedAt | date:'dd/MM/yyyy HH:mm' }}</bdi> }
+                  @if (step.comments) {
+                    <p class="request-approval-comment"><strong>{{ 'Approver Comment' | tr }}</strong><span dir="auto">{{ step.comments }}</span></p>
+                  }
                 </li>
               } @empty {
                 <li>{{ 'Shared approval inbox' | tr }}</li>
@@ -964,7 +1025,7 @@
         <div class="modal-body">
           <div class="form-group">
             <label>{{ &quot;Reason for Rejection *&quot; | tr }}</label>
-            <textarea [(ngModel)]="rejectComments" rows="3" [placeholder]="&quot;Provide reason for rejection...&quot; | tr" required></textarea>
+            <textarea [(ngModel)]="rejectComments" rows="3" maxlength="500" [placeholder]="&quot;Provide reason for rejection...&quot; | tr" required></textarea>
           </div>
         </div>
         <div class="modal-footer">

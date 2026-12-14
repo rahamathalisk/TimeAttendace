@@ -71,6 +71,8 @@ public class LeaveService {
     @Autowired
     private HolidayService holidays;
     @Autowired
+    private LeaveBalanceHistory balanceHistory;
+    @Autowired
     private LeaveRequestDetailsService requestDetails;
 
     @Autowired
@@ -438,6 +440,8 @@ public class LeaveService {
         BigDecimal totalDays = halfDay
                 ? new BigDecimal("0.50")
                 : BigDecimal.valueOf(chargeableDays);
+        long fridays = halfDay ? 0 : HolidayService.fridaysBetween(from, to);
+        BigDecimal reservedDays = totalDays.add(BigDecimal.valueOf(fridays));
 
         TAEmployee emp = employeeRepository.findByEmpNo(req.getEmpNo().trim())
                 .orElseThrow(() -> new RuntimeException("Employee not found: " + req.getEmpNo()));
@@ -492,16 +496,16 @@ public class LeaveService {
         if (FIXED_YEARLY_LEAVE_CODES.contains(leaveCode) && yearlyLimit != null && yearlyLimit.signum() > 0) {
             BigDecimal remaining = yearlyLimit.subtract(Objects.requireNonNullElse(balance.getUsedDays(), BigDecimal.ZERO))
                     .subtract(Objects.requireNonNullElse(balance.getPendingDays(), BigDecimal.ZERO));
-            if (remaining.compareTo(totalDays) < 0) {
+            if (remaining.compareTo(reservedDays) < 0) {
                 throw new IllegalArgumentException("Requested days exceed the annual limit for this leave type.");
             }
         } else if ("Y".equalsIgnoreCase(leaveType.getIsPaid())) {
-            if (balance.getBalanceDays().compareTo(totalDays) < 0) {
-                throw new RuntimeException("Insufficient leave balance. Remaining: " + balance.getBalanceDays() + ", Requested: " + totalDays);
+            if (balance.getBalanceDays().compareTo(reservedDays) < 0) {
+                throw new RuntimeException("Insufficient leave balance. Remaining: " + balance.getBalanceDays() + ", Requested: " + reservedDays);
             }
         } else if (leaveType.getMaxDaysPerYear() != null && leaveType.getMaxDaysPerYear().compareTo(BigDecimal.ZERO) > 0) {
-            if (balance.getBalanceDays().compareTo(totalDays) < 0) {
-                throw new RuntimeException("Requested days (" + totalDays + ") exceed available annual limit (" + balance.getBalanceDays() + ") for " + leaveType.getLeaveName() + ".");
+            if (balance.getBalanceDays().compareTo(reservedDays) < 0) {
+                throw new RuntimeException("Requested days (" + reservedDays + ") exceed available annual limit (" + balance.getBalanceDays() + ") for " + leaveType.getLeaveName() + ".");
             }
         }
 
@@ -532,10 +536,13 @@ public class LeaveService {
         workflow.start(savedApp, LeaveWorkflowService.Type.LEAVE);
 
         // Update pending balance
-        balance.setPendingDays(balance.getPendingDays().add(totalDays));
+        var before = LeaveBalanceHistory.snapshot(balance);
+        balance.setPendingDays(balance.getPendingDays().add(reservedDays));
         balance.setUpdBy(username);
         balance.setUpdDt(new Date());
         leaveBalanceRepository.save(balance);
+
+        balanceHistory.record(savedApp, "RESERVED", fridays, 0, before, balance, username);
 
         // Record initial action log
         TALeaveActionLog actionLog = new TALeaveActionLog();
@@ -564,16 +571,20 @@ public class LeaveService {
             throw new IllegalArgumentException("Only pending leave applications can be cancelled. Current status: " + app.getApprovalStatus());
         }
         workflow.cancelPending(leaveAppId, LeaveWorkflowService.Type.LEAVE);
+        long heldFridays = balanceHistory.heldFridays(leaveAppId);
+        BigDecimal reservedDays = app.getTotalDays().add(BigDecimal.valueOf(heldFridays));
 
         int leaveYear = HolidayService.calendarDate(app.getFromDate()).getYear();
         leaveBalanceRepository
                 .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(app.getEmpSeq(), app.getLeaveType().getLeaveTypeId(), leaveYear, "A")
                 .ifPresent(balance -> {
-                    BigDecimal pending = balance.getPendingDays().subtract(app.getTotalDays());
+                    var before = LeaveBalanceHistory.snapshot(balance);
+                    BigDecimal pending = balance.getPendingDays().subtract(reservedDays);
                     balance.setPendingDays(pending.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : pending);
                     balance.setUpdBy(user.getUsername());
                     balance.setUpdDt(new Date());
                     leaveBalanceRepository.save(balance);
+                    balanceHistory.record(app, "CANCELLED", heldFridays, 0, before, balance, user.getUsername());
                 });
 
         app.setApprovalStatus("CANCELLED");
@@ -603,8 +614,9 @@ public class LeaveService {
 
         String action = req.getActionType() != null ? req.getActionType().toUpperCase() : "";
         workflow.lockEmployee(app.getEmpSeq());
+        String comments = LeaveRequestDetailsService.limited(req.getComments(), 500);
         if (!workflow.decide(leaveAppId, LeaveWorkflowService.Type.LEAVE, approverId, action)) {
-            logWorkflowApproval(app, "STEP_APPROVE", approverId, approverName, req.getComments());
+            logWorkflowApproval(app, "STEP_APPROVE", approverId, approverName, comments);
             return enrichLeaveApplication(app);
         }
         int leaveYear = HolidayService.calendarDate(app.getFromDate()).getYear();
@@ -613,15 +625,19 @@ public class LeaveService {
                 .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(app.getEmpSeq(), app.getLeaveType().getLeaveTypeId(), leaveYear, "A")
                 .orElse(null);
 
+        long heldFridays = balanceHistory.heldFridays(leaveAppId);
+        BigDecimal reservedDays = app.getTotalDays().add(BigDecimal.valueOf(heldFridays));
+        var before = balance == null ? null : LeaveBalanceHistory.snapshot(balance);
+
         if ("APPROVE".equals(action)) {
             app.setApprovalStatus("APPROVED");
             if (balance != null) {
-                BigDecimal newPending = balance.getPendingDays().subtract(app.getTotalDays());
+                BigDecimal newPending = balance.getPendingDays().subtract(reservedDays);
                 if (newPending.compareTo(BigDecimal.ZERO) < 0) {
                     newPending = BigDecimal.ZERO;
                 }
                 balance.setPendingDays(newPending);
-                balance.setUsedDays(balance.getUsedDays().add(app.getTotalDays()));
+                balance.setUsedDays(balance.getUsedDays().add(reservedDays));
                 enforceKuwait90DayCapOnBalance(balance);
                 balance.setUpdBy(approverId);
                 balance.setUpdDt(new Date());
@@ -630,7 +646,7 @@ public class LeaveService {
         } else if ("REJECT".equals(action) || "CANCEL".equals(action)) {
             app.setApprovalStatus("CANCEL".equals(action) ? "CANCELLED" : "REJECTED");
             if (balance != null) {
-                BigDecimal newPending = balance.getPendingDays().subtract(app.getTotalDays());
+                BigDecimal newPending = balance.getPendingDays().subtract(reservedDays);
                 if (newPending.compareTo(BigDecimal.ZERO) < 0) {
                     newPending = BigDecimal.ZERO;
                 }
@@ -648,6 +664,10 @@ public class LeaveService {
         app.setUpdDt(new Date());
         TALeaveApply savedApp = leaveApplyRepository.save(app);
 
+        if (balance != null) {
+            balanceHistory.record(savedApp, savedApp.getApprovalStatus(), heldFridays, 0, before, balance, approverId);
+        }
+
         // Record audit action log
         TALeaveActionLog actionLog = new TALeaveActionLog();
         actionLog.setLeaveApply(savedApp);
@@ -655,7 +675,7 @@ public class LeaveService {
         actionLog.setActionBy(approverId);
         actionLog.setActionByName(approverName);
         actionLog.setActionDate(new Date());
-        actionLog.setComments(req.getComments() != null && !req.getComments().trim().isEmpty() ? req.getComments().trim() : action + " by " + approverName);
+        actionLog.setComments(comments);
         leaveActionLogRepository.save(actionLog);
 
         return enrichLeaveApplication(savedApp);
@@ -806,13 +826,16 @@ public class LeaveService {
             throw new IllegalArgumentException("Actual days cannot be negative.");
         }
         workflow.lockEmployee(app.getEmpSeq());
+        String comments = LeaveRequestDetailsService.limited(req.getRemarks(), 500);
         if (!workflow.decide(leaveAppId, LeaveWorkflowService.Type.RESUMPTION, approverId, action)) {
-            logWorkflowApproval(app, "RESUMPTION_STEP", approverId, approverName, req.getRemarks());
+            logWorkflowApproval(app, "RESUMPTION_STEP", approverId, approverName, comments);
             return enrichLeaveApplication(app);
         }
 
         if ("APPROVE".equals(action)) {
-            BigDecimal previouslyCharged = app.getActualDays() != null ? app.getActualDays() : app.getTotalDays();
+            long heldFridays = balanceHistory.heldFridays(leaveAppId);
+            BigDecimal previouslyCharged = app.getActualDays() != null ? app.getActualDays()
+                    : app.getTotalDays().add(BigDecimal.valueOf(heldFridays));
 
             app.setResumptionStatus("APPROVED");
             app.setApprovalStatus("RESUMED");
@@ -841,22 +864,27 @@ public class LeaveService {
 
             // Adjust usedDays if actualDays differs from previouslyCharged (early return refunds; late return deducts)
             BigDecimal delta = actualDays.subtract(previouslyCharged);
-            if (delta.compareTo(BigDecimal.ZERO) != 0) {
-                int leaveYear = HolidayService.calendarDate(app.getFromDate()).getYear();
+            int leaveYear = HolidayService.calendarDate(app.getFromDate()).getYear();
 
-                TALeaveBalance balance = leaveBalanceRepository
-                        .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(app.getEmpSeq(), app.getLeaveType().getLeaveTypeId(), leaveYear, "A")
-                        .orElse(null);
+            TALeaveBalance balance = leaveBalanceRepository
+                    .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(app.getEmpSeq(), app.getLeaveType().getLeaveTypeId(), leaveYear, "A")
+                    .orElse(null);
 
-                if (balance != null) {
-                    BigDecimal updatedUsed = balance.getUsedDays().add(delta);
-                    if (updatedUsed.compareTo(BigDecimal.ZERO) < 0) updatedUsed = BigDecimal.ZERO;
-                    balance.setUsedDays(updatedUsed);
-                    enforceKuwait90DayCapOnBalance(balance);
-                    balance.setUpdBy(approverId);
-                    balance.setUpdDt(new Date());
-                    leaveBalanceRepository.save(balance);
-                }
+            if (balance == null && heldFridays > 0) {
+                throw new IllegalStateException("The original leave balance was not found.");
+            }
+            if (balance != null) {
+                var beforeReturn = LeaveBalanceHistory.snapshot(balance);
+                BigDecimal updatedUsed = balance.getUsedDays().add(delta);
+                if (updatedUsed.compareTo(BigDecimal.ZERO) < 0) updatedUsed = BigDecimal.ZERO;
+                balance.setUsedDays(updatedUsed);
+                enforceKuwait90DayCapOnBalance(balance);
+                balance.setUpdBy(approverId);
+                balance.setUpdDt(new Date());
+                leaveBalanceRepository.save(balance);
+                long fridays = HolidayService.fridaysBetween(HolidayService.calendarDate(app.getFromDate()),
+                        HolidayService.calendarDate(app.getToDate()));
+                balanceHistory.record(app, "RESUMPTION_APPROVED", fridays, heldFridays, beforeReturn, balance, approverId);
             }
         } else {
             app.setResumptionStatus("REJECTED");
@@ -873,7 +901,7 @@ public class LeaveService {
         log.setActionBy(approverId);
         log.setActionByName(approverName);
         log.setActionDate(new Date());
-        log.setComments(action + " resumption by " + approverName + (req.getRemarks() != null ? " - " + req.getRemarks() : ""));
+        log.setComments(comments);
         leaveActionLogRepository.save(log);
 
         return enrichLeaveApplication(saved);
@@ -886,7 +914,7 @@ public class LeaveService {
         log.setActionBy(userId);
         log.setActionByName(name);
         log.setActionDate(new Date());
-        log.setComments(comments == null || comments.isBlank() ? "Approved and forwarded to the next level." : comments);
+        log.setComments(comments);
         leaveActionLogRepository.save(log);
     }
 

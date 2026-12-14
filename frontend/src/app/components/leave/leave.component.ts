@@ -20,6 +20,7 @@ import {
   LeaveRequestApprovalStep,
   LeaveBalance,
   LeaveBalanceRequest,
+  LeaveBalanceMovement,
   LeaveAccrualLog,
   LeaveAccrualSchedule,
   LeaveApply,
@@ -65,6 +66,9 @@ export class LeaveComponent implements OnInit {
     .sort((first, second) => first.leaveTypeId - second.leaveTypeId)[0]);
   private readonly leaveTypeCatalogLoaded = signal(false);
   private balanceRequest = 0;
+  private movementRequest = 0;
+  readonly balanceMovements = signal<LeaveBalanceMovement[]>([]);
+  readonly balanceMovementsState = signal<'loading' | 'ready' | 'error'>('loading');
   private applicationsRequest = 0;
   private employeeDetailsRequest = 0;
   private latestRequestDetails = 0;
@@ -213,7 +217,7 @@ export class LeaveComponent implements OnInit {
     const previousTab = this.activeTab();
     this.activeTab.set(tab);
     if (tab !== 'apply') this.showUpcomingLeave.set(false);
-    if (tab !== 'approve') this.requestApprovalChain.set(null);
+    if (tab !== previousTab) this.requestApprovalChain.set(null);
     this.errorMsg.clear();
     this.showMissingLeaveTypes();
     if (tab === 'approve' && this.authService.isAdmin()) {
@@ -360,8 +364,13 @@ export class LeaveComponent implements OnInit {
     });
   }
 
+  canTrackOwnRequest(app: LeaveApply): boolean {
+    return this.authService.isFullAdmin()
+      || app.empNo.toLowerCase() === this.authService.currentUser()?.empNo?.toLowerCase();
+  }
+
   showRequestApprovalChain(app: LeaveApply, type: LeaveApprovalWorkflow): void {
-    if (!this.authService.isAdmin() || !app.leaveAppId) return;
+    if (!app.leaveAppId || !(this.authService.isAdmin() || this.canTrackOwnRequest(app))) return;
     const request: RequestApprovalChain = { type, docNo: app.docNo ?? app.leaveAppId, steps: null };
     this.requestApprovalChain.set(request);
     this.apiService.getLeaveRequestApprovalChain(app.leaveAppId, type).subscribe({
@@ -416,6 +425,7 @@ export class LeaveComponent implements OnInit {
       }
     });
     this.loadAccrualLogs();
+    if (this.activeTab() === 'balance') this.loadBalanceMovements(empNo, year);
   }
 
   changeBalanceYear(event: Event): void {
@@ -433,6 +443,22 @@ export class LeaveComponent implements OnInit {
     this.apiService.getLeaveHolidayDates().subscribe({
       next: dates => this.holidayDates.set(new Set(dates)),
       error: () => this.errorMsg.show('Could not load the holiday calendar.')
+    });
+  }
+
+  private loadBalanceMovements(empNo: string, year: number): void {
+    const request = ++this.movementRequest;
+    this.balanceMovements.set([]);
+    this.balanceMovementsState.set('loading');
+    this.apiService.getLeaveBalanceHistory(empNo, year).subscribe({
+      next: movements => {
+        if (request !== this.movementRequest) return;
+        this.balanceMovements.set(movements);
+        this.balanceMovementsState.set('ready');
+      },
+      error: () => {
+        if (request === this.movementRequest) this.balanceMovementsState.set('error');
+      }
     });
   }
 
@@ -612,8 +638,9 @@ export class LeaveComponent implements OnInit {
   // --- 2. 1-CLICK APPROVE & BALANCE DEDUCTION ---
   async onApprove(appId: number, docNo?: number): Promise<void> {
     const label = docNo || appId;
-    if (!await this.dialogService.confirmChange('approve', this.language.message('Approve leave request #{0}?', label))) return;
-    this.apiService.approveLeave(appId, 'Approved by manager').subscribe({
+    const comment = await this.dialogService.confirmDecision('approve', this.language.message('Approve leave request #{0}?', label));
+    if (comment === null) return;
+    this.apiService.approveLeave(appId, comment).subscribe({
       next: app => {
         this.successToast.show(app.approvalStatus === 'PENDING'
           ? `Leave #${label} forwarded to the next approver.`
@@ -879,8 +906,9 @@ export class LeaveComponent implements OnInit {
 
   async onApproveResumption(appId: number, docNo?: number): Promise<void> {
     const label = docNo || appId;
-    if (!await this.dialogService.confirmChange('approve', this.language.message('Approve the return-to-duty request for leave #{0}?', label))) return;
-    this.apiService.approveResumption(appId, 'Resumption approved by supervisor').subscribe({
+    const comment = await this.dialogService.confirmDecision('approve', this.language.message('Approve the return-to-duty request for leave #{0}?', label));
+    if (comment === null) return;
+    this.apiService.approveResumption(appId, comment).subscribe({
       next: app => {
         this.successToast.show(app.resumptionStatus === 'PENDING'
           ? `Resumption for leave #${label} forwarded to the next approver.`
@@ -899,8 +927,9 @@ export class LeaveComponent implements OnInit {
 
   async onRejectResumption(appId: number, docNo?: number): Promise<void> {
     const label = docNo || appId;
-    if (!await this.dialogService.confirmChange('reject', this.language.message('Reject the return-to-duty request for leave #{0}?', label))) return;
-    this.apiService.rejectResumption(appId, 'Resumption rejected by supervisor').subscribe({
+    const comment = await this.dialogService.confirmDecision('reject', this.language.message('Reject the return-to-duty request for leave #{0}?', label));
+    if (comment === null) return;
+    this.apiService.rejectResumption(appId, comment).subscribe({
       next: () => {
         this.successToast.show(this.language.message("Resumption rejected for Leave #{0}.", label));
         this.errorMsg.clear();

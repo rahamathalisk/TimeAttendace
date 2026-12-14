@@ -25,6 +25,7 @@
             [(ngModel)]="userId"
             required
             autocomplete="username"
+            [placeholder]="'Enter your user ID' | tr"
           />
         </div>
       </div>
@@ -40,6 +41,7 @@
             [(ngModel)]="password"
             required
             autocomplete="current-password"
+            [placeholder]="'Enter your password' | tr"
           />
         </div>
       </div>

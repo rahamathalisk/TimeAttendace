@@ -18,6 +18,7 @@ import {
   ApplicationLeaveType,
   LeaveEmployeeDetails,
   LeaveRequestDetails,
+  LeaveBalanceMovement,
   LeaveApprovalWorkflow,
   LeaveRequestApprovalStep,
   LeaveBalance,
@@ -347,8 +348,7 @@ export class ApiService {
   }
 
   approveLeave(id: number, comments?: string): Observable<LeaveApply> {
-    const params = comments ? new HttpParams().set('comments', comments) : undefined;
-    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${id}/approve`, {}, { params });
+    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${id}/approve`, { comments });
   }
 
   cancelOwnLeave(id: number): Observable<LeaveApply> {
@@ -356,8 +356,7 @@ export class ApiService {
   }
 
   rejectLeave(id: number, comments: string): Observable<LeaveApply> {
-    const params = new HttpParams().set('comments', comments);
-    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${id}/reject`, {}, { params });
+    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/${id}/reject`, { comments });
   }
 
   getLeaveActionLogs(id: number): Observable<LeaveActionLog[]> {
@@ -384,6 +383,10 @@ export class ApiService {
   getLeaveAccrualLogs(empNo?: string): Observable<LeaveAccrualLog[]> {
     const params = empNo ? new HttpParams().set('empNo', empNo) : undefined;
     return this.http.get<LeaveAccrualLog[]>(`${this.baseUrl}/leave/accrual/logs`, { params });
+  }
+
+  getLeaveBalanceHistory(empNo: string, year: number): Observable<LeaveBalanceMovement[]> {
+    return this.http.get<LeaveBalanceMovement[]>(`${this.baseUrl}/leave/balance-history`, { params: { empNo, year } });
   }
 
   getPendingResumptions(): Observable<LeaveApply[]> {

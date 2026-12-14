@@ -11,6 +11,7 @@ import com.attendance.entity.TALeaveBalance;
 import com.attendance.entity.TALeaveType;
 import com.attendance.security.UserPrincipal;
 import com.attendance.service.LeaveService;
+import com.attendance.service.LeaveBalanceHistory;
 import com.attendance.service.LeaveRequestDetailsService;
 import com.attendance.service.LeaveWorkflowService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +40,8 @@ public class LeaveController {
     private LeaveRequestDetailsService requestDetails;
     @Autowired
     private LeaveWorkflowService workflow;
+    @Autowired
+    private LeaveBalanceHistory balanceHistory;
 
     private boolean isManagerOrAdmin(UserPrincipal userPrincipal) {
         if (userPrincipal == null) return false;
@@ -90,11 +93,8 @@ public class LeaveController {
     @GetMapping("/{leaveAppId}/approval-chain")
     public List<LeaveWorkflowService.RequestApprovalStep> requestApprovalChain(@PathVariable Integer leaveAppId,
             @RequestParam LeaveWorkflowService.Type type, @AuthenticationPrincipal UserPrincipal user) {
-        if (!isManagerOrAdmin(user)) {
-            throw new AccessDeniedException("Manager or administrator access is required.");
-        }
-        leaveService.getLeaveApplication(leaveAppId, user);
-        return workflow.getRequestApprovalChain(leaveAppId, type, user);
+        TALeaveApply app = leaveService.getLeaveApplication(leaveAppId, user);
+        return workflow.getRequestApprovalChain(app, type, user);
     }
 
     @GetMapping("/{leaveAppId}/attachment")
@@ -188,6 +188,13 @@ public class LeaveController {
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
         }
+    }
+
+    @GetMapping("/balance-history")
+    public List<LeaveBalanceHistory.Movement> balanceHistory(
+            @RequestParam(required = false) String empNo, @RequestParam int year,
+            @AuthenticationPrincipal UserPrincipal user) {
+        return balanceHistory.forEmployee(resolveEffectiveEmpNo(empNo, user), year);
     }
 
     // Get Kuwait Labour Law Accrual & >90 Days Excess Tracking Logs
@@ -373,6 +380,7 @@ public class LeaveController {
     public ResponseEntity<?> approveLeave(
             @PathVariable Integer leaveAppId,
             @RequestParam(required = false) String comments,
+            @RequestBody(required = false) LeaveActionRequest decision,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
         if (!isManagerOrAdmin(userPrincipal)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -381,7 +389,7 @@ public class LeaveController {
         try {
             LeaveActionRequest req = new LeaveActionRequest();
             req.setActionType("APPROVE");
-            req.setComments(comments != null ? comments : "Approved by Manager");
+            req.setComments(decision != null && decision.getComments() != null ? decision.getComments() : comments);
             String approverId = userPrincipal.getUsername();
             String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
             TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);
@@ -398,6 +406,7 @@ public class LeaveController {
     public ResponseEntity<?> rejectLeave(
             @PathVariable Integer leaveAppId,
             @RequestParam(required = false) String comments,
+            @RequestBody(required = false) LeaveActionRequest decision,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
         if (!isManagerOrAdmin(userPrincipal)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN)
@@ -406,7 +415,7 @@ public class LeaveController {
         try {
             LeaveActionRequest req = new LeaveActionRequest();
             req.setActionType("REJECT");
-            req.setComments(comments != null ? comments : "Rejected by Manager");
+            req.setComments(decision != null && decision.getComments() != null ? decision.getComments() : comments);
             String approverId = userPrincipal.getUsername();
             String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
             TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);

@@ -55,11 +55,17 @@ public class HolidayService {
     static LeaveDays countLeaveDays(LocalDate from, LocalDate through, Set<LocalDate> holidays) {
         if (through.isBefore(from)) return new LeaveDays(0, 0, 0);
         long days = ChronoUnit.DAYS.between(from, through) + 1;
-        int offsetToFriday = Math.floorMod(DayOfWeek.FRIDAY.getValue() - from.getDayOfWeek().getValue(), 7);
-        long fridays = (days + 6 - offsetToFriday) / 7;
+        long fridays = fridaysBetween(from, through);
         long otherHolidays = holidays.stream().filter(day -> day.getDayOfWeek() != DayOfWeek.FRIDAY
                 && !day.isBefore(from) && !day.isAfter(through)).count();
         return new LeaveDays(days, fridays, otherHolidays);
+    }
+
+    static long fridaysBetween(LocalDate from, LocalDate through) {
+        if (through.isBefore(from)) return 0;
+        long days = ChronoUnit.DAYS.between(from, through) + 1;
+        int offset = Math.floorMod(DayOfWeek.FRIDAY.getValue() - from.getDayOfWeek().getValue(), 7);
+        return (days + 6 - offset) / 7;
     }
 
     static LocalDate adjacentWorkingDay(LocalDate date, int direction, Set<LocalDate> holidays) {

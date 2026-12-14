@@ -1,4 +1,4 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, signal, WritableSignal } from '@angular/core';
 
 export type DialogVariant = 'danger' | 'warning' | 'primary' | 'success';
 
@@ -21,9 +21,11 @@ export interface DialogOptions {
   variant?: DialogVariant;
   icon?: string;
   isAlert?: boolean;
+  comment?: { value: WritableSignal<string>; required: boolean };
 }
 
-interface ActiveDialog extends Required<DialogOptions> {
+interface ActiveDialog extends Required<Omit<DialogOptions, 'comment'>> {
+  comment?: DialogOptions['comment'];
   resolve: (result: boolean) => void;
 }
 
@@ -60,6 +62,7 @@ export class DialogService {
         variant,
         icon: opts.icon || defaultIcon,
         isAlert: opts.isAlert ?? false,
+        comment: opts.comment,
         resolve
       });
     });
@@ -68,6 +71,13 @@ export class DialogService {
   confirmChange(action: ConfirmChange, message?: string): Promise<boolean> {
     const prompt = changePrompts[action];
     return this.confirm({ ...prompt, message: message ?? prompt.message });
+  }
+
+  async confirmDecision(action: 'approve' | 'reject', message: string): Promise<string | null> {
+    const value = signal('');
+    const confirmed = await this.confirm({ ...changePrompts[action], message,
+      comment: { value, required: action === 'reject' } });
+    return confirmed ? value().trim() : null;
   }
 
   alert(options: Omit<DialogOptions, 'cancelText' | 'isAlert'> | string): Promise<void> {
@@ -86,7 +96,7 @@ export class DialogService {
 
   accept(): void {
     const current = this.activeDialog();
-    if (current) {
+    if (current && (!current.comment?.required || current.comment.value().trim())) {
       this.activeDialog.set(null);
       current.resolve(true);
     }

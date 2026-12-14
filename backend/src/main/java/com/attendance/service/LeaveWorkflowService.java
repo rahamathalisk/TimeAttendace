@@ -23,7 +23,8 @@ public class LeaveWorkflowService {
     public record Approver(String userId, String empNo, String name) {}
     public record ApprovalLevel(int level, String empNo, String name, String nameAr, boolean available) {}
     public record RequestApprovalStep(int level, String empNo, String name, String nameAr,
-                                      String status, LocalDateTime decidedAt) {}
+                                      String status, LocalDateTime decidedAt, String comments) {}
+    private record DecisionLog(String userId, String name, String action, LocalDateTime date, String comments) {}
     private record AssignedApproval(String approverId, RequestApprovalStep step) {}
     private record Step(int number, String approver, String status) {}
     private record InboxStep(String approver, Integer number, int total) {}
@@ -68,7 +69,11 @@ public class LeaveWorkflowService {
                 row.getString("approver_name"), row.getString("ArEmpName"), row.getBoolean("available")), employeeId);
     }
 
-    public List<RequestApprovalStep> getRequestApprovalChain(int applicationId, Type type, UserPrincipal user) {
+    public List<RequestApprovalStep> getRequestApprovalChain(TALeaveApply app, Type type, UserPrincipal user) {
+        boolean owner = app.getEmpNo().equalsIgnoreCase(user.getEmpNo());
+        if (user.isEmployeeScoped() && !owner) {
+            throw new AccessDeniedException("Access denied to this approval chain.");
+        }
         List<AssignedApproval> steps = jdbc.query("""
                 SELECT w.STEP_NO, w.APPROVER_USER_ID, r.EMPNO, w.STEP_STATUS, w.DECIDED_AT,
                        COALESCE(NULLIF(e.EmpName, ''), NULLIF(r.NAME, ''), w.APPROVER_USER_ID) AS approver_name,
@@ -81,13 +86,55 @@ public class LeaveWorkflowService {
                 """, (row, index) -> new AssignedApproval(row.getString("APPROVER_USER_ID"),
                 new RequestApprovalStep(row.getInt("STEP_NO"), row.getString("EMPNO"),
                         row.getString("approver_name"), row.getString("ArEmpName"),
-                        row.getString("STEP_STATUS"), row.getObject("DECIDED_AT", LocalDateTime.class))),
-                applicationId, type.name());
-        if (!user.isAdminRole() && steps.stream().noneMatch(step -> step.approverId().equalsIgnoreCase(user.getUsername()))
-                && !steps.isEmpty()) {
+                        row.getString("STEP_STATUS"), row.getObject("DECIDED_AT", LocalDateTime.class), null)),
+                app.getLeaveAppId(), type.name());
+        if (!owner && !user.isAdminRole() && !steps.isEmpty()
+                && steps.stream().noneMatch(step -> step.approverId().equalsIgnoreCase(user.getUsername()))) {
             throw new AccessDeniedException("Access denied to this approval chain.");
         }
-        return steps.stream().map(AssignedApproval::step).toList();
+        String prefix = type == Type.RESUMPTION ? "RESUMPTION_" : "";
+        String approved = prefix + "APPROVE";
+        String rejected = prefix + "REJECT";
+        String intermediate = type == Type.RESUMPTION ? "RESUMPTION_STEP" : "STEP_APPROVE";
+        List<DecisionLog> logs = jdbc.query("""
+                SELECT ACTION_BY, ACTION_BY_NAME, ACTION_TYPE, ACTION_DATE, COMMENTS
+                FROM ta_leave_action_log
+                WHERE LEAVE_APP_ID = ? AND ACTION_TYPE IN (?, ?, ?)
+                ORDER BY ACTION_ID DESC
+                """, (row, index) -> new DecisionLog(row.getString(1), row.getString(2),
+                row.getString(3), row.getObject(4, LocalDateTime.class), row.getString(5)),
+                app.getLeaveAppId(), approved, rejected, intermediate);
+        if (steps.isEmpty()) {
+            String status = type == Type.RESUMPTION ? app.getResumptionStatus() : app.getApprovalStatus();
+            if (type == Type.LEAVE && "RESUMED".equals(status)) status = "APPROVED";
+            if (!"APPROVED".equals(status) && !"REJECTED".equals(status)) return List.of();
+            String decisionStatus = status;
+            String action = "APPROVED".equals(status) ? approved : rejected;
+            return logs.stream().filter(log -> action.equals(log.action())).findFirst()
+                    .map(log -> List.of(new RequestApprovalStep(1, null, log.name(), null,
+                            decisionStatus, log.date(), decisionComment(log)))).orElseGet(List::of);
+        }
+        return steps.stream().map(assigned -> {
+            RequestApprovalStep step = assigned.step();
+            String comments = logs.stream().filter(log -> assigned.approverId().equalsIgnoreCase(log.userId())
+                    && (("APPROVED".equals(step.status()) && (approved.equals(log.action()) || intermediate.equals(log.action())))
+                    || ("REJECTED".equals(step.status()) && rejected.equals(log.action()))))
+                    .findFirst().map(LeaveWorkflowService::decisionComment).orElse(null);
+            return new RequestApprovalStep(step.level(), step.empNo(), step.name(), step.nameAr(), step.status(),
+                    step.decidedAt(), comments);
+        }).toList();
+    }
+
+    private static String decisionComment(DecisionLog log) {
+        String text = log.comments();
+        if (text == null || text.isBlank()) return null;
+        String verb = log.action().endsWith("REJECT") ? "REJECT" : "APPROVE";
+        String legacyPrefix = verb + " resumption by " + log.name();
+        if (text.startsWith(legacyPrefix + " - ")) text = text.substring(legacyPrefix.length() + 3);
+        if (List.of("Approved by Manager", "Approved by manager", "Rejected by Manager",
+                "Resumption approved by supervisor", "Resumption rejected by supervisor",
+                "Approved and forwarded to the next level.", legacyPrefix, verb + " by " + log.name()).contains(text)) return null;
+        return text;
     }
 
     @Transactional

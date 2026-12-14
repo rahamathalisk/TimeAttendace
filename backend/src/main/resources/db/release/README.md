@@ -85,6 +85,14 @@ Apply [14-leave-request-form.sql](14-leave-request-form.sql) after migration 13.
 
 Annual Leave retains the existing accrual and available-balance calculation. The other active types use the configured yearly limits. Pending and approved Hajj requests count toward the once-in-service check. The request preview estimates the last working day and expected return using the attendance calendar and shows the current balance for the selected leave year.
 
+### Friday credits and request balance history
+
+Apply [15-leave-balance-movements.sql](15-leave-balance-movements.sql) before deploying. Grant the app account `SELECT` and `INSERT` on `ta_leave_balance_movement`. It creates an empty table and makes no changes to existing requests or balances.
+
+New full-day requests temporarily hold one day for each Friday between the leave dates, inclusive. The existing net requested day count continues to exclude Fridays and registered holidays. Leave approval moves held days from pending to used. Final resumption approval releases the Friday hold and applies any early- or late-return adjustment. A rejection or withdrawal of the leave releases its pending hold. Requests submitted before this migration keep their original Friday treatment. Their movement history starts with their first recorded balance action after deployment.
+
+Leave Tracking & Balances shows before and after values for request movements. Its accrual and setup log continues to show monthly accrual, initial setup and manual adjustments. Before an application rollback, reconcile outstanding Friday holds because earlier app versions do not read this movement table.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.

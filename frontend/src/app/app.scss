@@ -282,6 +282,13 @@
 }
 
 /* Global Custom Confirmation & Alert Dialog */
+.app-dialog-comment {
+  margin-block-start: 0.75rem;
+
+  label { display: block; margin-block-end: 0.3rem; font-weight: 600; }
+  textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+}
+
 .app-dialog-backdrop {
   position: fixed;
   inset: 0;

@@ -97,6 +97,13 @@
 
       <div class="app-dialog-body">
         <p class="app-dialog-message" id="app-dialog-message">{{ dlg.message | tr }}</p>
+        @if (dlg.comment; as comment) {
+          <div class="app-dialog-comment">
+            <label for="app-decision-comment">{{ (comment.required ? 'Approver Comment (required)' : 'Approver Comment (optional)') | tr }}</label>
+            <textarea id="app-decision-comment" rows="3" maxlength="500" dir="auto"
+              [required]="comment.required" [value]="comment.value()" (input)="comment.value.set($any($event.target).value)"></textarea>
+          </div>
+        }
       </div>
 
       <div class="app-dialog-footer">
@@ -109,6 +116,7 @@
           type="button"
           class="app-dialog-btn btn-confirm"
           [ngClass]="'btn-' + dlg.variant"
+          [disabled]="!!dlg.comment?.required && !dlg.comment?.value()?.trim()"
           (click)="dialogService.accept()"
         >
           @if (dlg.variant === 'danger' && !dlg.isAlert) {
