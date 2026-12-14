@@ -4,6 +4,10 @@ import java.math.BigDecimal;
 
 public class LeaveBalanceRequest {
 
+    private Long expectedVersion;
+    public Long getExpectedVersion() { return expectedVersion; }
+    public void setExpectedVersion(Long value) { expectedVersion = value; }
+
     private String empNo;
     private Integer leaveTypeId;
     private Integer leaveYear;

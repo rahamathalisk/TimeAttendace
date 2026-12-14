@@ -200,10 +200,11 @@ public class LeaveController {
     // Get Kuwait Labour Law Accrual & >90 Days Excess Tracking Logs
     @GetMapping("/accrual/logs")
     public List<TALeaveAccrualLog> getAccrualLogs(
+            @RequestParam(required = false) Integer year,
             @RequestParam(required = false) String empNo,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
         String targetEmp = resolveEffectiveEmpNo(empNo, userPrincipal);
-        return leaveService.getAccrualLogs(targetEmp);
+        return leaveService.getAccrualLogs(targetEmp, year);
     }
 
     // Apply for Leave
@@ -234,7 +235,7 @@ public class LeaveController {
         if (!isManagerOrAdmin(userPrincipal)) {
             return Collections.emptyList();
         }
-        return leaveService.getPendingApprovals(userPrincipal.getUsername());
+        return leaveService.getPendingApprovals(userPrincipal);
     }
 
     // Pending Resumptions Inbox (for Manager / Admin)
@@ -243,7 +244,7 @@ public class LeaveController {
         if (!isManagerOrAdmin(userPrincipal)) {
             return Collections.emptyList();
         }
-        return leaveService.getPendingResumptions(userPrincipal.getUsername());
+        return leaveService.getPendingResumptions(userPrincipal);
     }
 
     // Submit Leave Resumption
@@ -278,9 +279,7 @@ public class LeaveController {
                 req = new LeaveResumptionRequest();
             }
             req.setAction("APPROVE");
-            String approverId = userPrincipal.getUsername();
-            String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
-            TALeaveApply app = leaveService.processResumptionApproval(leaveAppId, req, approverId, approverName);
+            TALeaveApply app = leaveService.processResumptionApproval(leaveAppId, req, userPrincipal);
             return ResponseEntity.ok(app);
         } catch (AccessDeniedException ex) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
@@ -304,9 +303,7 @@ public class LeaveController {
                 req = new LeaveResumptionRequest();
             }
             req.setAction("REJECT");
-            String approverId = userPrincipal.getUsername();
-            String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
-            TALeaveApply app = leaveService.processResumptionApproval(leaveAppId, req, approverId, approverName);
+            TALeaveApply app = leaveService.processResumptionApproval(leaveAppId, req, userPrincipal);
             return ResponseEntity.ok(app);
         } catch (AccessDeniedException ex) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
@@ -390,9 +387,7 @@ public class LeaveController {
             LeaveActionRequest req = new LeaveActionRequest();
             req.setActionType("APPROVE");
             req.setComments(decision != null && decision.getComments() != null ? decision.getComments() : comments);
-            String approverId = userPrincipal.getUsername();
-            String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
-            TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);
+            TALeaveApply app = leaveService.processApproval(leaveAppId, req, userPrincipal);
             return ResponseEntity.ok(app);
         } catch (AccessDeniedException ex) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
@@ -416,9 +411,7 @@ public class LeaveController {
             LeaveActionRequest req = new LeaveActionRequest();
             req.setActionType("REJECT");
             req.setComments(decision != null && decision.getComments() != null ? decision.getComments() : comments);
-            String approverId = userPrincipal.getUsername();
-            String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
-            TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);
+            TALeaveApply app = leaveService.processApproval(leaveAppId, req, userPrincipal);
             return ResponseEntity.ok(app);
         } catch (AccessDeniedException ex) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));
@@ -438,9 +431,7 @@ public class LeaveController {
                     .body(Map.of("message", "Access denied: Manager or Admin role is required to process leave requests."));
         }
         try {
-            String approverId = userPrincipal.getUsername();
-            String approverName = userPrincipal.getName() != null ? userPrincipal.getName() : "System Admin";
-            TALeaveApply app = leaveService.processApproval(leaveAppId, req, approverId, approverName);
+            TALeaveApply app = leaveService.processApproval(leaveAppId, req, userPrincipal);
             return ResponseEntity.ok(app);
         } catch (AccessDeniedException ex) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("message", ex.getMessage()));

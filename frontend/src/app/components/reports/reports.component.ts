@@ -132,15 +132,19 @@ export class ReportsComponent implements OnInit {
 
   onDeptChange(): void {
     this.selectedLocCode = null;
+    this.onLocationChange();
+  }
+
+  onLocationChange(): void {
+    if (this.selectedEmpNo && !this.getFilteredEmployees().some(e => e.empNo === this.selectedEmpNo)) {
+      this.selectedEmpNo = '';
+    }
     this.runEnquiry();
   }
 
   onStaffLevelChange(level: string): void {
     this.selectedJrsrInd = level;
-    if (this.selectedEmpNo && !this.getFilteredEmployees().some(employee => employee.empNo === this.selectedEmpNo)) {
-      this.selectedEmpNo = '';
-    }
-    this.runEnquiry();
+    this.onLocationChange();
   }
 
   get reportType(): AttendanceReportType | null {

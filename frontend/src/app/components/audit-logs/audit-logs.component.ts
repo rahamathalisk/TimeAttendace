@@ -23,7 +23,7 @@ const ACTIONS: Record<string, string> = {
   CREATE: 'Created', UPDATE: 'Updated', DELETE: 'Deleted', RESET: 'Reset',
   PASSWORD_CHANGE: 'Password changed', PASSWORD_RESET: 'Password reset', PIN_VIEW: 'PIN viewed',
   STOP_PUNCHES: 'Mobile punches stopped', RESUME_PUNCHES: 'Mobile punches resumed',
-  SUBMIT: 'Submitted', APPROVE: 'Approved', REJECT: 'Rejected'
+  SUBMIT: 'Submitted', APPROVE: 'Approved', REJECT: 'Rejected', REVERSE: 'Reversed'
 };
 const FIELD_LABELS: Record<string, string> = {
   EMPNO: 'Employee number', EmpNo: 'Employee number', EmpName: 'Employee name',

@@ -32,10 +32,10 @@ public class LiveAttendanceReport {
     public enum Type { DETAIL, SHORTAGE }
 
     public record Employee(int id, String number, String name, String company, String department,
-                           String jobTitle, String grade, LocalDate joined, LocalDate terminated) {}
+                           String jobTitle, String grade, LocalDate joined, LocalDate terminated, Integer departmentId) {}
     public record Day(LocalDate date, String shift, String inTime, String outTime, String firstOut, String secondIn,
                       String secondOut, String inLocation, String outLocation, int scheduled, int attended,
-                      int late, int authorized, int shortage, String status, String outageCause, String remarks,
+                      int late, int authorized, int shortage, int graceWaived, String status, String outageCause, String remarks,
                       List<ApprovedCorrection> approvedCorrections) {}
     public record ApprovedCorrection(String direction, String time) {}
     public record Totals(int scheduled, int attended, int late, int authorized, int shortage) {}
@@ -43,17 +43,18 @@ public class LiveAttendanceReport {
     public record Report(Type type, LocalDate from, LocalDate to, List<EmployeeReport> employees, Totals totals) {}
 
     private record EmployeeDay(Integer employeeId, LocalDate date) {}
-    private record Punch(LocalDateTime time, int type, String location) {}
-    private record Interval(LocalDateTime from, LocalDateTime to) {}
-    private record Shift(LocalDate effective, LocalTime start, LocalTime end,
-                         LocalTime secondStart, LocalTime secondEnd, int grace) {}
-    private record Leave(LocalDate from, LocalDate to, String code, boolean halfDay) {}
-    private record PunchPair(Punch in, Punch out) {
-        Interval interval() {
-            return in != null && out != null && out.time().isAfter(in.time()) ? new Interval(in.time(), out.time()) : null;
+    record Punch(LocalDateTime time, int type, String location) {}
+    record Interval(LocalDateTime from, LocalDateTime to) {}
+    record Shift(LocalDate effective, LocalTime start, LocalTime end,
+                         LocalTime secondStart, LocalTime secondEnd, int grace, int graceOut) {
+        Interval first(LocalDate date) { return interval(date, start, end); }
+        Interval second(LocalDate date) {
+            if (start != null && secondStart != null && secondStart.isBefore(start)) date = date.plusDays(1);
+            return interval(date, secondStart, secondEnd);
         }
-        boolean incomplete() { return (in != null || out != null) && interval() == null; }
     }
+    record Leave(LocalDate from, LocalDate to, String code, boolean halfDay) {}
+    private record Work(Punch firstIn, Punch lastOut, List<Interval> intervals, boolean incomplete) {}
 
     private final NamedParameterJdbcTemplate jdbc;
     private final HolidayService holidays;
@@ -82,7 +83,7 @@ public class LiveAttendanceReport {
                 .addValue("grade", grade == null || grade.isBlank() || "A".equalsIgnoreCase(grade) ? null : grade);
         List<Employee> employees = jdbc.query("""
                 SELECT e.EmpSeq, e.EmpNo, e.EmpName, c.CompName, d.DeptName,
-                       COALESCE(p.LNG_DESC, e.DesigCode) AS JobTitle, e.JrsrInd, e.Doj, e.TerminateDate
+                       COALESCE(p.LNG_DESC, e.DesigCode) AS JobTitle, e.JrsrInd, e.Doj, e.TerminateDate, e.DeptCode
                 FROM ta_employee e
                 LEFT JOIN ta_company c ON c.CompCd = e.CompCode
                 LEFT JOIN ta_department d ON d.DeptCode = e.DeptCode
@@ -96,24 +97,28 @@ public class LiveAttendanceReport {
                 """, filters, (rs, index) -> new Employee(rs.getInt(1), rs.getString(2), rs.getString(3),
                 rs.getString(4), rs.getString(5), rs.getString(6),
                 "S".equalsIgnoreCase(rs.getString(7)) ? "Senior" : "J".equalsIgnoreCase(rs.getString(7)) ? "Junior" : "",
-                date(rs, 8), date(rs, 9)));
+                date(rs, 8), date(rs, 9), rs.getObject(10, Integer.class)));
         if (employees.isEmpty()) return new Report(type, from, to, List.of(), sum(List.of()));
         List<Integer> employeeIds = employees.stream().map(Employee::id).toList();
-        filters.addValue("ids", employeeIds);
+        filters.addValue("ids", employeeIds).addValue("punchEnd", to.plusDays(1));
 
         Map<Integer, List<Shift>> shifts = new HashMap<>();
         jdbc.query("""
                 SELECT EMPSEQ, EffectiveFrom, TIME(shift1from), TIME(shift1To), TIME(shift2from),
-                       TIME(shift2To), graceInTime, 1 AS current_shift, ShiftId, ShiftId AS revision_id
-                FROM ta_shift WHERE EMPSEQ IN (:ids) AND (EffectiveFrom IS NULL OR EffectiveFrom <= :to)
+                       TIME(shift2To), graceInTime, GraceOutTime, 1 AS current_shift, ShiftId, ShiftId AS revision_id
+                FROM ta_shift WHERE EMPSEQ IN (:ids) AND (EffectiveFrom IS NULL OR EffectiveFrom <= :punchEnd)
                 UNION ALL
                 SELECT EMPSEQ, EffectiveFrom, TIME(shift1from), TIME(shift1To), TIME(shift2from),
-                       TIME(shift2To), graceInTime, 0, ShiftId, LogID
-                FROM ta_shift_log WHERE EMPSEQ IN (:ids) AND (EffectiveFrom IS NULL OR EffectiveFrom <= :to)
+                       TIME(shift2To), graceInTime, GraceOutTime, 0, ShiftId, LogID
+                FROM ta_shift_log l WHERE EMPSEQ IN (:ids) AND (EffectiveFrom IS NULL OR EffectiveFrom <= :punchEnd)
+                  AND NOT EXISTS (SELECT 1 FROM ta_shift_log removed
+                    WHERE removed.ShiftId=l.ShiftId AND removed.EMPSEQ=l.EMPSEQ
+                    AND removed.Creprogid='SHIFT_REMOVED' AND l.EffectiveFrom > removed.EffectiveFrom
+                    AND removed.LogID > l.LogID)
                 ORDER BY EffectiveFrom DESC, current_shift DESC, ShiftId DESC, revision_id DESC
                 """, filters, rs -> {
             add(shifts, rs.getInt(1), new Shift(date(rs, 2), time(rs, 3), time(rs, 4),
-                    time(rs, 5), time(rs, 6), rs.getInt(7)));
+                    time(rs, 5), time(rs, 6), rs.getInt(7), rs.getInt(8)));
         });
 
         Map<EmployeeDay, List<Punch>> punches = new HashMap<>();
@@ -121,28 +126,31 @@ public class LiveAttendanceReport {
                 SELECT p.EMPSEQ, p.TRNT_DT, p.TRNT_TIME, p.TRNT_TYPE,
                        COALESCE(NULLIF(p.LOCATION_NAME, ''), NULLIF(p.GEO_LOCATION, ''), l.LocDesc, p.GEO_LOC_ADD)
                 FROM ta_time_attend_data p LEFT JOIN ta_location l ON l.LocCode = p.LOCATION
-                WHERE p.EMPSEQ IN (:ids) AND p.TRNT_DT BETWEEN :from AND :to
+                WHERE p.EMPSEQ IN (:ids) AND p.TRNT_DT BETWEEN :from AND :punchEnd
                   AND p.TRNT_TYPE IN (1, 2) AND (p.TASTATUS IS NULL OR p.TASTATUS <> 'D')
                 UNION ALL
                 SELECT e.EMPSEQ, e.TRNT_DT, e.TRNT_TIME, CAST(e.TRNT_TYPE AS UNSIGNED), e.WORK_LOCATION
                 FROM ta_time_attend_entry e WHERE e.EMPSEQ IN (:ids)
-                  AND e.TRNT_DT BETWEEN :from AND :to AND e.STATUS = 'A'
+                  AND e.TRNT_DT BETWEEN :from AND :punchEnd AND e.STATUS = 'A'
                   AND e.TRNT_TYPE IN ('1', '2') AND e.TRNT_TIME IS NOT NULL
                 """, filters, rs -> {
-            add(punches, key(rs), new Punch(rs.getObject(3, LocalDateTime.class), rs.getInt(4), rs.getString(5)));
+            LocalTime clock = time(rs, 3);
+            if (clock == null) return;
+            var stamp = date(rs, 2).atTime(clock);
+            add(punches, workDay(shifts, rs.getInt(1), stamp), new Punch(stamp, rs.getInt(4), rs.getString(5)));
         });
 
         Map<EmployeeDay, List<Interval>> adjustments = new HashMap<>();
         jdbc.query("""
                 SELECT EMPSEQ, TRNT_DT, COALESCE(WORK_START_TIME, TRNT_TIME),
                        COALESCE(WORK_END_TIME, TRNT_TIME_TO)
-                FROM ta_time_attend_entry WHERE EMPSEQ IN (:ids) AND TRNT_DT BETWEEN :from AND :to
+                FROM ta_time_attend_entry WHERE EMPSEQ IN (:ids) AND TRNT_DT BETWEEN :from AND :punchEnd
                   AND STATUS = 'A' AND TRNT_TYPE IN ('P', 'O', 'C')
                 """, filters, rs -> {
             LocalDateTime begin = rs.getObject(3, LocalDateTime.class);
             LocalDateTime finish = rs.getObject(4, LocalDateTime.class);
             if (begin != null && finish != null && finish.isAfter(begin)) {
-                add(adjustments, key(rs), new Interval(begin, finish));
+                add(adjustments, workDay(shifts, rs.getInt(1), begin), new Interval(begin, finish));
             }
         });
 
@@ -169,11 +177,12 @@ public class LiveAttendanceReport {
         jdbc.query("""
                 SELECT a.EMPSEQ, a.TRNT_DT, r.direction, TIME(a.TRNT_TIME)
                 FROM ta_punch_correction_request r JOIN ta_time_attend_entry a ON a.DOCNO = r.adjustment_doc_no
-                WHERE r.request_status = 'APPROVED' AND a.STATUS = 'A'
-                    AND a.EMPSEQ IN (:ids) AND a.TRNT_DT BETWEEN :from AND :to
+                WHERE r.request_status = 'APPROVED' AND r.reversed_at_utc IS NULL AND a.STATUS = 'A'
+                    AND a.EMPSEQ IN (:ids) AND a.TRNT_DT BETWEEN :from AND :punchEnd
                 ORDER BY a.TRNT_TIME, r.request_id
                 """, filters, rs -> {
-            add(corrections, key(rs), new ApprovedCorrection(rs.getString(3), CLOCK.format(time(rs, 4))));
+            var stamp = date(rs, 2).atTime(time(rs, 4));
+            add(corrections, workDay(shifts, rs.getInt(1), stamp), new ApprovedCorrection(rs.getString(3), CLOCK.format(stamp)));
         });
         Map<LocalDate, String> holidayNames = holidays.namesBetween(from, to);
         Map<EmployeeDay, AttendanceOutageService.Outage> outageDays = new HashMap<>();
@@ -207,21 +216,26 @@ public class LiveAttendanceReport {
         return leaves.stream().filter(l -> !day.isBefore(l.from()) && !day.isAfter(l.to())).findFirst().orElse(null);
     }
 
-    private static Day calculate(LocalDate date, LocalDateTime now, Shift shift, Leave leave, String holidayName,
+    static Day calculate(LocalDate date, LocalDateTime now, Shift shift, Leave leave, String holidayName,
                                  List<Punch> punches, List<Interval> adjustments, AttendanceOutageService.Outage outage,
                                  List<ApprovedCorrection> corrections) {
-        Interval morning = shift == null ? null : interval(date, shift.start(), shift.end());
-        Interval afternoon = shift == null ? null : interval(date, shift.secondStart(), shift.secondEnd());
-        LocalDateTime splitAt = afternoon == null ? null : afternoon.from();
-        PunchPair first = pair(punches, splitAt, false);
-        PunchPair second = splitAt == null ? new PunchPair(null, null) : pair(punches, splitAt, true);
-        List<Interval> worked = new ArrayList<>();
-        if (first.interval() != null) worked.add(first.interval());
-        if (second.interval() != null) worked.add(second.interval());
-        int attended = mergedMinutes(worked);
-        List<Interval> credited = new ArrayList<>(worked);
+        Interval morning = shift == null ? null : shift.first(date);
+        Interval afternoon = shift == null ? null : shift.second(date);
+        var ordered = orderedPunches(punches);
+        int boundary = splitIndex(ordered, morning, afternoon);
+        Work first = work(ordered.subList(0, boundary));
+        Work second = work(ordered.subList(boundary, ordered.size()));
+        List<Interval> credited = new ArrayList<>(first.intervals());
+        credited.addAll(second.intervals());
+        int attended = mergedMinutes(credited);
+        // Approved permission and outside duty may offset shortage even outside scheduled hours.
         credited.addAll(adjustments);
         int authorized = mergedMinutes(credited) - attended;
+        if (shift != null) {
+            applyGrace(credited, morning, first, shift.graceOut());
+            applyGrace(credited, afternoon, second, shift.graceOut());
+        }
+        int waived = mergedMinutes(credited) - attended - authorized;
 
         boolean holiday = holidayName != null || date.getDayOfWeek() == DayOfWeek.FRIDAY;
         boolean rest = date.getDayOfWeek() == DayOfWeek.SATURDAY;
@@ -229,16 +243,26 @@ public class LiveAttendanceReport {
         if (leave != null) authorized += leave.halfDay() ? scheduled / 2 : scheduled;
         Interval finalShift = afternoon == null ? morning : afternoon;
         boolean stillScheduled = date.isAfter(now.toLocalDate()) || (finalShift != null && finalShift.to().isAfter(now));
-        int shortage = stillScheduled || outage != null ? 0 : Math.max(0, scheduled - attended - authorized);
+        int deficit = stillScheduled || outage != null ? 0 : Math.max(0, scheduled - attended - authorized);
+        int graceWaived = Math.min(deficit, waived);
+        int shortage = deficit - graceWaived;
         int late = scheduled == 0 || shift == null || leave != null ? 0
-                : lateMinutes(morning, first.in(), shift.grace()) + lateMinutes(afternoon, second.in(), shift.grace());
+                : lateMinutes(morning, first.firstIn(), shift.grace()) + lateMinutes(afternoon, second.firstIn(), shift.grace());
         String status = outage != null ? "Attendance outage" : status(stillScheduled, holiday, holidayName, rest, leave, morning, afternoon,
                 first.incomplete() || second.incomplete(), punches.isEmpty(), attended, authorized, shortage);
-        Punch lastOut = second.out() == null ? first.out() : second.out();
-        Punch firstIn = first.in() == null ? second.in() : first.in();
-        return new Day(date, shiftLabel(morning, afternoon), clock(firstIn), clock(lastOut), clock(first.out()), clock(second.in()),
-                clock(second.out()), firstIn == null ? null : firstIn.location(), lastOut == null ? null : lastOut.location(),
-                scheduled, attended, late, authorized, shortage, status,
+        Punch lastOut = second.lastOut() == null ? first.lastOut() : second.lastOut();
+        Punch firstIn = first.firstIn() == null ? second.firstIn() : first.firstIn();
+        String firstOut = clock(first.lastOut());
+        String secondIn = clock(second.firstIn());
+        String secondOut = clock(second.lastOut());
+        if (afternoon == null && first.intervals().size() > 1) {
+            firstOut = CLOCK.format(first.intervals().get(0).to());
+            secondIn = CLOCK.format(first.intervals().get(1).from());
+            secondOut = clock(lastOut);
+        }
+        return new Day(date, shiftLabel(morning, afternoon), clock(firstIn), clock(lastOut), firstOut, secondIn,
+                secondOut, firstIn == null ? null : firstIn.location(), lastOut == null ? null : lastOut.location(),
+                scheduled, attended, late, authorized, shortage, graceWaived, status,
                 outage == null ? null : outage.cause().label(), outage == null ? null : outage.remarks(), List.copyOf(corrections));
     }
 
@@ -247,21 +271,93 @@ public class LiveAttendanceReport {
                                  int attended, int authorized, int shortage) {
         if (holiday) return holidayName == null ? "Weekly holiday" : "Holiday: " + holidayName;
         if (rest) return "Rest day";
-        if (stillScheduled) return "Scheduled";
         if (leave != null) return (leave.halfDay() ? "Half-day leave · " : "Leave · ") + leave.code();
+        if (stillScheduled) return "Scheduled";
         if (morning == null && afternoon == null) return "No shift";
         if (incomplete) return "Missing punch";
         if (noPunch && attended == 0 && authorized == 0) return "Absent";
         return shortage > 0 ? "Shortage" : "Complete";
     }
 
-    private static PunchPair pair(List<Punch> punches, LocalDateTime split, boolean second) {
-        Comparator<Punch> byTime = Comparator.comparing(Punch::time);
-        Punch in = punches.stream().filter(p -> p.type() == 1 && (split == null || second == !p.time().isBefore(split)))
-                .min(byTime).orElse(null);
-        Punch out = punches.stream().filter(p -> p.type() == 2 && (split == null || second == p.time().isAfter(split)))
-                .max(byTime).orElse(null);
-        return new PunchPair(in, out);
+    // Each punch belongs to exactly one shift date, even on the first/last day of an enquiry.
+    private static EmployeeDay workDay(Map<Integer, List<Shift>> shifts, int id, LocalDateTime time) {
+        LocalDate date = time.toLocalDate();
+        List<Shift> history = shifts.getOrDefault(id, List.of());
+        return new EmployeeDay(id, shiftDate(date, time, shiftOn(history, date.minusDays(1)), shiftOn(history, date)));
+    }
+
+    static LocalDate shiftDate(LocalDate date, LocalDateTime time, Shift previous, Shift current) {
+        if (previous == null) return date;
+        LocalDate yesterday = date.minusDays(1);
+        Interval last = previous.second(yesterday);
+        if (last == null) last = previous.first(yesterday);
+        if (last == null || !last.to().toLocalDate().equals(date)) return date;
+        LocalTime next = current != null && current.start() != null ? current.start() : previous.start();
+        LocalDateTime boundary = date.atTime(next);
+        if (boundary.isAfter(last.to())) boundary = midpoint(last.to(), boundary);
+        return !time.isAfter(last.to()) || time.isBefore(boundary) ? yesterday : date;
+    }
+
+    private static LocalDateTime midpoint(LocalDateTime from, LocalDateTime to) {
+        return from.plusSeconds(ChronoUnit.SECONDS.between(from, to) / 2);
+    }
+
+    private static List<Punch> orderedPunches(List<Punch> punches) {
+        if (punches.size() < 2) return punches;
+        // Manual adjustments can also be mirrored in the legacy punch table.
+        var ordered = new ArrayList<Punch>(punches.size());
+        for (Punch punch : punches.stream().sorted(Comparator.comparing(Punch::time)
+                .thenComparing(Comparator.comparingInt(Punch::type).reversed())).toList()) {
+            if (!ordered.isEmpty() && ordered.getLast().type() == punch.type()
+                    && ordered.getLast().time().equals(punch.time())) continue;
+            ordered.add(punch);
+        }
+        return ordered;
+    }
+
+    private static int splitIndex(List<Punch> punches, Interval morning, Interval afternoon) {
+        if (morning == null || afternoon == null) return punches.size();
+        var split = midpoint(morning.to(), afternoon.from());
+        for (int i = 0; i < punches.size(); i++) {
+            Punch punch = punches.get(i);
+            if (punch.time().isBefore(split) || (punch.time().equals(split) && punch.type() == 2)) continue;
+            // Keep an IN/OUT pair together when one end falls inside the gap. A pair spanning
+            // both shifts without either middle punch remains flagged for manual review.
+            if (i > 0 && punches.get(i - 1).type() == 1 && punch.type() == 2) {
+                if (!punches.get(i - 1).time().isBefore(morning.to())) return i - 1;
+                if (!punch.time().isAfter(afternoon.from())) return i + 1;
+            }
+            return i;
+        }
+        return punches.size();
+    }
+
+    private static Work work(List<Punch> punches) {
+        List<Interval> intervals = new ArrayList<>();
+        Punch first = null, last = null, open = null;
+        boolean incomplete = false;
+        for (Punch punch : punches) {
+            if (punch.type() == 1) {
+                if (first == null) first = punch;
+                if (open != null) incomplete = true;
+                open = punch;
+            } else {
+                last = punch;
+                if (open != null && punch.time().isAfter(open.time())) {
+                    intervals.add(new Interval(open.time(), punch.time()));
+                } else incomplete = true;
+                open = null;
+            }
+        }
+        return new Work(first, last, intervals, incomplete || open != null);
+    }
+
+    private static void applyGrace(List<Interval> credited, Interval shift, Work work, int grace) {
+        if (grace <= 0 || shift == null || work.incomplete() || work.intervals().isEmpty()) return;
+        LocalDateTime out = work.lastOut().time();
+        if (out.isAfter(shift.from()) && out.isBefore(shift.to()) && !out.isBefore(shift.to().minusMinutes(grace))) {
+            credited.add(new Interval(out, shift.to()));
+        }
     }
 
     private static Interval interval(LocalDate date, LocalTime start, LocalTime end) {
@@ -316,7 +412,6 @@ public class LiveAttendanceReport {
         return new Totals(scheduled, attended, late, authorized, shortage);
     }
 
-    private static EmployeeDay key(ResultSet rs) throws SQLException { return new EmployeeDay(rs.getInt(1), date(rs, 2)); }
     private static LocalDate date(ResultSet rs, int column) throws SQLException { return rs.getObject(column, LocalDate.class); }
     private static LocalTime time(ResultSet rs, int column) throws SQLException { return rs.getObject(column, LocalTime.class); }
     private static LocalDate asDay(Date date) {

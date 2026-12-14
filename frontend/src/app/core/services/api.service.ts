@@ -380,8 +380,8 @@ export class ApiService {
     return this.http.get<LeaveAccrualSchedule>(`${this.baseUrl}/leave/accrual/schedule`);
   }
 
-  getLeaveAccrualLogs(empNo?: string): Observable<LeaveAccrualLog[]> {
-    const params = empNo ? new HttpParams().set('empNo', empNo) : undefined;
+  getLeaveAccrualLogs(empNo: string, year: number): Observable<LeaveAccrualLog[]> {
+    const params = new HttpParams().set('empNo', empNo).set('year', year);
     return this.http.get<LeaveAccrualLog[]>(`${this.baseUrl}/leave/accrual/logs`, { params });
   }
 

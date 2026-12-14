@@ -282,7 +282,7 @@ public class ReportService {
                     12, true, new Color(10, 68, 81), Element.ALIGN_LEFT));
             document.add(heading);
             reportParagraph(document, employeeContext(employee), 9, false, ENGLISH);
-            boolean hasRemarks = group.days().stream().anyMatch(day -> day.outageCause() != null || !day.approvedCorrections().isEmpty());
+            boolean hasRemarks = group.days().stream().anyMatch(day -> day.graceWaived() > 0 || day.outageCause() != null || !day.approvedCorrections().isEmpty());
             boolean hasSplitShift = group.days().stream().anyMatch(day -> day.shift().contains(" / "));
             PdfPTable table = new PdfPTable(new float[]{2.2f, hasSplitShift ? 4.25f : 2.35f, 1.25f, 1.25f, 2.1f,
                     2.1f, 1.45f, 1.4f, 1.15f, 1.5f, 1.6f, hasRemarks ? 4.4f : 2.4f});
@@ -471,6 +471,9 @@ public class ReportService {
     private static String attendanceRemarks(LiveAttendanceReport.Day day, ReportLanguage lang) {
         List<String> remarks = new ArrayList<>();
         if (day.remarks() != null) remarks.add(printableValue(day.remarks()));
+        if (day.graceWaived() > 0) {
+            remarks.add(lang.label("OUT grace") + " " + LiveAttendanceReport.hours(day.graceWaived()));
+        }
         for (var correction : day.approvedCorrections()) {
             remarks.add(lang.label("IN".equals(correction.direction()) ? "Approved IN correction" : "Approved OUT correction")
                     + " " + correction.time());

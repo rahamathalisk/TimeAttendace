@@ -199,7 +199,7 @@
                   }
                 </ol>
               } @else {
-                <p class="text-muted">{{ 'Shared approval inbox' | tr }}</p>
+                <p class="text-muted">{{ 'Administrator approval inbox' | tr }}</p>
               }
             </section>
           }
@@ -311,18 +311,22 @@
             </div>
 
             <dl class="metric-row">
-              <div>
-                <dt>{{ &quot;Opening&quot; | tr }}</dt>
-                <dd>{{ (bal.openingBalance | number:'1.0-2') ?? '0' }}</dd>
-              </div>
+              @if (getLeaveCode(bal) === 'ANNUAL') {
+                <div>
+                  <dt>{{ &quot;Opening&quot; | tr }}</dt>
+                  <dd>{{ (bal.openingBalance | number:'1.0-2') ?? '0' }}</dd>
+                </div>
+              }
               <div>
                 <dt>{{ (getLeaveCode(bal) === 'ANNUAL' ? 'Annual target' : 'Entitled') | tr }}</dt>
                 <dd>{{ (bal.entitledDays | number:'1.0-2') ?? '0' }}</dd>
               </div>
-              <div>
-                <dt>{{ &quot;Accrued&quot; | tr }}</dt>
-                <dd>{{ (bal.accruedDays | number:'1.0-2') ?? '0' }}</dd>
-              </div>
+              @if (getLeaveCode(bal) === 'ANNUAL') {
+                <div>
+                  <dt>{{ &quot;Accrued&quot; | tr }}</dt>
+                  <dd>{{ (bal.accruedDays | number:'1.0-2') ?? '0' }}</dd>
+                </div>
+              }
               <div>
                 <dt>{{ &quot;Used&quot; | tr }}</dt>
                 <dd>{{ (bal.usedDays | number:'1.0-2') ?? '0' }}</dd>
@@ -402,7 +406,13 @@
           <span class="balance-record-count">{{ accrualLogs().length }} {{ &quot;records&quot; | tr }}</span>
         </div>
 
-        @if (accrualLogs().length) {
+        @if (accrualState() === 'error') {
+          <p class="balance-table-empty">{{ 'Could not load accrual history.' | tr }}
+            <button type="button" class="btn btn-secondary btn-sm" (click)="loadAccrualLogs()">{{ 'Retry' | tr }}</button>
+          </p>
+        } @else if (accrualState() === 'loading') {
+          <p class="balance-table-empty">{{ 'Loading…' | tr }}</p>
+        } @else if (accrualLogs().length) {
         <div class="card-body p-0">
           <div class="table-container balance-table-scroll" role="region" aria-labelledby="accrual-log-title" tabindex="0">
             <table class="table">
@@ -411,9 +421,10 @@
                   <th>{{ &quot;Date / Month&quot; | tr }}</th>
                   <th>{{ &quot;Employee&quot; | tr }}</th>
                   <th>{{ &quot;Action&quot; | tr }}</th>
-                  <th>{{ &quot;Days Added&quot; | tr }}</th>
+                  <th>{{ 'Days changed' | tr }}</th>
                   <th>{{ 'Credited (≤90d)' | tr }}</th>
                   <th>{{ 'Ignored (&gt;90d)' | tr }}</th>
+                  <th>{{ 'Balance before' | tr }}</th>
                   <th>{{ &quot;Balance After&quot; | tr }}</th>
                   <th>{{ &quot;Total Excess&quot; | tr }}</th>
                   <th>{{ &quot;Remarks&quot; | tr }}</th>
@@ -436,8 +447,8 @@
                           {{ log.accrualType | tr }}
                         </span>
                       </td>
-                      <td><strong>+{{ log.daysAdded }} {{ &quot;d&quot; | tr }}</strong></td>
-                      <td><span class="text-success font-semibold">{{ log.daysCredited }} {{ &quot;d&quot; | tr }}</span></td>
+                      <td><strong>{{ logChange(log) > 0 ? '+' : '' }}{{ logChange(log) }} {{ &quot;d&quot; | tr }}</strong></td>
+                      <td><span class="font-semibold">{{ log.accrualType === 'MONTHLY_ACCRUAL' ? log.daysCredited : logChange(log) }} {{ &quot;d&quot; | tr }}</span></td>
                       <td>
                         @if (log.daysIgnoredAbove90 > 0) {
                           <span class="badge badge-danger">{{ log.daysIgnoredAbove90 }} {{ &quot;d ignored&quot; | tr }}</span>
@@ -445,6 +456,7 @@
                           <span class="text-muted">{{ &quot;0 d&quot; | tr }}</span>
                         }
                       </td>
+                      <td>{{ log.balanceBefore }}</td>
                       <td><strong>{{ log.balanceAfter }} {{ &quot;d&quot; | tr }}</strong></td>
                       <td>
                         @if (log.totalExcessTracked > 0) {
@@ -725,7 +737,7 @@
                     </td>
                     <td>
                       @if (app.approvalStatus === 'APPROVED' && app.resumptionStatus !== 'APPROVED' && app.resumptionStatus !== 'PENDING') {
-                        <button class="btn btn-sm btn-primary" (click)="openResumptionModal(app)">
+                        <button class="btn btn-sm btn-primary" (click)="openResumptionModal(app)" [disabled]="app.fromDate.slice(0, 10) > kuwaitToday()">
                           <i class="pi pi-sign-in"></i> {{ &quot;Resume Duty&quot; | tr }}
                         </button>
                       } @else if (app.resumptionStatus === 'PENDING') {
@@ -768,14 +780,14 @@
 
             <div class="form-group">
               <label>{{ &quot;Leave Year *&quot; | tr }}</label>
-              <input type="number" [(ngModel)]="balanceForm.leaveYear" required />
+              <input type="number" [(ngModel)]="balanceForm.leaveYear" (ngModelChange)="reloadEditor()" required />
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
               <label>{{ &quot;Employee *&quot; | tr }}</label>
-              <select [(ngModel)]="balanceForm.empNo" required>
+              <select [(ngModel)]="balanceForm.empNo" (ngModelChange)="reloadEditor()" required>
                 @for (emp of employees(); track emp.empNo) {
                   <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
                 }
@@ -784,7 +796,7 @@
 
             <div class="form-group">
               <label>{{ &quot;Leave Type *&quot; | tr }}</label>
-              <select [(ngModel)]="balanceForm.leaveTypeId" required>
+              <select [(ngModel)]="balanceForm.leaveTypeId" (ngModelChange)="reloadEditor()" required>
                 @for (t of leaveTypes(); track t.leaveTypeId) {
                   <option [ngValue]="t.leaveTypeId">{{ (t.leaveName) | tr }} ({{ t.leaveCode }})</option>
                 }
@@ -795,24 +807,24 @@
           <div class="form-row">
             <div class="form-group">
               <label>{{ &quot;Initial / Opening Accumulated Days *&quot; | tr }}</label>
-              <input type="number" step="0.5" [(ngModel)]="balanceForm.openingBalance" required />
+              <input type="number" step="0.5" [(ngModel)]="balanceForm.openingBalance" [disabled]="!editorReady() || !isAnnualBalanceForm()" required />
             </div>
 
             <div class="form-group">
               <label>{{ (isAnnualBalanceForm() ? 'Annual target (reference only)' : 'Annual Entitled Days *') | tr }}</label>
-              <input type="number" step="0.5" [(ngModel)]="balanceForm.entitledDays" [required]="!isAnnualBalanceForm()" />
+              <input type="number" step="0.5" [(ngModel)]="balanceForm.entitledDays" [disabled]="true" [required]="!isAnnualBalanceForm()" />
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
               <label>{{ 'Accrued days' | tr }}</label>
-              <input type="number" step="0.5" [(ngModel)]="balanceForm.accruedDays" />
+              <input type="number" step="0.5" [(ngModel)]="balanceForm.accruedDays" [disabled]="!editorReady() || !isAnnualBalanceForm()" />
             </div>
 
             <div class="form-group">
               <label>{{ &quot;Used Days&quot; | tr }}</label>
-              <input type="number" step="0.5" [(ngModel)]="balanceForm.usedDays" />
+              <input type="number" step="0.5" [(ngModel)]="balanceForm.usedDays" [disabled]="!editorReady()" />
             </div>
           </div>
 
@@ -821,6 +833,13 @@
             <input type="text" [(ngModel)]="balanceForm.remarks" [placeholder]="&quot;e.g. Initial leave balance setup per Kuwait Labour Law...&quot; | tr" />
           </div>
 
+          @if (priorClosing() !== null && priorClosing() !== balanceForm.openingBalance) {
+            <p role="status">{{ 'Previous year closing balance' | tr }} <strong>{{ priorClosing() }}</strong>
+              <button type="button" class="btn btn-secondary btn-sm" (click)="balanceForm.openingBalance = priorClosing()!">
+                {{ 'Use as opening balance' | tr }}
+              </button>
+            </p>
+          }
           <!-- Live Kuwait Labour Law 90-Day Cap Preview -->
           <div style="margin-top: 0.75rem; padding: 0.75rem 1rem; border-radius: 8px; background: #f8fafc; border: 1px solid #cbd5e1; font-size: 0.85rem;">
             <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
@@ -828,7 +847,7 @@
               <strong>{{ getModalRawLeave() }} {{ &quot;Days&quot; | tr }}</strong>
             </div>
             <div style="display: flex; justify-content: space-between; margin-bottom: 4px; color: #15803d;">
-              <span>{{ &quot;Usable Balance Credited (Kuwait Law Max 90d Cap):&quot; | tr }}</span>
+              <span>{{ 'Available after pending leave' | tr }}</span>
               <strong>{{ getModalUsableLeave() }} {{ &quot;Days&quot; | tr }}</strong>
             </div>
             @if (getModalIgnoredAbove90() > 0) {
@@ -842,7 +861,7 @@
 
         <div class="modal-footer">
           <button class="btn btn-secondary" (click)="closeBalanceModal()">{{ &quot;Cancel&quot; | tr }}</button>
-          <button class="btn btn-primary" data-check-required (click)="saveBalance()" [disabled]="!leaveTypes().length">{{ &quot;Save Initial / Updated Leave&quot; | tr }}</button>
+          <button class="btn btn-primary" data-check-required (click)="saveBalance()" [disabled]="!editorReady()">{{ &quot;Save Initial / Updated Leave&quot; | tr }}</button>
         </div>
       </div>
     </div>
@@ -972,7 +991,7 @@
                   }
                 </li>
               } @empty {
-                <li>{{ 'Shared approval inbox' | tr }}</li>
+                <li>{{ 'Administrator approval inbox' | tr }}</li>
               }
             </ol>
           }
@@ -997,7 +1016,7 @@
 
           <div class="form-group">
             <label>{{ &quot;Actual Resumption / Return Date *&quot; | tr }}</label>
-            <input type="date" [(ngModel)]="resumptionDate" [min]="resumptionApp?.fromDate?.slice(0, 10) || ''" required />
+            <input type="date" [(ngModel)]="resumptionDate" [max]="kuwaitToday()" [min]="resumptionApp?.fromDate?.slice(0, 10) || ''" required />
           </div>
 
           <div class="form-group">

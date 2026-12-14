@@ -191,13 +191,21 @@ public class LeaveWorkflowService {
     }
 
     // The caller holds the application lock. True means the existing final-decision logic may run.
-    public boolean decide(int applicationId, Type type, String actingUser, String action) {
+    public boolean decide(TALeaveApply app, Type type, UserPrincipal reviewer, String action) {
+        int applicationId = app.getLeaveAppId();
+        String actingUser = reviewer.getUsername();
+        if (app.getEmpNo().equalsIgnoreCase(reviewer.getEmpNo())) {
+            throw new AccessDeniedException("You cannot review your own leave or resumption.");
+        }
         List<Step> steps = jdbc.query("""
                 SELECT STEP_NO, APPROVER_USER_ID, STEP_STATUS FROM ta_leave_workflow_step
                 WHERE LEAVE_APP_ID = ? AND WORKFLOW_TYPE = ? ORDER BY STEP_NO
                 """, (rs, row) -> new Step(rs.getInt(1), rs.getString(2), rs.getString(3)),
                 applicationId, type.name());
-        if (steps.isEmpty()) return true;
+        if (steps.isEmpty()) {
+            if (!reviewer.isAdminRole()) throw new AccessDeniedException("Unassigned requests require an administrator.");
+            return true;
+        }
         Step step = steps.stream().filter(s -> "PENDING".equals(s.status())).findFirst()
                 .orElseThrow(() -> new IllegalStateException("There is no pending approval level."));
         if (!step.approver().equalsIgnoreCase(actingUser)) {
@@ -234,7 +242,7 @@ public class LeaveWorkflowService {
                 """, applicationId, type.name());
     }
 
-    public List<TALeaveApply> assignedTo(List<TALeaveApply> pending, Type type, String userId) {
+    public List<TALeaveApply> assignedTo(List<TALeaveApply> pending, Type type, UserPrincipal reviewer) {
         if (pending.isEmpty()) return pending;
         Map<Integer, InboxStep> inbox = new HashMap<>();
         jdbc.query("""
@@ -246,8 +254,9 @@ public class LeaveWorkflowService {
         }, type.name());
         return pending.stream().filter(app -> {
             InboxStep step = inbox.get(app.getLeaveAppId());
-            if (step == null) return true;
-            if (!userId.equalsIgnoreCase(step.approver())) return false;
+            if (app.getEmpNo().equalsIgnoreCase(reviewer.getEmpNo())) return false;
+            if (step == null) return reviewer.isAdminRole();
+            if (!reviewer.getUsername().equalsIgnoreCase(step.approver())) return false;
             app.setWorkflowStep(step.number());
             app.setWorkflowStepCount(step.total());
             return true;

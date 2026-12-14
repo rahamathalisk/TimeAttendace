@@ -10,6 +10,7 @@ import java.util.Set;
 
 @Repository
 public interface TALeaveAccrualLogRepository extends JpaRepository<TALeaveAccrualLog, Integer> {
+    List<TALeaveAccrualLog> findByEmpNoAndLeaveYearOrderByCreDtDescAccrualIdDesc(String empNo, int year);
     List<TALeaveAccrualLog> findByEmpNoOrderByCreDtDesc(String empNo);
     List<TALeaveAccrualLog> findTop100ByOrderByCreDtDesc();
 

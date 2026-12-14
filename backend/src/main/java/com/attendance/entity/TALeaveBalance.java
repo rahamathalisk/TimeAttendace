@@ -51,6 +51,17 @@ public class TALeaveBalance implements Serializable {
     @Column(name = "LAST_ACCRUAL_MONTH", length = 7)
     private String lastAccrualMonth;
 
+    @Version
+    @Column(name = "ROW_VERSION", nullable = false)
+    private long version;
+
+    @Column(name = "AUTO_CARRY", nullable = false)
+    private boolean autoCarry;
+
+    public long getVersion() { return version; }
+    public boolean isAutoCarry() { return autoCarry; }
+    public void setAutoCarry(boolean autoCarry) { this.autoCarry = autoCarry; }
+
     @Column(name = "BALANCE_DAYS", insertable = false, updatable = false)
     private BigDecimal balanceDays;
 
@@ -201,6 +212,11 @@ public class TALeaveBalance implements Serializable {
         BigDecimal opening = openingBalance == null ? BigDecimal.ZERO : openingBalance;
         BigDecimal accrued = accruedDays == null ? BigDecimal.ZERO : accruedDays;
         BigDecimal used = usedDays == null ? BigDecimal.ZERO : usedDays;
+        // A fixed yearly allowance cannot accumulate unused days from prior years.
+        if (leaveType != null && !usesAnnualAccrual() && leaveType.getMaxDaysPerYear() != null
+                && leaveType.getMaxDaysPerYear().signum() > 0) {
+            return leaveType.getMaxDaysPerYear().subtract(used);
+        }
         BigDecimal entitlement = usesAnnualAccrual() || entitledDays == null ? BigDecimal.ZERO : entitledDays;
         return opening.add(accrued).add(entitlement).subtract(used);
     }

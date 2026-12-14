@@ -27,7 +27,7 @@ The source dump reports MySQL 8.0.43. The release was exercised against a local 
 
 Run [04-leave-approval-workflow.sql](04-leave-approval-workflow.sql) before deploying the app version with **Master Setup → Leave Approval Hierarchy**. Give the app account read and write access to the two new workflow tables. The migration creates empty tables and does not rewrite existing leave applications or balances.
 
-Administrators can assign ordered managers and administrators to each employee. Each leave or resumption submission records the hierarchy in effect at submission time. Only the current approver sees the routed request in their approval inbox and can approve or reject it. Leave balances change on final approval or rejection as before. Requests submitted without a configured hierarchy, including existing pending requests, use the shared approval inbox.
+Administrators can assign ordered managers and administrators to each employee. Each leave or resumption submission records the hierarchy in effect at submission time. Only the current approver sees the routed request in their approval inbox and can approve or reject it. Leave balances change on final approval or rejection as before. With migration 16 and the matching app, requests without steps, including older pending requests, go to independent administrators. An employee cannot decide their own leave or resumption. Configure an independent approver in advance for administrators who would otherwise have no reviewer.
 
 ### Holiday Master
 
@@ -55,7 +55,7 @@ Apply [10-leave-accrual-rate.sql](10-leave-accrual-rate.sql) before deploying th
 
 Annual Leave uses opening balance plus credited accrual, less used and pending days. The annual entitlement is displayed as a reference. Existing balance fields and accrual logs are preserved. Verify imported opening balances and any prior adjustments before enabling the schedule.
 
-Set `LEAVE_ACCRUAL_MONTHLY_CRON=0 15 0 1 * *` to post the current month on the first day at 00:15 Kuwait time. Leave the value unset to disable the schedule. An administrator can select a missed month under **Leave Tracking & Balances**. A late posting updates the selected year's record. If a later year's opening balance already exists, reconcile it separately when appropriate. Review opening balances before posting any month that may already be included.
+Set `LEAVE_ACCRUAL_MONTHLY_CRON=0 15 0 1 * *` to post the current month on the first day at 00:15 Kuwait time. Leave the value unset to disable the schedule. An administrator can select a missed month under **Leave Tracking & Balances**. A late posting updates the selected year's record. The app updates subsequent system-generated Annual Leave openings. Review imported or manually changed openings separately. Review opening balances before posting any month that may already be included.
 
 The admin page shows the next configured trigger and last completed automatic run. Saving a different rate affects future postings, including missed months first posted after the change. Previously posted months retain their original credit.
 
@@ -93,9 +93,19 @@ New full-day requests temporarily hold one day for each Friday between the leave
 
 Leave Tracking & Balances shows before and after values for request movements. Its accrual and setup log continues to show monthly accrual, initial setup and manual adjustments. Before an application rollback, reconcile outstanding Friday holds because earlier app versions do not read this movement table.
 
+### Balance integrity, shift history and punch reversals
+
+After migration 15, stop application writes and scheduled jobs, verify a restorable backup, and apply [16-balance-and-punch-integrity.sql](16-balance-and-punch-integrity.sql) with a migration account on the intended database. Allow time for the MySQL generated-column/index rebuild. Deploy the matching backend and frontend together. The runtime account needs read and write access to balances, correction requests, accrual logs and audit records, plus `SELECT` and `INSERT` on `ta_shift_log`. It does not need DDL access.
+
+- Confirm `AUTO_CARRY` and `ROW_VERSION` on `ta_leave_balance` and `reversed_at_utc` and the revised `active_request` expression on `ta_punch_correction_request`. Existing openings default to manual control. The migration does not rewrite employee amounts or infer historical corrections.
+- Run the [read-only review queries](../checks/16-review-existing-records.sql) to list opening differences, outstanding Friday holds and approved corrections with no active adjustment. An outstanding hold can be legitimate while a return is pending.
+- In **Leave Tracking & Balances**, compare the previous year's closing balance with the opening balance in the editor. For an existing difference, verify outstanding leave and Friday holds, select **Use as opening balance** only after review, add an audit note and confirm. New automatic annual openings follow changes in prior years until a manually set opening. Check the signed carry-forward log entry. Fixed annual allowances reset by year.
+- Check historical shifts before and after an effective date and a removal. Deleting an approved correction's adjustment records a reversal and allows a replacement. Review any missing adjustments from before migration separately.
+- Before rolling back the app, review post-cutover reversals, carry-forward adjustments and dated shift removals. Older versions cannot interpret those records reliably. Retain the backup and the audit trail.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.
-- Compare Detail and Shortage reports and exports for staging dates with known punches. Check split shifts, approved leave, corrections and shortages. Reports use Friday and Saturday as weekly days off and group punches by their recorded transaction date. Review site-specific holiday and overnight punch rules before relying on shortage totals for payroll.
+- Compare Detail and Shortage reports and exports for staging dates with known punches. Check split shifts, approved leave, corrections and shortages. Check Friday, Saturday, holidays and overnight shifts across month-end. Completed IN/OUT pairs exclude breaks. Approved permission or outside duty can offset shortage outside the shift. Overlapping time is counted once. IN grace affects the late indicator. An early OUT within grace reduces shortage without increasing attended hours.
 - If an external scheduler still calls a legacy attendance procedure, disable it at the scheduler before cutover if its summary writes are no longer required.
 - For an application rollback, redeploy the previous app and restore its attendance configuration. Leave the additive tables and columns in place to retain data collected after cutover. For a data rollback, use the verified backup with a plan to preserve post-cutover writes.

@@ -19,8 +19,8 @@
         <div class="routing">
           <i class="pi" [class.pi-sitemap]="levels().length > 0" [class.pi-inbox]="levels().length === 0" aria-hidden="true"></i>
           <div>
-            <strong>{{ (levels().length ? 'Sequential approval' : 'Shared approval inbox') | tr }}</strong>
-            <p>{{ (levels().length ? 'Each approver acts before the request moves to the next level.' : 'Requests go to the shared approval inbox.') | tr }}</p>
+            <strong>{{ (levels().length ? 'Sequential approval' : 'Administrator approval inbox') | tr }}</strong>
+            <p>{{ (levels().length ? 'Each approver acts before the request moves to the next level.' : 'Requests go to the administrator approval inbox.') | tr }}</p>
           </div>
         </div>
       }

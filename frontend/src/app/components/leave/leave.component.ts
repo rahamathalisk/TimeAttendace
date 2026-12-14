@@ -7,6 +7,7 @@ import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { forkJoin, of } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -75,6 +76,13 @@ export class LeaveComponent implements OnInit {
   private pendingEmployeeDetails = '';
   holidayDates = signal<ReadonlySet<string> | null>(null);
   balances = signal<LeaveBalance[]>([]);
+  private readonly previousBalances = signal<LeaveBalance[] | null>(null);
+  private logRequest = 0;
+  private editorRequest = 0;
+  editorReady = signal(false);
+  editorBalance = signal<LeaveBalance | null>(null);
+  priorClosing = signal<number | null>(null);
+  accrualState = signal<'loading' | 'ready' | 'error'>('loading');
   accrualLogs = signal<LeaveAccrualLog[]>([]);
   applications = signal<LeaveApply[]>([]);
   readonly showUpcomingLeave = signal(false);
@@ -93,7 +101,7 @@ export class LeaveComponent implements OnInit {
   // Apply Form Model
   selectedEmpNo = '';
   selectedLeaveTypeId: number | null = null;
-  selectedLeaveYear = new Date().getFullYear();
+  selectedLeaveYear = Number(this.currentAccrualMonth.slice(0, 4));
   fromDate = toLocalIso(new Date());
   toDate = toLocalIso(new Date());
   reason = '';
@@ -403,14 +411,21 @@ export class LeaveComponent implements OnInit {
     const request = ++this.balanceRequest;
     const empNo = this.getEffectiveEmpNo();
     const year = this.activeTab() === 'balance' ? this.selectedLeaveYear : Number(this.fromDate.slice(0, 4));
-    if (!year) {
-      this.balances.set([]);
+    this.balances.set([]);
+    this.previousBalances.set(null);
+    if (!year || !empNo) {
+      this.isLoading.set(false);
       return;
     }
-    this.apiService.getLeaveBalances(empNo, year).subscribe({
-      next: (bals) => {
+    this.isLoading.set(true);
+    forkJoin({
+      current: this.apiService.getLeaveBalances(empNo, year),
+      previous: this.activeTab() === 'apply' ? this.apiService.getLeaveBalances(empNo, year - 1) : of([])
+    }).subscribe({
+      next: ({ current, previous }) => {
         if (request !== this.balanceRequest) return;
-        this.balances.set(bals);
+        this.previousBalances.set(previous);
+        this.balances.set(current);
         this.isLoading.set(false);
         if (this.pendingOpenInitialModal) {
           this.pendingOpenInitialModal = false;
@@ -421,10 +436,11 @@ export class LeaveComponent implements OnInit {
         if (request !== this.balanceRequest) return;
         this.balances.set([]);
         this.isLoading.set(false);
+        this.errorMsg.show('Could not load the selected balance.');
         this.pendingOpenInitialModal = false;
       }
     });
-    this.loadAccrualLogs();
+    if (this.activeTab() === 'balance') this.loadAccrualLogs();
     if (this.activeTab() === 'balance') this.loadBalanceMovements(empNo, year);
   }
 
@@ -463,11 +479,24 @@ export class LeaveComponent implements OnInit {
   }
 
   loadAccrualLogs(): void {
-    const empNo = this.getEffectiveEmpNo();
-    this.apiService.getLeaveAccrualLogs(empNo).subscribe({
-      next: (logs) => this.accrualLogs.set(logs || []),
-      error: () => this.accrualLogs.set([])
+    const request = ++this.logRequest;
+    this.accrualLogs.set([]);
+    this.accrualState.set('loading');
+    this.apiService.getLeaveAccrualLogs(this.getEffectiveEmpNo(), this.selectedLeaveYear).subscribe({
+      next: logs => {
+        if (request !== this.logRequest) return;
+        this.accrualLogs.set(logs);
+        this.accrualState.set('ready');
+      },
+      error: () => {
+        if (request === this.logRequest) this.accrualState.set('error');
+      }
     });
+  }
+
+  logChange(log: LeaveAccrualLog): number {
+    return log.accrualType === 'MONTHLY_ACCRUAL' ? log.daysAdded :
+      Math.round((log.balanceAfter - log.balanceBefore) * 100) / 100;
   }
 
   loadApplications(): void {
@@ -527,8 +556,12 @@ export class LeaveComponent implements OnInit {
     const type = this.selectedType();
     if (!type) return null;
     const balance = this.selectedLeaveBalance();
-    if (type.leaveCode === 'ANNUAL') return balance?.balanceDays ?? 0;
-    return type.maxDaysPerYear - (balance?.usedDays ?? 0) - (balance?.pendingDays ?? 0);
+    if (balance) return balance.balanceDays;
+    const previous = this.previousBalances();
+    if (previous === null) return null;
+    if (type.leaveCode !== 'ANNUAL') return type.maxDaysPerYear;
+    const closing = previous.find(row => row.leaveTypeId === type.leaveTypeId)?.balanceDays ?? 0;
+    return Math.max(0, closing);
   }
 
   getLeaveName(bal: any): string {
@@ -722,25 +755,53 @@ export class LeaveComponent implements OnInit {
   // --- 3. INITIAL EMPLOYEE LEAVE SETUP / ADJUST LEAVE BALANCE & KUWAIT LABOUR LAW ---
   openBalanceModal(mode: 'INITIAL_SETUP' | 'MANUAL_ADJUST' = 'INITIAL_SETUP'): void {
     if (!this.authService.isFullAdmin()) return;
-    const currentEmp = this.selectedEmpNo || (this.employees()[0]?.empNo || '101');
-    const existingAnnual = this.balances().find(b => this.getLeaveCode(b) === 'ANNUAL');
     this.balanceForm = {
-      empNo: currentEmp,
-      leaveTypeId: existingAnnual?.leaveTypeId || (this.leaveTypes()[0]?.leaveTypeId || 1),
-      leaveYear: this.selectedLeaveYear,
-      openingBalance: existingAnnual ? existingAnnual.openingBalance : 0,
-      entitledDays: existingAnnual ? existingAnnual.entitledDays : 30,
-      accruedDays: existingAnnual ? existingAnnual.accruedDays : 0,
-      usedDays: existingAnnual ? existingAnnual.usedDays : 0,
-      setupType: mode,
-      remarks: mode === 'INITIAL_SETUP'
-        ? 'Initial employee leave balance setup in system'
-        : 'Manual leave balance adjustment'
+      empNo: this.getEffectiveEmpNo(),
+      leaveTypeId: this.annualLeaveType()?.leaveTypeId ?? this.leaveTypes()[0]?.leaveTypeId,
+      leaveYear: this.selectedLeaveYear, setupType: mode
     };
     this.showBalanceModal.set(true);
+    this.reloadEditor();
+  }
+
+  reloadEditor(): void {
+    const request = ++this.editorRequest;
+    const { empNo, leaveTypeId, leaveYear } = this.balanceForm;
+    const type = this.leaveTypes().find(t => t.leaveTypeId === leaveTypeId);
+    this.editorReady.set(false);
+    this.editorBalance.set(null);
+    this.priorClosing.set(null);
+    this.balanceForm = { empNo, leaveTypeId, leaveYear };
+    if (!empNo || !type || !Number.isInteger(leaveYear) || leaveYear < 1900 || leaveYear > 9999) return;
+    forkJoin({
+      current: this.apiService.getLeaveBalances(empNo, leaveYear),
+      previous: this.apiService.getLeaveBalances(empNo, leaveYear - 1)
+    }).subscribe({
+      next: ({ current, previous }) => {
+        if (request !== this.editorRequest) return;
+        const balance = current.find(row => row.leaveTypeId === leaveTypeId);
+        const prior = previous.find(row => row.leaveTypeId === leaveTypeId);
+        const opening = type.leaveCode === 'ANNUAL' && prior ? Math.max(0, prior.balanceDays) : null;
+        this.priorClosing.set(opening);
+        this.editorBalance.set(balance ?? null);
+        this.balanceForm = {
+          empNo, leaveTypeId, leaveYear, expectedVersion: balance?.version ?? -1,
+          openingBalance: balance?.openingBalance ?? opening ?? 0,
+          entitledDays: type.maxDaysPerYear,
+          accruedDays: balance?.accruedDays ?? 0, usedDays: balance?.usedDays ?? 0,
+          setupType: balance ? 'MANUAL_ADJUST' : 'INITIAL_SETUP', remarks: ''
+        };
+        this.editorReady.set(true);
+      },
+      error: () => {
+        if (request === this.editorRequest) this.errorMsg.show('Could not load the selected balance.');
+      }
+    });
   }
 
   closeBalanceModal(): void {
+    ++this.editorRequest;
+    this.editorReady.set(false);
     this.showBalanceModal.set(false);
   }
 
@@ -749,7 +810,7 @@ export class LeaveComponent implements OnInit {
     const ent = this.isAnnualBalanceForm() ? 0 : Number(this.balanceForm.entitledDays || 0);
     const acc = Number(this.balanceForm.accruedDays || 0);
     const used = Number(this.balanceForm.usedDays || 0);
-    return Math.round((open + ent + acc - used) * 100) / 100;
+    return Math.round(((this.isAnnualBalanceForm() ? open + acc : ent) - used) * 100) / 100;
   }
 
   isAnnualBalanceForm(): boolean {
@@ -759,10 +820,8 @@ export class LeaveComponent implements OnInit {
 
   getModalUsableLeave(): number {
     const raw = this.getModalRawLeave();
-    if (this.isAnnualBalanceForm()) {
-      return Math.min(90, Math.max(0, raw));
-    }
-    return Math.max(0, raw);
+    const pool = this.isAnnualBalanceForm() ? Math.min(90, raw) : raw;
+    return Math.round((pool - (this.editorBalance()?.pendingDays ?? 0)) * 100) / 100;
   }
 
   getModalIgnoredAbove90(): number {
@@ -774,23 +833,32 @@ export class LeaveComponent implements OnInit {
   }
 
   async saveBalance(): Promise<void> {
-    if (!this.authService.isFullAdmin() || !this.balanceForm.empNo || !this.balanceForm.leaveTypeId) return;
-
-    const targetEmp = this.balanceForm.empNo;
+    if (!this.authService.isFullAdmin() || !this.editorReady()) return;
+    const payload = { ...this.balanceForm };
+    const targetEmp = payload.empNo;
     const ignored = this.getModalIgnoredAbove90();
-    if (!await this.dialogService.confirmChange('update', this.language.message('Update the leave balance for employee #{0}?', targetEmp))) return;
-    this.apiService.saveLeaveBalance(this.balanceForm).subscribe({
+    const change = this.language.message('Employee #{0} · {1} · {2} · Available days {3} → {4}. Save?',
+      targetEmp, this.leaveTypes().find(t => t.leaveTypeId === payload.leaveTypeId)?.leaveName ?? '',
+      String(payload.leaveYear), String(this.editorBalance()?.balanceDays ?? '—'), String(this.getModalUsableLeave()));
+    const request = this.editorRequest;
+    if (!await this.dialogService.confirmChange('update', change) || request !== this.editorRequest) return;
+    this.editorReady.set(false);
+    this.apiService.saveLeaveBalance(payload).subscribe({
       next: () => {
-        this.closeBalanceModal();
         const capNote = ignored > 0
           ? ` (Capped at 90 days per Kuwait Labour Law; ${ignored} excess days ignored & tracked)`
           : '';
         this.successToast.show(`Initial / Updated leave balance saved for Employee #${targetEmp}!${capNote}`);
+        if (request !== this.editorRequest) return;
+        this.closeBalanceModal();
+        this.selectedEmpNo = targetEmp;
+        this.selectedLeaveYear = payload.leaveYear;
         this.errorMsg.clear();
         this.loadBalances();
-
+        this.loadApplications();
       },
       error: (err) => {
+        if (request === this.editorRequest) this.editorReady.set(true);
         this.errorMsg.show(err.error?.message || 'Failed to save leave balance.');
       }
     });
@@ -854,14 +922,14 @@ export class LeaveComponent implements OnInit {
   }
 
   // --- 4. LEAVE RESUMPTION & RESUMPTION APPROVAL ---
+  kuwaitToday(): string {
+    return this.kuwaitDate.format(new Date());
+  }
+
   openResumptionModal(app: LeaveApply): void {
+    if (app.fromDate.slice(0, 10) > this.kuwaitToday()) return;
     this.resumptionApp = app;
-    const todayIso = toLocalIso(new Date());
-    const start = app.fromDate.slice(0, 10);
-    const end = app.toDate.slice(0, 10);
-    const expected = app.isHalfDay === 'Y' && app.halfDayPeriod === 'AM'
-      ? end : this.nearestWorkingDay(end, 1);
-    this.resumptionDate = todayIso < start ? expected || start : todayIso;
+    this.resumptionDate = this.kuwaitToday();
     this.resumptionRemarks = 'Duty resumed on schedule';
     this.showResumptionModal.set(true);
   }
@@ -880,6 +948,10 @@ export class LeaveComponent implements OnInit {
       return;
     }
 
+    if (this.resumptionDate > this.kuwaitToday()) {
+      this.errorMsg.show('Resumption date cannot be in the future.');
+      return;
+    }
     const appId = this.resumptionApp.leaveAppId;
     const docLabel = this.resumptionApp.docNo || this.resumptionApp.leaveAppId;
 

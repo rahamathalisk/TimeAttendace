@@ -25,7 +25,7 @@ public class ManualAudit {
         EMPLOYEE("ta_employee", "EmpNo", "EmpSeq, EmpName, ArEmpName, CntryCd, CompCode, DeptCode, LocCode, DesigCode, Gender, JrsrInd, Nationality, Doj, Dob, Email, Mobile, Status, TerminateDate, SHA2(Photo, 256) AS PhotoChecksum"),
         SHIFT("ta_shift", "ShiftId", "EMPNO, EMPSEQ, DeptCode, location, ShiftGrp, EffectiveFrom, shift1from, shift1To, Shift2From, Shift2To, graceInTime, GraceOutTime, WorkHours"),
         HOLIDAY("ta_holiday", "holiday_date", "holiday_date, holiday_name, notes"),
-        LEAVE_BALANCE("ta_leave_balance", "BALANCE_ID", "EMPSEQ, EMPNO, LEAVE_TYPE_ID, LEAVE_YEAR, OPENING_BALANCE, ENTITLED_DAYS, ACCRUED_DAYS, USED_DAYS, PENDING_DAYS, EXCESS_DAYS"),
+        LEAVE_BALANCE("ta_leave_balance", "BALANCE_ID", "EMPSEQ, EMPNO, LEAVE_TYPE_ID, LEAVE_YEAR, OPENING_BALANCE, ENTITLED_DAYS, ACCRUED_DAYS, USED_DAYS, PENDING_DAYS, EXCESS_DAYS, AUTO_CARRY"),
         ATTENDANCE_ADJUSTMENT("ta_time_attend_entry", "DOCNO", "EMPNO, EMPSEQ, TRNT_TYPE, TRNT_DT, TRNT_TIME, TRNT_TIME_TO, WORK_LOCATION, REMARKS, STATUS"),
         MOBILE_REGISTRATION("ta_mob_reg", "EMPNO", "EMPNO, STATUS, AUTH_TYPE, VERSION");
 

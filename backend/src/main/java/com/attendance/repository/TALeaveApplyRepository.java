@@ -67,9 +67,17 @@ public interface TALeaveApplyRepository extends JpaRepository<TALeaveApply, Inte
             @Param("endDate") Date endDate
     );
 
-    @Query("SELECT a FROM TALeaveApply a WHERE " +
-           "a.empNo = :empNo AND a.status = 'A' AND a.approvalStatus IN ('PENDING', 'APPROVED', 'RESUMED') AND " +
-           "a.fromDate <= :toDate AND a.toDate >= :fromDate")
+    // Actual return ends a full-day absence on the preceding date, including early and late returns.
+    @Query("""
+        SELECT a FROM TALeaveApply a
+        WHERE a.empNo = :empNo AND a.status = 'A'
+        AND a.approvalStatus IN ('PENDING', 'APPROVED', 'RESUMED') AND a.fromDate <= :toDate
+        AND (CASE WHEN a.resumptionStatus = 'APPROVED' AND a.resumptionDate IS NOT NULL
+                  THEN CASE WHEN a.resumptionDate > :fromDate AND a.resumptionDate > a.fromDate
+                                  OR (a.isHalfDay = 'Y' AND a.resumptionDate = a.toDate AND a.toDate >= :fromDate)
+                            THEN 1 ELSE 0 END
+                  WHEN a.toDate >= :fromDate THEN 1 ELSE 0 END) = 1
+        """)
     List<TALeaveApply> findOverlappingActiveLeaves(
             @Param("empNo") String empNo,
             @Param("fromDate") Date fromDate,

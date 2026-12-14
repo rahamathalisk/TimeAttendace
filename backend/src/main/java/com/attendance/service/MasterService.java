@@ -12,6 +12,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.Duration;
 
 @Service
 @Transactional
@@ -518,6 +522,8 @@ public class MasterService {
         } else if (requestedShiftGrp != null && !requestedShiftGrp.equals(shiftOpt.get().getShiftGrp())) {
             TAShift existingShift = shiftOpt.get();
             var priorShift = audit.before(SHIFT, existingShift.getShiftId());
+            archiveShift(existingShift.getShiftId());
+            existingShift.setEffectiveFrom(java.sql.Date.valueOf(shiftToday()));
             existingShift.setShiftGrp(requestedShiftGrp);
             existingShift.setDeptCode(saved.getDeptCode() != null ? saved.getDeptCode() : existingShift.getDeptCode());
             existingShift.setLocation(saved.getLocCode() != null ? saved.getLocCode() : existingShift.getLocation());
@@ -652,20 +658,33 @@ public class MasterService {
             shiftRepository.findByEmpNo(shift.getEmpNo()).ifPresent(existing -> shift.setShiftId(existing.getShiftId()));
         }
 
+        if (priorShift == null && shift.getShiftId() != null) {
+            priorShift = audit.before(SHIFT, shift.getShiftId());
+            if (priorShift == null) throw new IllegalArgumentException("Shift no longer exists.");
+            archiveShift(shift.getShiftId());
+        }
+        LocalDate effective = shift.getEffectiveFrom() == null ? shiftToday()
+                : HolidayService.calendarDate(shift.getEffectiveFrom());
+        if (priorShift != null) {
+            LocalDate previous = jdbcTemplate.queryForObject(
+                    "SELECT EffectiveFrom FROM ta_shift WHERE ShiftId = ?", LocalDate.class, shift.getShiftId());
+            if (previous != null && effective.isBefore(previous)) {
+                throw new IllegalArgumentException("Effective date cannot precede the current shift.");
+            }
+        }
+        shift.setEffectiveFrom(java.sql.Date.valueOf(effective));
         if (shift.getCntryCd() == null) {
             shift.setCntryCd(1);
         }
 
-        Optional<TAEmployee> empOpt = employeeRepository.findByEmpNo(shift.getEmpNo());
-        if (empOpt.isPresent()) {
-            TAEmployee emp = empOpt.get();
-            if (shift.getEmpSeq() == null) shift.setEmpSeq(emp.getEmpSeq());
-            if (emp.getDeptCode() != null) shift.setDeptCode(emp.getDeptCode());
-            if (emp.getLocCode() != null) shift.setLocation(emp.getLocCode());
+        TAEmployee emp = employeeRepository.findByEmpNo(shift.getEmpNo())
+                .orElseThrow(() -> new IllegalArgumentException("Employee was not found."));
+        if (priorShift != null && !emp.getEmpNo().equalsIgnoreCase(String.valueOf(priorShift.get("EMPNO")))) {
+            throw new IllegalArgumentException("A shift cannot be transferred to another employee.");
         }
-        if (shift.getEmpSeq() == null) {
-            shift.setEmpSeq(1);
-        }
+        shift.setEmpSeq(emp.getEmpSeq());
+        if (emp.getDeptCode() != null) shift.setDeptCode(emp.getDeptCode());
+        if (emp.getLocCode() != null) shift.setLocation(emp.getLocCode());
         if (shift.getShiftCode1() == null) {
             shift.setShiftCode1(1);
         }
@@ -687,19 +706,19 @@ public class MasterService {
         }
 
         // Calculate total work hours
-        long totalMs = 0;
-        if (shift.getShift1From() != null && shift.getShift1To() != null && shift.getShift1To().after(shift.getShift1From())) {
-            totalMs += (shift.getShift1To().getTime() - shift.getShift1From().getTime());
+        if ((shift.getShift2From() == null) != (shift.getShift2To() == null)) {
+            throw new IllegalArgumentException("Enter both times for the second shift or leave both empty.");
         }
-        if (shift.getShift2From() != null && shift.getShift2To() != null && shift.getShift2To().after(shift.getShift2From())) {
-            totalMs += (shift.getShift2To().getTime() - shift.getShift2From().getTime());
+        long minutes = shiftMinutes(shift.getShift1FromStr(), shift.getShift1ToStr());
+        if (shift.getShift2From() != null) {
+            long startOffset = shiftMinutes(shift.getShift1FromStr(), shift.getShift2FromStr());
+            long secondMinutes = shiftMinutes(shift.getShift2FromStr(), shift.getShift2ToStr());
+            if (startOffset < minutes || startOffset + secondMinutes > 1440) {
+                throw new IllegalArgumentException("Shift times must not overlap.");
+            }
+            minutes += secondMinutes;
         }
-        if (totalMs > 0) {
-            BigDecimal hrs = BigDecimal.valueOf(totalMs / (1000.0 * 60.0 * 60.0)).setScale(2, RoundingMode.HALF_UP);
-            shift.setWorkHours(hrs);
-        } else if (shift.getWorkHours() == null) {
-            shift.setWorkHours(BigDecimal.valueOf(8));
-        }
+        shift.setWorkHours(BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
 
         if (shift.getGraceInTime() == null) {
             shift.setGraceInTime(60);
@@ -707,14 +726,14 @@ public class MasterService {
         if (shift.getGraceOutTime() == null) {
             shift.setGraceOutTime(60);
         }
+        if (shift.getGraceInTime() < 0 || shift.getGraceOutTime() < 0) {
+            throw new IllegalArgumentException("Grace periods cannot be negative.");
+        }
         if (shift.getCreBy() == null || shift.getCreBy().trim().isEmpty()) {
             shift.setCreBy("admin");
         }
         if (shift.getCreDate() == null) {
             shift.setCreDate(new Date());
-        }
-        if (shift.getEffectiveFrom() == null) {
-            shift.setEffectiveFrom(new Date());
         }
         shift.setUpdDate(new Date());
         shift.setUpdBy("admin");
@@ -722,25 +741,44 @@ public class MasterService {
         TAShift saved = shiftRepository.save(shift);
         audit.saved(SHIFT, before, saved.getShiftId());
 
-        // Save Audit Log in ta_shift_log (Legacy AttendanceMasterBean.saveShiftLog)
-        try {
-            jdbcTemplate.update(
-                "INSERT INTO ta_shift_log (ShiftId, CNTRYCD, DeptCode, LOCATION, EMPNO, EMPSEQ, ShiftCode1, shift1from, shift1To, ShiftCode2, shift2from, shift2To, graceInTime, GraceOutTime, CREBY, CREDATE, Creprogid, EffectiveFrom, ShiftGrp, WorkHours) " +
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                saved.getShiftId(), saved.getCntryCd(), saved.getDeptCode(), saved.getLocation(),
-                saved.getEmpNo(), saved.getEmpSeq(), saved.getShiftCode1(), saved.getShift1From(), saved.getShift1To(),
-                saved.getShiftCode2(), saved.getShift2From(), saved.getShift2To(), saved.getGraceInTime(), saved.getGraceOutTime(),
-                saved.getCreBy(), new Date(), "SHIFTMASTER", saved.getEffectiveFrom(), saved.getShiftGrp(),
-                saved.getWorkHours() != null ? saved.getWorkHours().intValue() : 8
-            );
-        } catch (Exception ignored) {}
-
+        archiveShift(saved.getShiftId());
         enrichShifts(Collections.singletonList(saved));
         return saved;
     }
 
+    private static LocalDate shiftToday() {
+        return LocalDate.now(ZoneId.of("Asia/Kuwait"));
+    }
+
+    private static long shiftMinutes(String start, String end) {
+        long minutes = Duration.between(LocalTime.parse(start), LocalTime.parse(end)).toMinutes();
+        if (minutes == 0) throw new IllegalArgumentException("Shift start and end must differ.");
+        return minutes < 0 ? minutes + 1440 : minutes;
+    }
+
+    // Preserve legacy assignments too, including those without an initial log row.
+    private void archiveShift(Integer id) {
+        jdbcTemplate.update("""
+                INSERT INTO ta_shift_log (ShiftId, CNTRYCD, DeptCode, LOCATION, EMPNO, EMPSEQ, ShiftCode1,
+                  shift1from, shift1To, ShiftCode2, shift2from, shift2To, graceInTime, GraceOutTime,
+                  CREBY, CREDATE, Creprogid, EffectiveFrom, ShiftGrp, WorkHours)
+                SELECT ShiftId, CNTRYCD, DeptCode, LOCATION, EMPNO, EMPSEQ, ShiftCode1, shift1from,
+                  shift1To, ShiftCode2, shift2from, shift2To, graceInTime, GraceOutTime, CREBY,
+                  CURRENT_TIMESTAMP, 'SHIFTMASTER', EffectiveFrom, ShiftGrp, TRUNCATE(WorkHours, 0)
+                FROM ta_shift WHERE ShiftId = ?
+                """, id);
+    }
+
     public void deleteShift(Integer shiftId) {
         var before = audit.before(SHIFT, shiftId);
+        if (before == null) return;
+        archiveShift(shiftId);
+        // A dated removal prevents the last historical revision from becoming current again.
+        jdbcTemplate.update("""
+                INSERT INTO ta_shift_log (ShiftId, CNTRYCD, EMPNO, EMPSEQ, CreDate, Creprogid, EffectiveFrom)
+                SELECT ShiftId, CNTRYCD, EMPNO, EMPSEQ, CURRENT_TIMESTAMP, 'SHIFT_REMOVED', ?
+                FROM ta_shift WHERE ShiftId = ?
+                """, shiftToday(), shiftId);
         shiftRepository.deleteById(shiftId);
         shiftRepository.flush();
         audit.deleted(SHIFT, before, shiftId);

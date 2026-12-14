@@ -51,7 +51,7 @@ public class AttendanceService {
     private TAAppRegRepository appRegRepository;
 
     @Autowired
-    private TALeaveApplyRepository leaveApplyRepository;
+    private LiveAttendanceReport liveReport;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -227,6 +227,17 @@ public class AttendanceService {
                             .ifPresent(attendDataRepository::delete);
                 }
             }
+            List<Long> linked = jdbcTemplate.queryForList("""
+                    SELECT request_id FROM ta_punch_correction_request WHERE adjustment_doc_no = ?
+                    AND request_status = 'APPROVED' AND reversed_at_utc IS NULL FOR UPDATE
+                    """, Long.class, docNo);
+            for (Long id : linked) {
+                jdbcTemplate.update("UPDATE ta_punch_correction_request SET reversed_at_utc = UTC_TIMESTAMP(6) WHERE request_id = ?", id);
+                audit.record("PUNCH_CORRECTION_REQUEST", id.toString(), "REVERSE",
+                        Map.of("employeeNumber", e.getEmpNo(), "status", "APPROVED", "adjustmentDocNo", docNo),
+                        Map.of("employeeNumber", e.getEmpNo(), "status", "REVERSED", "adjustmentDocNo", docNo),
+                        "Approved attendance adjustment removed");
+            }
             attendEntryRepository.deleteById(docNo);
             audit.deleted(ManualAudit.RecordType.ATTENDANCE_ADJUSTMENT, before, docNo);
         }
@@ -272,106 +283,29 @@ public class AttendanceService {
 
     // Department-wise Attendance Live Status
     public List<DepartmentAttendanceStatusDto> getDepartmentAttendanceMetrics(Date date) {
-        List<TADepartment> depts = departmentRepository.findByStatus("A");
-        List<TATimeAttendSummry> summaries = attendSummryRepository.findByTrntDate(date);
-        List<TALeaveApply> activeLeaves = leaveApplyRepository.findAllApprovedLeavesForPeriod(date, date);
-
-        // Also check raw biometric/manual punches and manual entries for the target date
-        List<TATimeAttendData> rawPunches = attendDataRepository.searchPunchedDetails(null, null, null, date, date, null);
-        Set<String> punchedTodayEmpNos = new HashSet<>();
-        for (TATimeAttendData p : rawPunches) {
-            if (p.getEmpNo() != null) punchedTodayEmpNos.add(p.getEmpNo());
+        var departments = departmentRepository.findByStatus("A");
+        var report = liveReport.generate(LiveAttendanceReport.Type.DETAIL, null, null, null, null, date, date);
+        Map<Integer, DepartmentAttendanceStatusDto> totals = new LinkedHashMap<>();
+        for (var dept : departments) {
+            totals.put(dept.getDeptCode(), new DepartmentAttendanceStatusDto(
+                    dept.getDeptCode(), dept.getDeptName(), 0, 0, 0, 0, 0));
         }
-
-        List<TATimeAttendEntry> manualEntries = attendEntryRepository.searchEntries(null, null, date, date);
-        Set<String> manualDutyEmpNos = new HashSet<>();
-        for (TATimeAttendEntry e : manualEntries) {
-            if (e.getEmpNo() != null) {
-                if ("1".equals(e.getTransactionType()) || "2".equals(e.getTransactionType())) {
-                    punchedTodayEmpNos.add(e.getEmpNo());
-                } else if ("C".equalsIgnoreCase(e.getTransactionType()) || "O".equalsIgnoreCase(e.getTransactionType())) {
-                    manualDutyEmpNos.add(e.getEmpNo());
-                }
+        for (var group : report.employees()) {
+            var total = totals.get(group.employee().departmentId());
+            if (total == null) continue;
+            total.setTotalEmployees(total.getTotalEmployees() + 1);
+            var day = group.days().get(0);
+            if (!day.inTime().isBlank() || !day.outTime().isBlank()) {
+                total.setPresentCount(total.getPresentCount() + 1);
+            } else if (day.status().startsWith("Leave ·") || day.status().startsWith("Half-day leave")) {
+                total.setOnLeaveCount(total.getOnLeaveCount() + 1);
+            } else if ("Absent".equals(day.status())) {
+                total.setAbsentCount(total.getAbsentCount() + 1);
+            } else if (day.authorized() > 0) {
+                total.setOutDutyCount(total.getOutDutyCount() + 1);
             }
         }
-
-        Set<String> onLeaveEmpNos = new HashSet<>();
-        for (TALeaveApply lv : activeLeaves) {
-            if (lv.getEmpNo() != null) {
-                if ("APPROVED".equalsIgnoreCase(lv.getResumptionStatus())
-                        && lv.getResumptionDate() != null
-                        && !date.before(lv.getResumptionDate())) {
-                    continue;
-                }
-                onLeaveEmpNos.add(lv.getEmpNo());
-            }
-        }
-
-        Map<Integer, List<TATimeAttendSummry>> summaryByDept = new HashMap<>();
-
-        for (TATimeAttendSummry s : summaries) {
-            Optional<TAEmployee> empOpt = employeeRepository.findByEmpNo(s.getEmpNo());
-            if (empOpt.isPresent() && empOpt.get().getDeptCode() != null) {
-                summaryByDept.computeIfAbsent(empOpt.get().getDeptCode(), k -> new ArrayList<>()).add(s);
-            }
-        }
-
-        List<DepartmentAttendanceStatusDto> results = new ArrayList<>();
-
-        for (TADepartment d : depts) {
-            List<TAEmployee> deptEmployees = employeeRepository.findByDeptCodeAndStatus(d.getDeptCode(), "A");
-            long total = deptEmployees.size();
-
-            List<TATimeAttendSummry> deptSummaries = summaryByDept.getOrDefault(d.getDeptCode(), Collections.emptyList());
-            Set<String> countedEmps = new HashSet<>();
-
-            long present = 0;
-            long onLeave = 0;
-            long outDuty = 0;
-
-            for (TATimeAttendSummry s : deptSummaries) {
-                if (s.getEmpNo() == null) continue;
-                if (s.getTime01InTime() != null || s.getTime02InTime() != null || punchedTodayEmpNos.contains(s.getEmpNo())) {
-                    present++;
-                    countedEmps.add(s.getEmpNo());
-                } else if (s.getLeaveCode() != null || onLeaveEmpNos.contains(s.getEmpNo())) {
-                    onLeave++;
-                    countedEmps.add(s.getEmpNo());
-                } else if ((s.getOutDutyHours() != null && s.getOutDutyHours() > 0) || manualDutyEmpNos.contains(s.getEmpNo())) {
-                    outDuty++;
-                    countedEmps.add(s.getEmpNo());
-                }
-            }
-
-            for (TAEmployee emp : deptEmployees) {
-                String eNo = emp.getEmpNo();
-                if (eNo == null || countedEmps.contains(eNo)) continue;
-                if (punchedTodayEmpNos.contains(eNo)) {
-                    present++;
-                    countedEmps.add(eNo);
-                } else if (onLeaveEmpNos.contains(eNo)) {
-                    onLeave++;
-                    countedEmps.add(eNo);
-                } else if (manualDutyEmpNos.contains(eNo)) {
-                    outDuty++;
-                    countedEmps.add(eNo);
-                }
-            }
-
-            long absent = Math.max(0, total - (present + onLeave + outDuty));
-
-            results.add(new DepartmentAttendanceStatusDto(
-                    d.getDeptCode(),
-                    d.getDeptName(),
-                    total,
-                    present,
-                    absent,
-                    onLeave,
-                    outDuty
-            ));
-        }
-
-        return results;
+        return new ArrayList<>(totals.values());
     }
 
     // User Mobile Registration Reset / Deletion (Legacy user-deletion.xhtml + MobilePunchRegistrationLog)

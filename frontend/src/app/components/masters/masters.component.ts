@@ -292,6 +292,10 @@ export class MastersComponent implements OnInit {
     this.newEmp.photoBase64 = '';
   }
 
+  private shiftToday(): string {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kuwait' }).format(new Date());
+  }
+
   onShiftEmpChanged(): void {
     const emp = this.employees().find(e => e.empNo === this.newShift.empNo);
     if (emp) {
@@ -364,6 +368,7 @@ export class MastersComponent implements OnInit {
       const firstEmp = this.employees()[0];
       const defaultGrp = this.shiftGroups()[0];
       this.newShift = {
+        effectiveFrom: this.shiftToday(),
         empNo: firstEmp?.empNo || '101',
         deptCode: firstEmp?.deptCode || this.departments()[0]?.deptCode || 1,
         location: firstEmp?.locCode || this.locations()[0]?.locCode || 1,
@@ -429,6 +434,7 @@ export class MastersComponent implements OnInit {
       this.modalTitle.set(this.language.message("Edit Shift for {0}", item.empName || item.empNo));
       this.newShift = {
         ...item,
+        effectiveFrom: this.shiftToday(),
         inTime: item.shift1FromStr || item.inTime || '07:30',
         outTime: item.shift1ToStr || item.outTime || '16:30',
         shift2InTime: item.shift2FromStr || item.shift2InTime || '',

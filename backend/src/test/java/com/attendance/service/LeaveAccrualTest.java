@@ -33,6 +33,7 @@ class LeaveAccrualTest {
     @Test
     void missedMonthCanBePostedOnceAndTwelveCreditsEarnThirtyDays() {
         LeaveService service = new LeaveService();
+        ReflectionTestUtils.setField(service, "workflow", mock(LeaveWorkflowService.class, withSettings().mockMaker(SUBCLASS)));
         var types = mock(TALeaveTypeRepository.class, withSettings().mockMaker(SUBCLASS));
         var balances = mock(TALeaveBalanceRepository.class, withSettings().mockMaker(SUBCLASS));
         var logs = mock(TALeaveAccrualLogRepository.class, withSettings().mockMaker(SUBCLASS));

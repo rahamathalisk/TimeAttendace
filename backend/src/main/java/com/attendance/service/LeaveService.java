@@ -18,6 +18,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
@@ -32,7 +33,7 @@ import java.util.*;
 import java.util.regex.Pattern;
 
 @Service
-@Transactional
+@Transactional(isolation = Isolation.READ_COMMITTED)
 public class LeaveService {
     @Autowired
     private ManualAudit audit;
@@ -124,13 +125,12 @@ public class LeaveService {
         return leaveBalanceRepository
                 .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(emp.getEmpSeq(), leaveType.getLeaveTypeId(), year, "A")
                 .orElseGet(() -> {
-                    BigDecimal carryForward = BigDecimal.ZERO;
-                    Optional<TALeaveBalance> prevYearBal = leaveBalanceRepository
-                            .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(emp.getEmpSeq(), leaveType.getLeaveTypeId(), year - 1, "A");
-                    if (prevYearBal.isPresent() && prevYearBal.get().getBalanceDays() != null
-                            && prevYearBal.get().getBalanceDays().compareTo(BigDecimal.ZERO) > 0) {
-                        carryForward = prevYearBal.get().getBalanceDays();
-                    }
+                    boolean annual = "ANNUAL".equalsIgnoreCase(leaveType.getLeaveCode());
+                    BigDecimal carryForward = annual ? leaveBalanceRepository
+                            .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(
+                                    emp.getEmpSeq(), leaveType.getLeaveTypeId(), year - 1, "A")
+                            .map(previous -> previous.getBalanceDays().max(BigDecimal.ZERO)).orElse(BigDecimal.ZERO)
+                            : BigDecimal.ZERO;
 
                     TALeaveBalance nb = new TALeaveBalance();
                     nb.setCntryCd(1);
@@ -138,6 +138,7 @@ public class LeaveService {
                     nb.setEmpNo(emp.getEmpNo());
                     nb.setLeaveType(leaveType);
                     nb.setLeaveYear(year);
+                    nb.setAutoCarry(annual);
                     nb.setOpeningBalance(carryForward);
                     nb.setEntitledDays(leaveType.getMaxDaysPerYear() != null ? leaveType.getMaxDaysPerYear() : BigDecimal.ZERO);
                     nb.setAccruedDays(BigDecimal.ZERO);
@@ -150,6 +151,30 @@ public class LeaveService {
                     enforceKuwait90DayCapOnBalance(nb);
                     return leaveBalanceRepository.save(nb);
                 });
+    }
+
+    // Propagate only through system-generated openings. A manual or imported opening is a boundary.
+    private void reconcileFollowingYears(TALeaveBalance source, String actor) {
+        if (!source.usesAnnualAccrual() || source.getLeaveYear() == null) return;
+        while (source.getLeaveYear() < 9999) {
+            var next = leaveBalanceRepository.findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(
+                    source.getEmpSeq(), source.getLeaveTypeId(), source.getLeaveYear() + 1, "A").orElse(null);
+            if (next == null || !next.isAutoCarry()) break;
+            BigDecimal opening = source.getBalanceDays().max(BigDecimal.ZERO);
+            if (opening.compareTo(next.getOpeningBalance()) == 0) break;
+            var original = audit.before(ManualAudit.RecordType.LEAVE_BALANCE, next.getBalanceId());
+            var before = next.accumulatedDays();
+            next.setOpeningBalance(opening);
+            var requested = next.accumulatedDays();
+            var ignored = enforceKuwait90DayCapOnBalance(next);
+            next.setUpdBy(actor);
+            next.setUpdDt(new Date());
+            leaveBalanceRepository.save(next);
+            String reason = "Opening balance reconciled with " + source.getLeaveYear() + " closing balance";
+            writeSetupLog(next, "CARRY_FORWARD", before, requested, ignored, actor, reason);
+            audit.savedWithReason(ManualAudit.RecordType.LEAVE_BALANCE, original, reason, next.getBalanceId());
+            source = next;
+        }
     }
 
     /**
@@ -198,6 +223,7 @@ public class LeaveService {
                 continue;
             }
 
+            workflow.lockEmployee(emp.getEmpSeq());
             TALeaveBalance bal = getOrCreateEmployeeBalance(emp, annualType, currentYear, username);
 
             String lastAccrualMonth = bal.getLastAccrualMonth();
@@ -255,6 +281,7 @@ public class LeaveService {
             log.setCreDt(new Date());
             leaveAccrualLogRepository.save(log);
 
+            reconcileFollowingYears(savedBal, username);
             processedCount++;
         }
 
@@ -338,7 +365,10 @@ public class LeaveService {
     }
 
     // Get Accrual & >90 Days Cap Logs
-    public List<TALeaveAccrualLog> getAccrualLogs(String empNo) {
+    public List<TALeaveAccrualLog> getAccrualLogs(String empNo, Integer year) {
+        if (year != null) {
+            return leaveAccrualLogRepository.findByEmpNoAndLeaveYearOrderByCreDtDescAccrualIdDesc(empNo, year);
+        }
         if (empNo != null && !empNo.trim().isEmpty()) {
             return leaveAccrualLogRepository.findByEmpNoOrderByCreDtDesc(empNo.trim());
         }
@@ -542,6 +572,7 @@ public class LeaveService {
         balance.setUpdDt(new Date());
         leaveBalanceRepository.save(balance);
 
+        reconcileFollowingYears(balance, username);
         balanceHistory.record(savedApp, "RESERVED", fridays, 0, before, balance, username);
 
         // Record initial action log
@@ -584,6 +615,7 @@ public class LeaveService {
                     balance.setUpdBy(user.getUsername());
                     balance.setUpdDt(new Date());
                     leaveBalanceRepository.save(balance);
+                    reconcileFollowingYears(balance, user.getUsername());
                     balanceHistory.record(app, "CANCELLED", heldFridays, 0, before, balance, user.getUsername());
                 });
 
@@ -604,7 +636,9 @@ public class LeaveService {
     }
 
     // Process Leave Approval or Rejection
-    public TALeaveApply processApproval(Integer leaveAppId, LeaveActionRequest req, String approverId, String approverName) {
+    public TALeaveApply processApproval(Integer leaveAppId, LeaveActionRequest req, UserPrincipal reviewer) {
+        String approverId = reviewer.getUsername();
+        String approverName = reviewer.getName() != null ? reviewer.getName() : approverId;
         TALeaveApply app = leaveApplyRepository.findForDecision(leaveAppId)
                 .orElseThrow(() -> new RuntimeException("Leave application not found with ID: " + leaveAppId));
 
@@ -615,7 +649,7 @@ public class LeaveService {
         String action = req.getActionType() != null ? req.getActionType().toUpperCase() : "";
         workflow.lockEmployee(app.getEmpSeq());
         String comments = LeaveRequestDetailsService.limited(req.getComments(), 500);
-        if (!workflow.decide(leaveAppId, LeaveWorkflowService.Type.LEAVE, approverId, action)) {
+        if (!workflow.decide(app, LeaveWorkflowService.Type.LEAVE, reviewer, action)) {
             logWorkflowApproval(app, "STEP_APPROVE", approverId, approverName, comments);
             return enrichLeaveApplication(app);
         }
@@ -665,6 +699,7 @@ public class LeaveService {
         TALeaveApply savedApp = leaveApplyRepository.save(app);
 
         if (balance != null) {
+            reconcileFollowingYears(balance, approverId);
             balanceHistory.record(savedApp, savedApp.getApprovalStatus(), heldFridays, 0, before, balance, approverId);
         }
 
@@ -693,7 +728,9 @@ public class LeaveService {
         TALeaveType leaveType = leaveTypeRepository.findById(req.getLeaveTypeId())
                 .orElseThrow(() -> new RuntimeException("Leave Type not found: " + req.getLeaveTypeId()));
 
-        int year = (req.getLeaveYear() != null && req.getLeaveYear() > 0) ? req.getLeaveYear() : Calendar.getInstance().get(Calendar.YEAR);
+        int year = req.getLeaveYear() == null ? LocalDate.now(KUWAIT).getYear() : req.getLeaveYear();
+        if (year < 1900 || year > 9999) throw new IllegalArgumentException("Invalid leave year.");
+        workflow.lockEmployee(emp.getEmpSeq());
 
         TALeaveBalance balance = leaveBalanceRepository
                 .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(emp.getEmpSeq(), leaveType.getLeaveTypeId(), year, "A")
@@ -713,10 +750,17 @@ public class LeaveService {
                     return nb;
                 });
 
+        if (req.getExpectedVersion() != null && req.getExpectedVersion() !=
+                (balance.getBalanceId() == null ? -1L : balance.getVersion())) {
+            throw new IllegalArgumentException("This balance has changed. Reopen it before saving.");
+        }
         var before = audit.before(ManualAudit.RecordType.LEAVE_BALANCE, balance.getBalanceId());
         BigDecimal balanceBefore = balance.accumulatedDays();
 
-        if (req.getOpeningBalance() != null) balance.setOpeningBalance(req.getOpeningBalance());
+        if (req.getOpeningBalance() != null) {
+            if (req.getOpeningBalance().compareTo(balance.getOpeningBalance()) != 0) balance.setAutoCarry(false);
+            balance.setOpeningBalance(req.getOpeningBalance());
+        }
         if (req.getEntitledDays() != null) balance.setEntitledDays(req.getEntitledDays());
         if (req.getAccruedDays() != null) balance.setAccruedDays(req.getAccruedDays());
         if (req.getUsedDays() != null) balance.setUsedDays(req.getUsedDays());
@@ -725,6 +769,15 @@ public class LeaveService {
                 ? req.getSetupType().trim().toUpperCase()
                 : "INITIAL_SETUP";
 
+        if (!Set.of("MANUAL_ADJUST", "INITIAL_SETUP").contains(typeLabel)) {
+            throw new IllegalArgumentException("Invalid balance update mode.");
+        }
+        if (balance.getUsedDays().signum() < 0 || balance.getAccruedDays().signum() < 0) {
+            throw new IllegalArgumentException("Accrued and used days cannot be negative.");
+        }
+        if (FIXED_YEARLY_LEAVE_CODES.contains(normalizedCode(leaveType.getLeaveCode()))) {
+            balance.setEntitledDays(leaveType.getMaxDaysPerYear());
+        }
         // When setting initial balance, reset excess counter before calculating new excess
         if ("INITIAL_SETUP".equals(typeLabel)) {
             balance.setExcessDays(BigDecimal.ZERO);
@@ -732,41 +785,50 @@ public class LeaveService {
 
         BigDecimal requestedNet = balance.accumulatedDays();
         BigDecimal ignoredAbove90 = enforceKuwait90DayCapOnBalance(balance);
-        BigDecimal balanceAfter = balance.accumulatedDays();
-
         balance.setUpdBy(username);
         balance.setUpdDt(new Date());
         TALeaveBalance saved = leaveBalanceRepository.save(balance);
 
-        // Log initial setup or balance adjustment in ta_leave_accrual_log
-        TALeaveAccrualLog log = new TALeaveAccrualLog();
-        log.setEmpSeq(emp.getEmpSeq());
-        log.setEmpNo(emp.getEmpNo());
-        log.setEmpName(emp.getEmpName());
-        log.setLeaveTypeId(leaveType.getLeaveTypeId());
-        log.setLeaveCode(leaveType.getLeaveCode());
-        log.setLeaveYear(year);
-        log.setAccrualMonth(new SimpleDateFormat("yyyy-MM").format(new Date()));
-        log.setAccrualType(typeLabel);
-        log.setDaysAdded(requestedNet.max(BigDecimal.ZERO));
-        log.setDaysCredited(balanceAfter.max(BigDecimal.ZERO));
-        log.setDaysIgnoredAbove90(ignoredAbove90);
-        log.setBalanceBefore(balanceBefore);
-        log.setBalanceAfter(balanceAfter);
-        log.setTotalExcessTracked(saved.getExcessDays());
+        writeSetupLog(saved, typeLabel, balanceBefore, requestedNet, ignoredAbove90, username, req.getRemarks());
+        audit.savedWithReason(ManualAudit.RecordType.LEAVE_BALANCE, before, req.getRemarks(), saved.getBalanceId());
+        reconcileFollowingYears(saved, username);
+        return saved;
+    }
 
-        String defaultRemark = ignoredAbove90.compareTo(BigDecimal.ZERO) > 0
-                ? ("Initial/Updated leave set (" + requestedNet + "d entered): capped at 90.00d per Kuwait Labour Law; " + ignoredAbove90 + "d ignored & tracked.")
-                : ("Initial/Updated leave balance configured (" + balanceAfter + "d available).");
-        log.setRemarks((req.getRemarks() != null && !req.getRemarks().trim().isEmpty())
-                ? (req.getRemarks().trim() + (ignoredAbove90.compareTo(BigDecimal.ZERO) > 0 ? " [" + ignoredAbove90 + "d above 90-day cap ignored & tracked]" : ""))
-                : defaultRemark);
-        log.setCreBy(username);
+    private void writeSetupLog(TALeaveBalance balance, String type, BigDecimal before, BigDecimal requested,
+                               BigDecimal ignored, String actor, String reason) {
+        TALeaveAccrualLog log = new TALeaveAccrualLog();
+        log.setEmpSeq(balance.getEmpSeq());
+        log.setEmpNo(balance.getEmpNo());
+        employeeRepository.findByEmpNo(balance.getEmpNo()).ifPresent(e -> log.setEmpName(e.getEmpName()));
+        log.setLeaveTypeId(balance.getLeaveTypeId());
+        log.setLeaveCode(balance.getLeaveCode());
+        log.setLeaveYear(balance.getLeaveYear());
+        log.setAccrualMonth(YearMonth.now(KUWAIT).toString());
+        log.setAccrualType(type);
+        BigDecimal after = balance.accumulatedDays();
+        log.setDaysAdded(requested.subtract(before));
+        log.setDaysCredited(after.subtract(before));
+        log.setDaysIgnoredAbove90(ignored);
+        log.setBalanceBefore(before);
+        log.setBalanceAfter(after);
+        log.setTotalExcessTracked(balance.getExcessDays());
+        log.setRemarks(reason == null || reason.isBlank() ? "Leave balance updated" : reason.trim());
+        log.setCreBy(actor);
         log.setCreDt(new Date());
         leaveAccrualLogRepository.save(log);
+    }
 
-        audit.savedWithReason(ManualAudit.RecordType.LEAVE_BALANCE, before, req.getRemarks(), saved.getBalanceId());
-        return saved;
+    private void validateReturn(TALeaveApply app, Date date) {
+        if (date == null || HolidayService.calendarDate(date).isAfter(LocalDate.now(KUWAIT))) {
+            throw new IllegalArgumentException("Resumption date cannot be in the future.");
+        }
+        var planned = HolidayService.calendarDate(app.getToDate());
+        var through = HolidayService.calendarDate(date).minusDays(1);
+        if (through.isAfter(planned) && !leaveApplyRepository.findOverlappingActiveLeaves(app.getEmpNo(),
+                java.sql.Date.valueOf(planned.plusDays(1)), java.sql.Date.valueOf(through)).isEmpty()) {
+            throw new IllegalArgumentException("The late return overlaps another leave request.");
+        }
     }
 
     // Submit Leave Resumption
@@ -790,6 +852,7 @@ public class LeaveService {
             throw new RuntimeException("Resumption date (" + df.format(resumeDate) + ") cannot be earlier than the leave From Date (" + df.format(fromDate) + ").");
         }
 
+        validateReturn(app, resumeDate);
         app.setResumptionDate(resumeDate);
         app.setResumptionRemarks(req.getRemarks());
         app.setResumptionStatus("PENDING");
@@ -813,7 +876,9 @@ public class LeaveService {
     }
 
     // Process Resumption Approval / Rejection
-    public TALeaveApply processResumptionApproval(Integer leaveAppId, com.attendance.dto.LeaveResumptionRequest req, String approverId, String approverName) {
+    public TALeaveApply processResumptionApproval(Integer leaveAppId, com.attendance.dto.LeaveResumptionRequest req, UserPrincipal reviewer) {
+        String approverId = reviewer.getUsername();
+        String approverName = reviewer.getName() != null ? reviewer.getName() : approverId;
         TALeaveApply app = leaveApplyRepository.findForDecision(leaveAppId)
                 .orElseThrow(() -> new RuntimeException("Leave application not found: " + leaveAppId));
 
@@ -822,12 +887,10 @@ public class LeaveService {
         }
 
         String action = (req.getAction() != null) ? req.getAction().toUpperCase() : "APPROVE";
-        if ("APPROVE".equals(action) && req.getActualDays() != null && req.getActualDays().signum() < 0) {
-            throw new IllegalArgumentException("Actual days cannot be negative.");
-        }
         workflow.lockEmployee(app.getEmpSeq());
+        if ("APPROVE".equals(action)) validateReturn(app, app.getResumptionDate());
         String comments = LeaveRequestDetailsService.limited(req.getRemarks(), 500);
-        if (!workflow.decide(leaveAppId, LeaveWorkflowService.Type.RESUMPTION, approverId, action)) {
+        if (!workflow.decide(app, LeaveWorkflowService.Type.RESUMPTION, reviewer, action)) {
             logWorkflowApproval(app, "RESUMPTION_STEP", approverId, approverName, comments);
             return enrichLeaveApplication(app);
         }
@@ -842,22 +905,17 @@ public class LeaveService {
             app.setResumptionApprovedBy(approverId);
             app.setResumptionApprovedDt(new Date());
 
-            // An on-time return keeps the charge recorded when the leave was approved.
-            BigDecimal actualDays = req.getActualDays();
-            if (actualDays == null && app.getResumptionDate() != null) {
-                var from = HolidayService.calendarDate(app.getFromDate());
-                var to = HolidayService.calendarDate(app.getToDate());
-                var resume = HolidayService.calendarDate(app.getResumptionDate());
-                var through = leaveThroughDate(to, resume, "Y".equalsIgnoreCase(app.getIsHalfDay()));
-                if (through.isBefore(to)) {
-                    actualDays = BigDecimal.valueOf(holidays.chargeableDays(from, through))
-                            .min(app.getTotalDays());
-                } else {
-                    actualDays = app.getTotalDays().add(BigDecimal.valueOf(
-                            holidays.chargeableDays(to.plusDays(1), through)));
-                }
-            } else if (actualDays == null) {
-                actualDays = app.getTotalDays();
+            // Derive the charge from the submitted return date, including when approved via the API.
+            var from = HolidayService.calendarDate(app.getFromDate());
+            var to = HolidayService.calendarDate(app.getToDate());
+            var resume = HolidayService.calendarDate(app.getResumptionDate());
+            var through = leaveThroughDate(to, resume, "Y".equalsIgnoreCase(app.getIsHalfDay()));
+            BigDecimal actualDays = app.getTotalDays();
+            if (through.isBefore(to)) {
+                actualDays = BigDecimal.valueOf(holidays.chargeableDays(from, through)).min(actualDays);
+            } else if (through.isAfter(to)) {
+                var expected = HolidayService.adjacentWorkingDay(to, 1, Set.copyOf(holidays.dates()));
+                actualDays = actualDays.add(BigDecimal.valueOf(holidays.chargeableDays(expected, through)));
             }
 
             app.setActualDays(actualDays);
@@ -884,6 +942,7 @@ public class LeaveService {
                 leaveBalanceRepository.save(balance);
                 long fridays = HolidayService.fridaysBetween(HolidayService.calendarDate(app.getFromDate()),
                         HolidayService.calendarDate(app.getToDate()));
+                reconcileFollowingYears(balance, approverId);
                 balanceHistory.record(app, "RESUMPTION_APPROVED", fridays, heldFridays, beforeReturn, balance, approverId);
             }
         } else {
@@ -950,17 +1009,17 @@ public class LeaveService {
     }
 
     // Get Pending Approvals for Manager/Admin Inbox
-    public List<TALeaveApply> getPendingApprovals(String userId) {
+    public List<TALeaveApply> getPendingApprovals(UserPrincipal reviewer) {
         return enrichLeaveApplications(workflow.assignedTo(
                 leaveApplyRepository.findByApprovalStatusOrderByFromDateDesc("PENDING"),
-                LeaveWorkflowService.Type.LEAVE, userId));
+                LeaveWorkflowService.Type.LEAVE, reviewer));
     }
 
     // Get Pending Resumptions for Manager/Admin Inbox
-    public List<TALeaveApply> getPendingResumptions(String userId) {
+    public List<TALeaveApply> getPendingResumptions(UserPrincipal reviewer) {
         return enrichLeaveApplications(workflow.assignedTo(
                 leaveApplyRepository.findByResumptionStatusOrderByResumptionDateDesc("PENDING"),
-                LeaveWorkflowService.Type.RESUMPTION, userId));
+                LeaveWorkflowService.Type.RESUMPTION, reviewer));
     }
 
     // Get Applications for an Employee

@@ -59,7 +59,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Enter the reason and optionally an emergency contact phone. Review the requested days and the Live Balance Check.',
           'Select Submit Application. Review the status in Apply Leave Resumption or the application history under Leave Tracking & Balances.'
         ],
-        note: 'Fridays and registered holidays are excluded from the leave deduction. A pending request reserves days. Final approval moves the days from Pending to Used.'
+        note: 'Fridays are reserved until final return approval. Registered holidays are excluded. Returning on the expected working day does not add a weekend charge.'
       },
       {
         title: 'Leave Tracking & Balances', menu: 'Leave Administration → Leave Tracking & Balances',
@@ -76,11 +76,11 @@ export const HELP_SECTIONS: HelpSection[] = [
         steps: [
           'Choose a cutover date and collect each employee’s closing balance by leave type. Record the last month already accrued in the old system.',
           'In Leave Tracking & Balances, select the employee and year, then choose Set up or adjust balance and Initial Employee Leave Setup.',
-          'Confirm the employee, leave type and year in the form. If loading a net closing balance, enter it in Initial / Opening Accumulated Days and set Entitled, Accrued and Used to zero. For example, load 18.5 net days as Opening 18.5 and zero in the other three fields.',
+          'Changing the employee, type or year reloads the saved amounts. For annual leave, enter the opening balance and any accrued and used days separately. For other types, enter used days against the yearly allowance.',
           'Enter the cutover date in Remarks, check the usable-balance preview, and select Save Initial / Updated Leave. Check the saved balance and the INITIAL_SETUP entry in the log. Repeat for each employee and leave type.',
           'For a later correction, choose Manual Leave Balance Adjustment, review all values before saving and record the reason in Remarks.'
         ],
-        note: 'For Annual Leave, the annual target is for reference and accrual starts at zero for new balances. Initial setup can overwrite the figures for an existing employee, leave type and year.'
+        note: 'System openings follow prior-year changes. For an imported or manual opening, compare the previous closing balance before choosing Use as opening balance. Review the difference before saving.'
       },
       {
         title: 'Run Monthly Leave Accrual', menu: 'Leave Administration → Run Monthly Leave Accrual',
@@ -97,7 +97,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         route: '/leave', params: { tab: 'history' },
         steps: [
           'Find the approved leave application. Select PDF Slip to download the official leave slip.',
-          'Select Resume Duty, enter the actual date you returned to work and add any relevant remarks.',
+          'Select Resume Duty on or after your return. Enter the actual date and remarks. Future returns cannot be approved.',
           'Select Submit Resumption for Approval. Check the application history for the resumption decision.'
         ]
       },
@@ -118,7 +118,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Select Add approval level and choose an approver. Repeat for each level. Use the up and down arrows to set the sequence and the trash icon to remove a level.',
           'Select Save hierarchy and verify the order for that employee. Select Discard changes to restore the saved order.'
         ],
-        note: 'New leave and return-to-duty requests use the saved order. With no levels configured, requests go to the shared approval inbox.'
+        note: 'New leave and return-to-duty requests use the saved order. With no levels configured, requests go to the administrator approval inbox.'
       }
     ]
   },
@@ -141,7 +141,7 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Select Filter Records. Review the daily rows and totals. Shortage is shown in hours and minutes.',
           'Download PDF includes attendance detail and shortage in one bilingual report. Select Export Excel for the selected report type when it is available for your role.'
         ],
-        note: 'Reports calculate from the available attendance and leave records when you open them. If results are missing, check the date range, filters and employee shift setup.'
+        note: 'Breaks between OUT and IN are excluded. Approved permission and outside duty offset shortage, even outside shift hours. OUT grace waives eligible early departure minutes without increasing attended time.'
       },
       {
         title: 'Attendance Adjustments', menu: 'Time Attendance → Adjustments (Missed IN/OUT)',
@@ -204,7 +204,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       ]),
       master('Shifts', 'shifts', [
         'Select Add Entry or Edit Shift on the intended row.',
-        'Choose an employee and shift group. Enter Shift 1 start and end, optional Shift 2 start and end, and grace minutes.',
+        'Choose the employee, shift group and effective date. Set both times for each shift and review IN and OUT grace minutes.',
         'Save and check the assigned shift in the list. Use Delete Shift on the intended row if needed.'
       ]),
       master('Parameters', 'parameters', [

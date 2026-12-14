@@ -179,7 +179,8 @@ public class PunchCorrectionService {
             return new Request(row.getLong("request_id"), row.getInt("employee_id"), row.getString("EmpNo"),
                     row.getString("EmpName"), row.getObject("DeptCode", Integer.class),
                     row.getObject("punch_date", LocalDate.class), row.getObject("punch_time", LocalTime.class),
-                    Direction.valueOf(row.getString("direction")), row.getString("reason"), row.getString("request_status"),
+                    Direction.valueOf(row.getString("direction")), row.getString("reason"),
+                    row.getTimestamp("reversed_at_utc") == null ? row.getString("request_status") : "REVERSED",
                     row.getObject("submitted_at_utc", LocalDateTime.class).toInstant(ZoneOffset.UTC),
                     row.getString("decided_by"), decided == null ? null : decided.toInstant(ZoneOffset.UTC),
                     row.getString("decision_note"), row.getObject("adjustment_doc_no", Integer.class));

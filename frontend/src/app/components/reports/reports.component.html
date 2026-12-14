@@ -39,7 +39,7 @@
 
           <div class="form-group">
             <label>{{ &quot;Location&quot; | tr }}</label>
-            <select [(ngModel)]="selectedLocCode" (ngModelChange)="runEnquiry()">
+            <select [(ngModel)]="selectedLocCode" (ngModelChange)="onLocationChange()">
               <option [ngValue]="null">{{ &quot;-- All Locations --&quot; | tr }}</option>
               @for (loc of getFilteredLocations(); track loc.locCode) {
                 <option [ngValue]="loc.locCode">{{ loc.locName || loc.locDesc }}</option>
@@ -116,7 +116,7 @@
                 @if (empShift.shift2FromStr && empShift.shift2ToStr) {
                   {{ &quot;| Shift 2:&quot; | tr }} {{ empShift.shift2FromStr }} - {{ empShift.shift2ToStr }}
                 }
-                {{ &quot;(Grace:&quot; | tr }} {{ empShift.graceInTime || 60 }}{{ &quot;m)&quot; | tr }}
+                {{ &quot;(Grace:&quot; | tr }} {{ empShift.graceInTime ?? 60 }}{{ &quot;m)&quot; | tr }}
               </span>
             } @else {
               <span class="badge badge-warning" style="font-size: 0.82rem; padding: 0.35rem 0.75rem;">
@@ -232,6 +232,9 @@
                           <td class="shortage-duration" [class.shortage]="day.shortage > 0">{{ shortageDuration(day.shortage) }}</td>
                           <td [class.outage-status]="day.outageCause">
                             <span class="badge report-status" [class]="statusBadgeClass(day.status)">{{ (day.outageCause || day.status) | tr }}</span>
+                            @if (day.graceWaived) {
+                              <div class="outage-remarks">{{ 'OUT grace' | tr }} <bdi>{{ hours(day.graceWaived) }}</bdi></div>
+                            }
                             @if (day.remarks) {
                               <div class="outage-remarks" dir="auto">{{ day.remarks }}</div>
                             }

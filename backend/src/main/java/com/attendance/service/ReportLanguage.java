@@ -69,6 +69,7 @@ record ReportLanguage(boolean arabic) {
             entry("Remarks", "الملاحظات"), entry("Status / Remarks", "الحالة / الملاحظات"),
             entry("Network outage", "انقطاع الشبكة"), entry("Application outage", "توقف التطبيق"),
             entry("Punch device outage", "عطل جهاز البصمة"), entry("Other outage", "عطل آخر"),
+            entry("OUT grace", "سماح الخروج"),
             entry("Approved IN correction", "تصحيح دخول معتمد"), entry("Approved OUT correction", "تصحيح خروج معتمد"),
             entry("Employee No", "رقم الموظف"), entry("Employee", "الموظف"), entry("Company", "الشركة"),
             entry("Department", "القسم"), entry("Job title", "المسمى الوظيفي"), entry("Grade", "الفئة"),

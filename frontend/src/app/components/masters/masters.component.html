@@ -535,8 +535,8 @@
                     </span>
                   }
                 </td>
-                <td>{{ shift.graceInTime || shift.gracePeriod || 60 }} {{ &quot;mins&quot; | tr }}</td>
-                <td>{{ shift.graceOutTime || 60 }} {{ &quot;mins&quot; | tr }}</td>
+                <td>{{ shift.graceInTime ?? shift.gracePeriod ?? 60 }} {{ &quot;mins&quot; | tr }}</td>
+                <td>{{ shift.graceOutTime ?? 60 }} {{ &quot;mins&quot; | tr }}</td>
                 <td>
                   <span class="badge badge-info">{{ shift.shiftGrpDesc || 'Shift Group ' + (shift.shiftGrp || 1) }}</span>
                 </td>
@@ -960,6 +960,10 @@
 
           <!-- SHIFTS FORM -->
           @if (activeTab() === 'shifts') {
+            <div class="form-group">
+              <label>{{ 'Effective from' | tr }}</label>
+              <input type="date" [(ngModel)]="newShift.effectiveFrom" required />
+            </div>
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Employee *&quot; | tr }}</label>

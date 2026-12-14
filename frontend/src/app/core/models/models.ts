@@ -344,6 +344,8 @@ export interface LeaveAccrualSchedule {
 }
 
 export interface LeaveBalance {
+  version: number;
+  autoCarry: boolean;
   balanceId: number;
   cntryCd: number;
   empSeq: number;
@@ -407,6 +409,7 @@ export interface LeaveApply {
 }
 
 export interface LeaveBalanceRequest {
+  expectedVersion?: number;
   empNo: string;
   leaveTypeId: number;
   leaveYear: number;
@@ -523,7 +526,7 @@ export interface PunchCorrectionRequest extends PunchCorrectionDraft {
   id: number;
   employeeNumber: string;
   employeeName: string;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVERSED';
   decisionNote: string | null;
   decidedBy: string | null;
 }
@@ -553,6 +556,7 @@ export interface AttendanceReportTotals {
 }
 
 export interface AttendanceReportDay extends AttendanceReportTotals {
+  graceWaived?: number;
   approvedCorrections?: { direction: 'IN' | 'OUT'; time: string }[];
   outageCause?: string | null;
   remarks?: string | null;
