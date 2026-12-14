@@ -272,21 +272,20 @@
                 <label for="leave-accrual-rate">{{ 'Monthly accrual (days)' | tr }}</label>
                 <div>
                   <input id="leave-accrual-rate" type="number" min="0.01" max="90" step="0.01"
-                         [(ngModel)]="accrualRateDraft" data-required-for="rate" [disabled]="isAccruing() || savingAccrualRate()" />
+                         [(ngModel)]="accrualRateDraft" data-required-for="rate" [disabled]="savingAccrualRate()" />
                   <button type="button" class="btn btn-secondary"
-                          [disabled]="isAccruing() || savingAccrualRate() || accrualRateDraft === annualType.monthlyAccrualDays"
+                          [disabled]="savingAccrualRate() || accrualRateDraft === annualType.monthlyAccrualDays"
                           data-check-required="rate" (click)="saveAccrualRate()">{{ 'Save rate' | tr }}</button>
                 </div>
               </div>
             }
             <div class="balance-accrual-month">
               <label for="leave-accrual-month">{{ 'Accrual month' | tr }}</label>
-              <input id="leave-accrual-month" type="month" [max]="currentAccrualMonth" [(ngModel)]="accrualMonth" data-required-for="month"
-                     [disabled]="isAccruing()" />
+              <input id="leave-accrual-month" type="month" [max]="currentAccrualMonth" [(ngModel)]="accrualMonth" data-required-for="month" />
             </div>
-            <button type="button" class="btn btn-secondary" data-check-required="month" (click)="onRunMonthlyAccrual()" [disabled]="isAccruing() || savingAccrualRate()">
+            <button type="button" class="btn btn-secondary" data-check-required="month" (click)="onRunMonthlyAccrual()" [disabled]="savingAccrualRate()">
               <i class="pi pi-calendar-plus" aria-hidden="true"></i>
-              <span>{{ (isAccruing() ? 'Running accrual…' : 'Run monthly accrual') | tr }}</span>
+              <span>{{ 'Preview accrual' | tr }}</span>
             </button>
             <button type="button" class="btn btn-primary" (click)="openBalanceModal('INITIAL_SETUP')">
               <i class="pi pi-plus" aria-hidden="true"></i>
@@ -530,7 +529,7 @@
                         <button type="button" class="btn btn-sm btn-secondary" (click)="showRequestApprovalChain(app, 'LEAVE')">
                           <i class="pi pi-sitemap" aria-hidden="true"></i> {{ 'Approval Chain' | tr }}
                         </button>
-                        <button class="btn btn-sm btn-success" (click)="onApprove(app.leaveAppId!, app.docNo)" [title]="&quot;Approve current level&quot; | tr">
+                        <button class="btn btn-sm btn-success" [disabled]="checkingImpact()" (click)="onApprove(app.leaveAppId!, app.docNo)" [title]="&quot;Approve current level&quot; | tr">
                           <i class="pi pi-check" aria-hidden="true"></i> {{ &quot;Approve&quot; | tr }}
                         </button>
                         <button class="btn btn-sm btn-danger" (click)="openRejectModal(app.leaveAppId!, app.docNo)" [title]="&quot;Reject Leave&quot; | tr">

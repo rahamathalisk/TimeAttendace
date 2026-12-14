@@ -615,3 +615,78 @@ export interface YearEndRow {
   heldFridays: number;
   state: string;
 }
+
+export interface StatementLine {
+  at: string | null;
+  event: string;
+  month: string | null;
+  applicationId: number | null;
+  document: number | null;
+  from: string | null;
+  to: string | null;
+  used: number;
+  pending: number;
+  fridayCredit: number;
+  ignored: number;
+  change: number;
+  running: number;
+}
+
+export interface StatementAccount {
+  code: string;
+  name: string;
+  arabicName: string | null;
+  opening: number;
+  accrued: number;
+  used: number;
+  pending: number;
+  available: number;
+  reconstructed: boolean;
+  lines: StatementLine[];
+}
+
+export interface LeaveStatement {
+  number: string;
+  name: string;
+  year: number;
+  accounts: StatementAccount[];
+}
+
+export interface TeamDay {
+  date: string;
+  holiday: string | null;
+  working: boolean;
+  teamSize: number;
+  available: number;
+  overlap: boolean;
+  belowMinimum: boolean;
+  away: { name: string; period: string }[];
+}
+
+export interface TeamCalendar {
+  department: number;
+  name: string;
+  minimum: number;
+  days: TeamDay[];
+}
+
+export interface StaffingImpact {
+  minimum: number;
+  overlaps: number;
+  shortages: string[];
+  lowest: number | null;
+}
+
+export interface AccrualPreview {
+  month: string;
+  rate: number;
+  outstanding: number;
+  credit: number;
+  ignored: number;
+  token: string;
+  people: { id: number; number: string; name: string; reason: string; eligible: boolean; posted: boolean;
+    before: number; credit: number; ignored: number; after: number }[];
+  months: { month: string; status: string; posted: number; outstanding: number }[];
+  runs: { source: string; result: string; recorded: string; actor: string; processed: number }[];
+  schedule: LeaveAccrualSchedule;
+}

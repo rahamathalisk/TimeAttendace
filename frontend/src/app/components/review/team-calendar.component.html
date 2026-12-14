@@ -1,0 +1,62 @@
+<div class="page-header page-artwork page-artwork--leave"><h1 class="page-title">{{ 'Team Leave Calendar' | tr }}</h1></div>
+<section class="card">
+  <div class="review-bar">
+    <div class="review-filters">
+      @if (auth.isFullAdmin()) {
+        <label>{{ 'Department' | tr }}
+          <select name="department" [(ngModel)]="department" (ngModelChange)="load()" [disabled]="busy()">
+            @for (dept of departments(); track dept.deptCode) {
+              <option [ngValue]="dept.deptCode">{{ language.language() === 'ar' && dept.deptNameAr || dept.deptName }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label>{{ 'Month' | tr }}<input type="month" name="month" min="1000-01" max="9999-12" [(ngModel)]="month" (ngModelChange)="load()" [disabled]="busy()" /></label>
+      <button type="button" class="btn btn-secondary" (click)="load()" [disabled]="busy() || !month"><i class="pi pi-refresh"></i>{{ 'Refresh' | tr }}</button>
+    </div>
+    @if (auth.isFullAdmin() && calendar(); as team) {
+      <form class="review-filters" (ngSubmit)="save()">
+        <label>{{ 'Minimum staff' | tr }}<input name="minimum" type="number" [(ngModel)]="minimum" [disabled]="busy()" min="0" max="9999" required /></label>
+        <button class="btn btn-primary" [disabled]="busy() || !validMinimum(team.minimum)">{{ 'Save' | tr }}</button>
+      </form>
+    }
+  </div>
+  @if (calendar(); as team) {
+    <div class="review-tags"><strong>{{ team.name }}</strong>
+      <span class="issue info">{{ 'Overlapping leave' | tr }}</span><span class="issue">{{ 'Below minimum' | tr }}</span>
+      <span class="issue off">{{ 'Non-working day' | tr }}</span>
+    </div>
+    <div class="layout">
+      <div class="month">
+        @for (weekday of weekdays; track weekday) { <span class="weekday">{{ weekday | tr }}</span> }
+        @for (day of team.days; track day.date) {
+          <button type="button" [style.grid-column-start]="$first ? offset : null"
+            [attr.aria-pressed]="selected()?.date === day.date" [class.warn]="day.belowMinimum"
+            [class.off]="!day.working" [class.overlap]="day.overlap && day.working"
+            (click)="selected.set(day)" [attr.title]="day.holiday || (day.date | ddmmyyyy)">
+            <strong>{{ $index + 1 }}</strong>
+            @if (day.belowMinimum) { <i class="pi pi-exclamation-triangle" [attr.aria-label]="'Below minimum' | tr"></i> }
+            @if (day.away.length) { <small>{{ day.away.length }} <span>{{ 'away' | tr }}</span></small> }
+            @else if (day.holiday) { <small>{{ day.holiday }}</small> }
+          </button>
+        }
+      </div>
+      @if (selected(); as day) {
+        <aside aria-live="polite">
+          <strong>{{ day.date | ddmmyyyy }}</strong>
+          @if (!day.working) { <p>{{ day.holiday || ('Non-working day' | tr) }}</p> }
+          @else {
+            <p>{{ 'Available staff' | tr }} <bdi>{{ day.available }} / {{ day.teamSize }}</bdi> · {{ 'Minimum staff' | tr }} {{ team.minimum }}</p>
+            @if (day.belowMinimum) { <span class="issue">{{ 'Below minimum' | tr }}</span> }
+            @if (day.overlap) { <span class="issue info">{{ 'Overlapping leave' | tr }}</span> }
+          }
+          <h3>{{ 'On leave' | tr }} ({{ day.away.length }})</h3>
+          @for (person of day.away; track $index) {
+            <div class="away"><span>{{ person.name }}</span><small>{{ person.period | tr }}</small></div>
+          } @empty { <p>{{ 'No approved leave on this date.' | tr }}</p> }
+        </aside>
+      }
+    </div>
+    <p class="review-note">{{ 'Approved leave only. Availability uses the lower of morning and afternoon coverage. Friday, Saturday and public holidays are excluded from warnings.' | tr }}</p>
+  } @else { <p class="message">{{ (busy() ? 'Loading...' : 'Select a month and department.') | tr }}</p> }
+</section>

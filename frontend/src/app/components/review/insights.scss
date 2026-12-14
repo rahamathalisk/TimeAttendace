@@ -1,0 +1,20 @@
+.figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  gap: .5rem;
+  padding: .55rem 1rem .9rem;
+  div { background: #f3f7fb; color: #445775; padding: .6rem .8rem; font-size: .83rem; border-radius: .52rem; }
+  strong { display: block; margin-top: .22rem; font-size: 1.12rem; font-variant-numeric: tabular-nums; color: #122f55; }
+  .highlight { background: #def5f2; color: #145957; strong { color: #075452; } }
+}
+.credit { color: #086852; font-weight: 650; }
+.review-filters {
+  max-width: 100%;
+  label, input, select { min-width: 0; max-width: 100%; }
+  select { width: min(22rem, 100%); }
+  input[type=number] { width: 8rem; }
+  @media (max-width: 620px) {
+    label:has(select), label:has(input[type=month]) { grid-column: 1/-1; }
+    select, input[type=number] { width: 100%; }
+  }
+}

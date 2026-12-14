@@ -1,0 +1,76 @@
+<div class="page-header page-artwork page-artwork--balances"><h1 class="page-title">{{ 'Accrual Monitoring' | tr }}</h1></div>
+<section class="card">
+  <div class="review-bar">
+    <div class="review-filters">
+      <label>{{ 'Accrual month' | tr }}
+        <input type="month" name="month" min="1000-01" [max]="current" [(ngModel)]="month" (ngModelChange)="load()" [disabled]="busy()" />
+      </label>
+      <button type="button" class="btn btn-secondary" (click)="load()" [disabled]="busy() || !month"><i class="pi pi-refresh"></i>{{ 'Refresh' | tr }}</button>
+    </div>
+    @if (preview()?.schedule; as schedule) {
+      <div class="timing">{{ 'Last automatic run' | tr }}
+        <strong><bdi>{{ (schedule.lastRun?.completedAt | date:'dd/MM/yyyy, HH:mm':'+0300') || ('No automatic run recorded yet' | tr) }}</bdi></strong>
+      </div>
+      <div class="timing">{{ 'Next automatic run' | tr }}
+        <strong><bdi>{{ (schedule.nextRun | date:'dd/MM/yyyy, HH:mm':'+0300') || ('Automatic accrual is disabled' | tr) }}</bdi></strong>
+      </div>
+    }
+  </div>
+  @if (preview(); as data) {
+    <div class="months" role="group" [attr.aria-label]="'Accrual month' | tr">
+      @for (item of data.months; track item.month) {
+        <button type="button" [disabled]="busy()" [attr.aria-pressed]="data.month === item.month" (click)="load(item.month)">
+          <bdi>{{ item.month }}</bdi>
+          <strong [class.credit]="item.status === 'Complete'" [class.failed]="item.status === 'Failed'">{{ item.status | tr }}</strong>
+          <small>{{ 'Posted' | tr }} {{ item.posted }} · {{ 'Outstanding' | tr }} {{ item.outstanding }}</small>
+        </button>
+      }
+    </div>
+    <p class="review-note">{{ 'Counts use the current roster. A missing log does not prove a missed credit. Check opening balances before posting older months.' | tr }}</p>
+    <div class="review-bar">
+      <strong>{{ 'Accrual preview' | tr }} · <bdi>{{ data.month }}</bdi></strong>
+      <button class="btn btn-primary" type="button" [disabled]="busy() || !data.outstanding" (click)="post()">
+        <i class="pi pi-check"></i>{{ 'Post all outstanding' | tr }} ({{ data.outstanding }})
+      </button>
+    </div>
+    <div class="figures">
+      <div>{{ 'Monthly rate' | tr }}<strong>{{ data.rate | number:'1.2-2' }}</strong></div>
+      <div>{{ 'Outstanding' | tr }}<strong>{{ data.outstanding }}</strong></div>
+      <div class="highlight">{{ 'Days to credit' | tr }}<strong>{{ data.credit | number:'1.2-2' }}</strong></div>
+      <div>{{ 'Above cap' | tr }}<strong>{{ data.ignored | number:'1.2-2' }}</strong></div>
+    </div>
+    <div class="review-tags">
+      <input type="search" name="search" [placeholder]="'Name or employee no.' | tr" [attr.aria-label]="'Employee' | tr" [(ngModel)]="search" />
+      @for (option of filters; track option) {
+        <button type="button" [attr.aria-pressed]="filter() === option" (click)="filter.set(option)">{{ option | tr }}</button>
+      }
+    </div>
+    <div class="scroll-area roster"><table>
+      <thead><tr><th>{{ 'Employee' | tr }}</th><th>{{ 'Status' | tr }}</th><th>{{ 'Available days' | tr }}</th>
+        <th>{{ 'Days to credit' | tr }}</th><th>{{ 'Above cap' | tr }}</th><th>{{ 'Projected balance' | tr }}</th></tr></thead>
+      <tbody>
+        @for (p of people(); track p.id) {
+          <tr><td class="person"><strong>{{ p.name }}</strong> <bdi>#{{ p.number }}</bdi></td>
+            <td><span class="issue" [class.ok]="p.posted" [class.info]="p.eligible && !p.ignored">{{ p.reason | tr }}</span></td>
+            <td>{{ p.before | number:'1.2-2' }}</td>
+            <td [class.credit]="p.credit > 0">{{ p.credit | number:'1.2-2' }}</td>
+            <td [class.emphasis]="p.ignored > 0">{{ p.ignored | number:'1.2-2' }}</td>
+            <td><strong>{{ p.after | number:'1.2-2' }}</strong></td></tr>
+        } @empty { <tr><td colspan="6" class="message">{{ 'No matching employees.' | tr }}</td></tr> }
+      </tbody>
+    </table></div>
+    <div class="review-bar"><strong>{{ 'Recent runs' | tr }} · <bdi>{{ data.month }}</bdi></strong></div>
+    @if (data.runs.length) {
+      <div class="scroll-area"><table>
+        <thead><tr><th>{{ 'Kuwait time' | tr }}</th><th>{{ 'Source' | tr }}</th><th>{{ 'Run by' | tr }}</th>
+          <th>{{ 'Status' | tr }}</th><th>{{ 'Employees processed' | tr }}</th></tr></thead>
+        <tbody>
+          @for (run of data.runs; track $index) {
+            <tr><td><bdi>{{ run.recorded | date:'dd/MM/yyyy, HH:mm:ss':'+0300' }}</bdi></td><td>{{ run.source | tr }}</td>
+              <td>{{ run.actor | tr }}</td><td><span class="issue" [class.ok]="run.result === 'COMPLETED'">{{ run.result | tr }}</span></td><td>{{ run.processed }}</td></tr>
+          }
+        </tbody>
+      </table></div>
+    } @else { <p class="message">{{ 'No run attempts recorded since monitoring started.' | tr }}</p> }
+  } @else { <p class="message">{{ (busy() ? 'Loading...' : 'Choose the current month or a past month.') | tr }}</p> }
+</section>

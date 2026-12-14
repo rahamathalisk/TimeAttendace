@@ -4,6 +4,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
+  AccrualPreview, LeaveStatement, TeamCalendar, StaffingImpact,
   AttendanceException,
   YearEndRow,
   Company,
@@ -379,9 +380,31 @@ export class ApiService {
     return this.http.post<LeaveBalance>(`${this.baseUrl}/leave/balances`, balance);
   }
 
-  runMonthlyLeaveAccrual(month?: string): Observable<any> {
-    const params = month ? new HttpParams().set('month', month) : undefined;
-    return this.http.post<any>(`${this.baseUrl}/leave/accrual/run-monthly`, {}, { params });
+  leaveStatement(year: number, empNo?: string): Observable<LeaveStatement> {
+    const params: Record<string, string | number> = empNo ? {year, empNo} : {year};
+    return this.http.get<LeaveStatement>(`${this.baseUrl}/leave/statement`, {params});
+  }
+
+  teamCalendar(month: string, department?: number): Observable<TeamCalendar> {
+    let params = new HttpParams().set('month', month);
+    if (department != null) params = params.set('department', department);
+    return this.http.get<TeamCalendar>(`${this.baseUrl}/leave/calendar`, {params});
+  }
+
+  saveMinimum(department: number, minimum: number, expected: number): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/leave/calendar/${department}/minimum`, {minimum, expected});
+  }
+
+  staffingImpact(id: number): Observable<StaffingImpact> {
+    return this.http.get<StaffingImpact>(`${this.baseUrl}/leave/${id}/staffing-impact`);
+  }
+
+  accrualPreview(month: string): Observable<AccrualPreview> {
+    return this.http.get<AccrualPreview>(`${this.baseUrl}/leave/accrual/preview`, {params: {month}});
+  }
+
+  postAccrual(month: string, token: string): Observable<{ processedEmployees: number }> {
+    return this.http.post<{ processedEmployees: number }>(`${this.baseUrl}/leave/accrual/post`, {month, token});
   }
 
   updateAnnualAccrualRate(monthlyAccrualDays: number): Observable<{ monthlyAccrualDays: number }> {

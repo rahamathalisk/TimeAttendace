@@ -11,6 +11,7 @@ import com.attendance.entity.TALeaveBalance;
 import com.attendance.entity.TALeaveType;
 import com.attendance.security.UserPrincipal;
 import com.attendance.service.LeaveService;
+import com.attendance.service.AccrualMonitor;
 import com.attendance.service.YearEndLeaveReview;
 import com.attendance.service.LeaveBalanceHistory;
 import com.attendance.service.LeaveRequestDetailsService;
@@ -37,6 +38,8 @@ public class LeaveController {
 
     @Autowired
     private LeaveService leaveService;
+    @Autowired
+    private AccrualMonitor accrualMonitor;
     @Autowired
     private YearEndLeaveReview yearEnd;
     @Autowired
@@ -208,7 +211,7 @@ public class LeaveController {
         }
         try {
             String username = userPrincipal.getUsername();
-            Map<String, Object> summary = leaveService.runMonthlyLeaveAccrual(username, month);
+            Map<String, Object> summary = accrualMonitor.manual(username, month, null);
             if (Boolean.TRUE.equals(summary.get("configurationRequired"))) {
                 return ResponseEntity.status(HttpStatus.CONFLICT).body(summary);
             }

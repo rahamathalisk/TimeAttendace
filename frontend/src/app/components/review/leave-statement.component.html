@@ -1,0 +1,78 @@
+<div class="page-header page-artwork page-artwork--balances">
+  <h1 class="page-title">{{ 'Employee Leave Statement' | tr }}</h1>
+</div>
+<section class="card">
+  <div class="review-bar">
+    <form class="review-filters" (ngSubmit)="load()">
+      @if (auth.isFullAdmin()) {
+        <label>{{ 'Employee' | tr }}
+          <select name="employee" [(ngModel)]="number" (ngModelChange)="load()" [disabled]="busy()" required>
+            <option value="">{{ 'Select an employee' | tr }}</option>
+            @for (employee of employees(); track employee.empNo) {
+              <option [value]="employee.empNo">#{{ employee.empNo }} · {{ employee.empName }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label>{{ 'Year' | tr }}<input type="number" name="year" min="1900" max="9999" [(ngModel)]="year"
+              (ngModelChange)="data.set(null)" [disabled]="busy()" required /></label>
+      <button type="submit" class="btn btn-secondary" [disabled]="busy() || !number">
+        <i class="pi pi-refresh"></i>{{ 'Refresh' | tr }}
+      </button>
+    </form>
+    <button type="button" class="btn btn-primary" [disabled]="!account()" (click)="download()">
+      <i class="pi pi-download"></i>{{ 'Export statement CSV' | tr }}
+    </button>
+  </div>
+  @if (data(); as result) {
+    <div class="review-tags" role="group" [attr.aria-label]="'Leave Type' | tr">
+      <strong>{{ result.name }} <bdi>#{{ result.number }}</bdi> · {{ result.year }}</strong>
+      @for (record of result.accounts; track record.code) {
+        <button type="button" [attr.aria-pressed]="record.code === code()" (click)="code.set(record.code)">{{ name(record) }}</button>
+      }
+    </div>
+    @if (account(); as item) {
+      <div class="figures">
+        <div>{{ (item.code === 'ANNUAL' ? 'Opening' : 'Entitlement') | tr }}<strong>{{ item.opening | number:'1.2-2' }}</strong></div>
+        <div>{{ 'Accrued' | tr }}<strong>{{ item.accrued | number:'1.2-2' }}</strong></div>
+        <div>{{ 'Used' | tr }}<strong>{{ item.used | number:'1.2-2' }}</strong></div>
+        <div>{{ 'Pending' | tr }}<strong>{{ item.pending | number:'1.2-2' }}</strong></div>
+        <div class="highlight">{{ 'Available days' | tr }}<strong>{{ item.available | number:'1.2-2' }}</strong></div>
+      </div>
+      @if (item.reconstructed) {
+        <p class="review-note"><i class="pi pi-info-circle"></i>
+          {{ 'Earlier history is reconstructed from saved requests and balances. Exact posting times may be unavailable.' | tr }}
+        </p>
+      }
+      <div class="scroll-area"><table>
+        <thead><tr>
+          <th>{{ 'Date' | tr }}</th><th>{{ 'Movement' | tr }}</th><th>{{ 'Request' | tr }}</th>
+          <th>{{ 'Used change' | tr }}</th><th>{{ 'Pending change' | tr }}</th>
+          <th>{{ 'Friday credit' | tr }}</th><th>{{ 'Above cap' | tr }}</th>
+          <th>{{ 'Net change' | tr }}</th><th>{{ 'Running balance' | tr }}</th>
+        </tr></thead>
+        <tbody>
+          @for (line of item.lines; track $index) {
+            <tr>
+              <td><bdi>{{ line.at | ddmmyyyy:'—' }}</bdi></td>
+              <td>{{ movement(line.event) }} @if (line.month) { <small><bdi>{{ line.month }}</bdi></small> }</td>
+              <td>@if (line.applicationId) {
+                <a routerLink="/leave" [queryParams]="{ tab:'history', requestDetails:line.applicationId }">
+                  <bdi>#{{ line.document || line.applicationId }}</bdi>
+                </a>
+                <small><bdi>{{ line.from | ddmmyyyy }} – {{ line.to | ddmmyyyy }}</bdi></small>
+              } @else { — }</td>
+              @for (amount of [line.used, line.pending, line.fridayCredit, line.ignored, line.change]; track $index) {
+                <td [class.credit]="$last && amount > 0" [class.emphasis]="$last && amount < 0">
+                  <bdi>{{ amount > 0 && $last ? '+' : '' }}{{ amount ? (amount | number:'1.0-2') : '—' }}</bdi>
+                </td>
+              }
+              <td><strong><bdi>{{ line.running | number:'1.2-2' }}</bdi></strong></td>
+            </tr>
+          }
+        </tbody>
+      </table></div>
+      <p class="review-note">{{ 'Friday credits are included in the net change. Approval moves reserved days to used days without a second deduction.' | tr }}</p>
+    } @else { <p class="message">{{ 'No saved balances for this year.' | tr }}</p> }
+  } @else { <p class="message">{{ (busy() ? 'Loading...' : 'Select an employee and a year.') | tr }}</p> }
+</section>

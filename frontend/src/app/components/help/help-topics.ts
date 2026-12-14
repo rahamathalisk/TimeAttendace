@@ -71,6 +71,30 @@ export const HELP_SECTIONS: HelpSection[] = [
         ]
       },
       {
+        title: 'Employee Leave Statement', menu: 'Leave Administration → Employee Leave Statement', route: '/leave-statement',
+        steps: [
+          'Choose a year and refresh. Administrators can also select another employee.',
+          'Choose a leave type. Follow each net change to the running balance. Select a document number to view the request.',
+          'Export the selected statement as CSV. Reconstructed entries may lack exact times.'
+        ]
+      },
+      {
+        title: 'Team Leave Calendar', menu: 'Leave Administration → Team Leave Calendar', route: '/team-calendar',
+        steps: [
+          'Choose a month and select a day to see approved absences and the lowest available headcount.',
+          'Administrators can select a department, change its minimum staff and confirm Save. Zero disables low staffing warnings.',
+          'Overlap and minimum staffing notices help reviewers plan coverage. They do not block approval.'
+        ]
+      },
+      {
+        title: 'Accrual Monitoring', menu: 'Leave Administration → Accrual Monitoring', route: '/accrual-monitor', access: 'admin',
+        steps: [
+          'Choose a month. Check the latest attempts, missing credits and amounts above the cap.',
+          'Verify that opening balances do not already include the selected month. Search and filter to inspect individual estimates.',
+          'Select Post all outstanding and confirm. The entire outstanding group is processed even when filtered. Refresh to verify the run.'
+        ]
+      },
+      {
         title: 'Year-End Leave Review', menu: 'Leave Administration → Year-End Leave Review',
         route: '/year-end-leave', access: 'admin',
         steps: [
@@ -96,7 +120,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         route: '/leave', params: { tab: 'balance' }, access: 'admin',
         steps: [
           'Confirm the current month is the next month due. Start regular accrual with the first month excluded from the old system closing balance.',
-          'Select the current or missed accrual month, choose Run monthly accrual, and confirm. Check the Annual Leave balance for that year and the MONTHLY_ACCRUAL entries.',
+          'Select the current or missed accrual month and choose Preview accrual. Review the employees before posting.',
           'If you repeat the run for the same month, employees already credited for that month are skipped. Review the result for employees who were newly credited.'
         ],
         note: 'Initial setup does not mark a month as accrued. Administrators can change the monthly rate and see the last and next automatic runs on the balance page. Previously posted credits retain their original amounts.'

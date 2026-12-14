@@ -6,7 +6,6 @@ import { DashboardComponent } from './components/dashboard/dashboard.component';
 import { MastersComponent } from './components/masters/masters.component';
 import { HolidayMasterComponent } from './components/masters/holiday-master.component';
 import { AttendanceComponent } from './components/attendance/attendance.component';
-import { LeaveComponent } from './components/leave/leave.component';
 import { ReportsComponent } from './components/reports/reports.component';
 import { RolesComponent } from './components/roles/roles.component';
 import { authGuard, adminGuard, adminOrManagerGuard, legacyWriteGuard } from './core/guards/auth.guard';
@@ -107,7 +106,7 @@ export const routes: Routes = [
       },
       {
         path: 'leave',
-        component: LeaveComponent,
+        loadComponent: () => import('./components/leave/leave.component').then(m => m.LeaveComponent),
         title: 'Leave Administration — Union of Automobile Agents'
       },
       {
@@ -121,6 +120,22 @@ export const routes: Routes = [
         path: 'attendance-exceptions',
         loadComponent: () => import('./components/review/attendance-exceptions.component').then(m => m.AttendanceExceptionsComponent),
         canActivate: [adminOrManagerGuard],
+      },
+      {
+        path: 'leave-statement',
+        loadComponent: () => import('./components/review/leave-statement.component').then(m => m.LeaveStatementComponent),
+        title: 'Employee Leave Statement'
+      },
+      {
+        path: 'team-calendar',
+        loadComponent: () => import('./components/review/team-calendar.component').then(m => m.TeamCalendarComponent),
+        title: 'Team Leave Calendar'
+      },
+      {
+        path: 'accrual-monitor',
+        loadComponent: () => import('./components/review/accrual-monitor.component').then(m => m.AccrualMonitorComponent),
+        canActivate: [adminGuard],
+        title: 'Accrual Monitoring'
       },
       {
         path: 'year-end-leave',

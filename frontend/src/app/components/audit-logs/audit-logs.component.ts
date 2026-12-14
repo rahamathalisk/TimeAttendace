@@ -13,6 +13,7 @@ const TYPES: Record<string, string> = {
   ATTENDANCE_ADJUSTMENT: 'Attendance adjustment', COMPANY: 'Company', DEPARTMENT: 'Department',
   ATTENDANCE_OUTAGE: 'Attendance outage',
   PUNCH_CORRECTION_REQUEST: 'Punch correction request',
+  LEAVE_STAFFING: 'Minimum staffing',
   LEAVE_ACCRUAL_RATE: 'Leave accrual rate',
   DEPARTMENT_LOCATION: 'Department location', EMPLOYEE: 'Employee Master', GPS_PIN: 'GPS pin',
   HOLIDAY: 'Holiday', LEAVE_BALANCE: 'Leave balance', LEAVE_WORKFLOW: 'Leave approval hierarchy',

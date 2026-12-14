@@ -14,7 +14,6 @@ import com.attendance.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,18 +87,13 @@ public class LeaveService {
     public record AutomaticAccrualRun(Instant completedAt, String accrualMonth, int processedEmployees) {}
     public record AccrualSchedule(String monthlyCron, String dailyCron, Instant nextRun, AutomaticAccrualRun lastRun) {}
 
-    @Scheduled(cron = "${leave.accrual.monthly-cron:-}", zone = "Asia/Kuwait")
-    @Scheduled(cron = "${leave.accrual.daily-cron:-}", zone = "Asia/Kuwait")
-    public void scheduledMonthlyLeaveAccrual() {
-        var result = runMonthlyLeaveAccrual("SYSTEM_AUTO", null);
-        if (!Boolean.TRUE.equals(result.get("configurationRequired"))) {
-            jdbc.update("""
-                    INSERT INTO ta_leave_accrual_schedule (schedule_id, completed_at_utc, accrual_month, processed_employees)
-                    VALUES (1, UTC_TIMESTAMP(6), ?, ?) AS completed
-                    ON DUPLICATE KEY UPDATE completed_at_utc = completed.completed_at_utc,
-                        accrual_month = completed.accrual_month, processed_employees = completed.processed_employees
-                    """, result.get("accrualMonth"), result.get("processedEmployees"));
-        }
+    void recordScheduledRun(Map<String, Object> result) {
+        jdbc.update("""
+                INSERT INTO ta_leave_accrual_schedule (schedule_id, completed_at_utc, accrual_month, processed_employees)
+                VALUES (1, UTC_TIMESTAMP(6), ?, ?) AS completed
+                ON DUPLICATE KEY UPDATE completed_at_utc = completed.completed_at_utc,
+                    accrual_month = completed.accrual_month, processed_employees = completed.processed_employees
+                """, result.get("accrualMonth"), result.get("processedEmployees"));
     }
 
     @Transactional(readOnly = true)
@@ -329,7 +323,7 @@ public class LeaveService {
         return rate;
     }
 
-    private BigDecimal monthlyAccrualDays(TALeaveType type) {
+    BigDecimal monthlyAccrualDays(TALeaveType type) {
         if (!legacyReadOnly) return type.getMonthlyAccrualDays();
         return jdbc.query("""
                 SELECT monthly_accrual_days FROM ta_portal_leave_accrual_rate WHERE leave_type_id = ?

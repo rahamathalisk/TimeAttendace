@@ -176,7 +176,7 @@
       <button
         type="button"
         class="top-nav-link"
-        [class.active]="isRouteActive(['/leave', '/year-end-leave'])"
+        [class.active]="isRouteActive(['/leave', '/year-end-leave', '/leave-statement', '/team-calendar', '/accrual-monitor'])"
         [attr.aria-expanded]="openDropdown() === 'leave'"
         (click)="toggleDropdown('leave')"
       >
@@ -195,6 +195,12 @@
             <i class="pi pi-sign-in" aria-hidden="true"></i>
             <span>{{ &quot;Apply Leave Resumption&quot; | tr }}</span>
           </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave-statement')">
+            <i class="pi pi-book" aria-hidden="true"></i><span>{{ 'Employee Leave Statement' | tr }}</span>
+          </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/team-calendar')">
+            <i class="pi pi-calendar" aria-hidden="true"></i><span>{{ 'Team Leave Calendar' | tr }}</span>
+          </button>
           <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance' })">
             <i class="pi pi-chart-pie" aria-hidden="true"></i>
             <span>{{ &quot;Leave Tracking &amp; Balances&quot; | tr }}</span>
@@ -205,6 +211,9 @@
           </button>
           @if (authService.isFullAdmin()) {
             <div class="dropdown-sep"></div>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/accrual-monitor')">
+              <i class="pi pi-chart-line" aria-hidden="true"></i><span>{{ 'Accrual Monitoring' | tr }}</span>
+            </button>
             <button type="button" class="dropdown-option" (click)="navigateTo('/year-end-leave')">
               <i class="pi pi-calendar-clock" aria-hidden="true"></i>
               <span>{{ 'Year-End Leave Review' | tr }}</span>
@@ -250,7 +259,7 @@
       <button
         type="button"
         class="top-nav-link"
-        [class.active]="isRouteActive(['/leave'])"
+        [class.active]="isRouteActive(['/leave', '/leave-statement', '/team-calendar'])"
         [attr.aria-expanded]="openDropdown() === 'leave'"
         (click)="toggleDropdown('leave')"
       >
@@ -268,6 +277,12 @@
           <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'history' })">
             <i class="pi pi-sign-in" aria-hidden="true"></i>
             <span>{{ &quot;Apply Leave Resumption&quot; | tr }}</span>
+          </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/leave-statement')">
+            <i class="pi pi-book" aria-hidden="true"></i><span>{{ 'Employee Leave Statement' | tr }}</span>
+          </button>
+          <button type="button" class="dropdown-option" (click)="navigateTo('/team-calendar')">
+            <i class="pi pi-calendar" aria-hidden="true"></i><span>{{ 'Team Leave Calendar' | tr }}</span>
           </button>
           <button type="button" class="dropdown-option" (click)="navigateTo('/leave', { tab: 'balance' })">
             <i class="pi pi-chart-pie" aria-hidden="true"></i>

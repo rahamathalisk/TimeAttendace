@@ -1,13 +1,13 @@
 import { SuccessToastService } from '../../core/services/success-toast.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
-import { toLocalIso } from '../../core/date/date-format';
+import { isoToDisplay, toLocalIso } from '../../core/date/date-format';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
 import { Component, OnInit, computed, signal, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { forkJoin, of } from 'rxjs';
+import { firstValueFrom, forkJoin, of } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -53,7 +53,6 @@ export class LeaveComponent implements OnInit {
   accrualMonth = this.currentAccrualMonth;
   activeTab = signal<LeaveTab>('apply');
   isLoading = signal<boolean>(false);
-  isAccruing = signal(false);
   savingAccrualRate = signal(false);
   accrualRateDraft: number | null = null;
   accrualSchedule = signal<LeaveAccrualSchedule | null>(null);
@@ -669,9 +668,31 @@ export class LeaveComponent implements OnInit {
   }
 
   // --- 2. 1-CLICK APPROVE & BALANCE DEDUCTION ---
+  readonly checkingImpact = signal(false);
+
   async onApprove(appId: number, docNo?: number): Promise<void> {
+    if (this.checkingImpact()) return;
     const label = docNo || appId;
-    const comment = await this.dialogService.confirmDecision('approve', this.language.message('Approve leave request #{0}?', label));
+    let summary = '';
+    this.checkingImpact.set(true);
+    try {
+      const impact = await firstValueFrom(this.apiService.staffingImpact(appId));
+      if (impact.lowest !== null) {
+        summary = this.language.message('Lowest staffing if approved {0} · Minimum {1} · Overlapping workdays {2}.',
+          impact.lowest, impact.minimum, impact.overlaps);
+        if (impact.shortages.length) {
+          const dates = impact.shortages.slice(0, 4).map(day => isoToDisplay(day)).join(', ');
+          summary += ' ' + this.language.message('Below minimum on {0} days ({1}).', impact.shortages.length,
+            dates + (impact.shortages.length > 4 ? '…' : ''));
+        }
+      }
+    } catch {
+      summary = this.language.translate('Staffing could not be checked. Verify team coverage before approving.');
+    } finally {
+      this.checkingImpact.set(false);
+    }
+    const comment = await this.dialogService.confirmDecision('approve',
+      [summary, this.language.message('Approve leave request #{0}?', label)].filter(Boolean).join(' '));
     if (comment === null) return;
     this.apiService.approveLeave(appId, comment).subscribe({
       next: app => {
@@ -866,7 +887,7 @@ export class LeaveComponent implements OnInit {
 
   async saveAccrualRate(): Promise<void> {
     const rate = this.accrualRateDraft;
-    if (this.savingAccrualRate() || this.isAccruing() || !this.authService.isFullAdmin()) return;
+    if (this.savingAccrualRate() || !this.authService.isFullAdmin()) return;
     if (rate === null || rate < 0.01 || rate > 90 || Number(rate.toFixed(2)) !== rate) {
       this.errorMsg.show('Enter monthly accrual days between 0.01 and 90 with up to two decimals.');
       return;
@@ -890,35 +911,14 @@ export class LeaveComponent implements OnInit {
     });
   }
 
-  async onRunMonthlyAccrual(): Promise<void> {
-    if (this.isAccruing() || this.savingAccrualRate() || !this.authService.isFullAdmin()) return;
+  onRunMonthlyAccrual(): void {
+    if (!this.authService.isFullAdmin() || this.savingAccrualRate()) return;
     const month = this.accrualMonth;
     if (!/^[0-9]{4}-(0[1-9]|1[0-2])$/.test(month) || month > this.currentAccrualMonth) {
       this.errorMsg.show('Choose the current month or a past month.');
       return;
     }
-    const confirmed = await this.dialogService.confirm({
-      title: 'Run Monthly Leave Accrual',
-      message: this.language.message('Post Annual Leave accrual for {0} to eligible employees?', month),
-      confirmText: 'Run Accrual',
-      variant: 'warning'
-    });
-    if (!confirmed || this.isAccruing() || this.savingAccrualRate()) return;
-    this.isAccruing.set(true);
-    this.errorMsg.clear();
-    this.apiService.runMonthlyLeaveAccrual(month).subscribe({
-      next: (res) => {
-        this.isAccruing.set(false);
-        this.successToast.show(res?.message || 'Monthly accrual completed.');
-        this.errorMsg.clear();
-        this.loadBalances();
-
-      },
-      error: (err) => {
-        this.isAccruing.set(false);
-        this.errorMsg.show(err.error?.message || 'Failed to run monthly accrual.');
-      }
-    });
+    void this.router.navigate(['/accrual-monitor'], { queryParams: { month } });
   }
 
   // --- 4. LEAVE RESUMPTION & RESUMPTION APPROVAL ---

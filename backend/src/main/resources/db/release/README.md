@@ -103,12 +103,21 @@ After migration 15, stop application writes and scheduled jobs, verify a restora
 - Check historical shifts before and after an effective date and a removal. Deleting an approved correction's adjustment records a reversal and allows a replacement. Review any missing adjustments from before migration separately.
 - Before rolling back the app, review post-cutover reversals, carry-forward adjustments and dated shift removals. Older versions cannot interpret those records reliably. Retain the backup and the audit trail.
 
+### Phase 4 leave statements, team calendar and accrual monitoring
+
+For both deployment profiles, apply [17-leave-monitoring.sql](17-leave-monitoring.sql) after migration 16 and before starting the matching application. Use a verified backup and pause automatic accrual during deployment. Check the selected database first. Grant the runtime account `SELECT` and `INSERT` on `ta_leave_accrual_run` and `SELECT`, `INSERT` and `UPDATE` on `ta_leave_staffing`. Migration 17 creates two empty tables without changing existing balances, requests or logs. Verify both definitions if either table already exists.
+
+- Sign in as an employee and reconcile a statement with Leave Tracking & Balances. The starting balance is inferred from recorded changes and the current available balance for the year. Earlier requests may lack individual decisions and timestamps.
+- Check the department calendar and an assigned approval. Staffing warnings are advisory. The default minimum is one employee. Administrators can set zero to disable low staffing warnings.
+- Open Accrual Monitoring as an administrator. Verify the rate, schedule and outstanding employees. Check historical months against the imported opening balances first. Missing logs alone do not establish that a credit is owed. Do not post credits as a deployment test.
+- Resume the configured schedule on one application instance after verification. Run attempts are recorded from deployment onward. Check server logs if the database is unavailable. To roll back the app, pause jobs, keep both new tables and inspect credits already posted before enabling the previous version.
+
 ### Shared production schema
 
 Set the Spring profile to `shared-tadb` only for a shared portal. Keep automatic accrual paused until verification finishes. Verify the deployed schema and select only the missing portal migrations on a restored copy first.
 
 1. Confirm that the portal already has the baseline leave, workflow, holiday, session, audit and outage tables. Use [09-portal-leave-lock.sql](shared/09-portal-leave-lock.sql) and [13-shared-tadb-accrual.sql](shared/13-shared-tadb-accrual.sql) for portal locking and rate overrides. Give the runtime account SELECT, INSERT and UPDATE on those portal tables. Preserve legacy department column `ArDeptName`. Skip the standalone mobile trigger (11). Shared approvals use the correction request table directly.
-2. Check [12-punch-correction-requests.sql](12-punch-correction-requests.sql) and the common leave catalog, request, movement and integrity migrations 13–16 above. These are separate from the shared-only scripts with similar numbers. This version requires the current request fields, movement history, balance versions and correction reversal column. Review catalog changes with HR before applying 13 and 14. Do not run standalone legacy schema alterations against a shared database.
+2. Check [12-punch-correction-requests.sql](12-punch-correction-requests.sql) and the common leave catalog, request, movement, integrity and monitoring migrations 13–17 above. These are separate from the shared-only scripts with similar numbers. This version requires the current request fields, movement history, balance versions and correction reversal column. Review catalog changes with HR before applying 13 and 14. Do not run standalone legacy schema alterations against a shared database.
 3. Review the schema and account names in [14-shared-master-grants.sql](shared/14-shared-master-grants.sql) before granting access. Keep `SHARED_EMPLOYEE_CHANGES=false` to disable Employee Master writes. With grants in place the shared profile allows admin master edits. Account changes, password resets and legacy attendance writes stay disabled.
 4. Build with the target base path, configure the reverse proxy to forward its API under the same path, and set `AUTH_COOKIE_PATH` accordingly. Test sign-in, balance review, employee editing, punch corrections and live exports against a copy before release.
 
