@@ -264,6 +264,7 @@ export interface LeaveEmployeeDetails {
   email?: string;
   mobile?: string;
   delegates: { empNo: string; name: string }[];
+  approvalChain: { level: number; empNo?: string; name: string; nameAr?: string; available: boolean }[];
 }
 
 export interface LeaveRequestDetails {

@@ -364,6 +364,38 @@
       font-weight: 700;
     }
   }
+
+  .apply-approval-chain {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 0.3rem 0.65rem;
+      padding: 0.35rem 0.5rem;
+      border: 1px solid var(--border-color);
+      border-radius: 0.35rem;
+    }
+
+    .approval-level {
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .approval-person {
+      overflow-wrap: anywhere;
+
+      small {
+        color: var(--text-muted);
+        margin-inline-start: 0.25rem;
+      }
+    }
+  }
 }
 
 .action-btn-group {

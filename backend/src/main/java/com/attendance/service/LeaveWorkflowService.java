@@ -19,6 +19,7 @@ public class LeaveWorkflowService {
     public enum Type { LEAVE, RESUMPTION }
 
     public record Approver(String userId, String empNo, String name) {}
+    public record ApprovalLevel(int level, String empNo, String name, String nameAr, boolean available) {}
     private record Step(int number, String approver, String status) {}
     private record InboxStep(String approver, Integer number, int total) {}
 
@@ -45,6 +46,21 @@ public class LeaveWorkflowService {
                 SELECT APPROVER_USER_ID FROM ta_leave_workflow_config
                 WHERE EMP_SEQ = ? ORDER BY STEP_NO
                 """, String.class, employeeId);
+    }
+
+    public List<ApprovalLevel> getApprovalChain(int employeeId) {
+        return jdbc.query("""
+                SELECT w.STEP_NO, r.EMPNO,
+                       COALESCE(NULLIF(e.EmpName, ''), NULLIF(r.NAME, ''), w.APPROVER_USER_ID) AS approver_name,
+                       e.ArEmpName,
+                       (r.STATUS = 'A' AND r.USER_ROLE IN (2, 3) AND e.Status = 'A') AS available
+                FROM ta_leave_workflow_config w
+                LEFT JOIN ta_app_reg r ON r.USER_ID = w.APPROVER_USER_ID
+                LEFT JOIN ta_employee e ON e.EmpNo = r.EMPNO
+                WHERE w.EMP_SEQ = ?
+                ORDER BY w.STEP_NO
+                """, (row, index) -> new ApprovalLevel(row.getInt("STEP_NO"), row.getString("EMPNO"),
+                row.getString("approver_name"), row.getString("ArEmpName"), row.getBoolean("available")), employeeId);
     }
 
     @Transactional

@@ -57,6 +57,8 @@ export class LeaveComponent implements OnInit {
   private readonly leaveTypeCatalogLoaded = signal(false);
   private balanceRequest = 0;
   private applicationsRequest = 0;
+  private employeeDetailsRequest = 0;
+  private pendingEmployeeDetails = '';
   holidayDates = signal<ReadonlySet<string> | null>(null);
   balances = signal<LeaveBalance[]>([]);
   accrualLogs = signal<LeaveAccrualLog[]>([]);
@@ -283,19 +285,28 @@ export class LeaveComponent implements OnInit {
 
   private loadEmployeeDetails(): void {
     const empNo = this.getEffectiveEmpNo();
-    if (!empNo || this.employeeDetails()?.empNo === empNo) return;
+    if (!empNo || this.employeeDetails()?.empNo === empNo || this.pendingEmployeeDetails === empNo) return;
+    if (this.authService.isAdmin() && !this.employees().some(employee => employee.empNo === empNo)) return;
+    const request = ++this.employeeDetailsRequest;
+    this.pendingEmployeeDetails = empNo;
     this.employeeDetails.set(null);
     this.contactEmail = '';
     this.contactPhone = '';
     this.apiService.getLeaveEmployeeDetails(empNo).subscribe({
       next: details => {
+        if (request !== this.employeeDetailsRequest) return;
+        this.pendingEmployeeDetails = '';
         if (empNo !== this.getEffectiveEmpNo()) return;
         this.employeeDetails.set(details);
         this.contactEmail = details.email ?? '';
         this.contactPhone = details.mobile ?? '';
       },
-      error: () => {
-        if (empNo === this.getEffectiveEmpNo()) this.errorMsg.show('Could not load employee details.');
+      error: error => {
+        if (request !== this.employeeDetailsRequest) return;
+        this.pendingEmployeeDetails = '';
+        if (empNo !== this.getEffectiveEmpNo() || this.activeTab() !== 'apply') return;
+        this.errorMsg.show(error.status === 404 && this.authService.isEmployee()
+          ? 'No employee record is linked to this account.' : 'Could not load employee details.');
       }
     });
   }

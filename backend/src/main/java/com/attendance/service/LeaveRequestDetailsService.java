@@ -16,22 +16,26 @@ import java.util.List;
 public class LeaveRequestDetailsService {
     public static final int MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
     private final JdbcTemplate jdbc;
+    private final LeaveWorkflowService workflow;
 
-    public LeaveRequestDetailsService(JdbcTemplate jdbc) {
+    public LeaveRequestDetailsService(JdbcTemplate jdbc, LeaveWorkflowService workflow) {
         this.jdbc = jdbc;
+        this.workflow = workflow;
     }
 
     public record Delegate(String empNo, String name) {}
     public record EmployeeDetails(String empNo, String name, String nameAr, LocalDate joiningDate, String grade,
                                   String title, String department, String location, String email, String mobile,
-                                  List<Delegate> delegates) {}
+                                  List<Delegate> delegates, List<LeaveWorkflowService.ApprovalLevel> approvalChain) {}
     public record Details(Integer extensionDocumentNo, boolean travellingAbroad, String email, String mobile,
                           String address, String phone, String delegate, String comments, String attachmentName) {}
     public record Attachment(String name, String type, byte[] bytes) {}
 
     public EmployeeDetails employeeDetails(String employeeNo) {
         return jdbc.query("""
-                SELECT e.EmpNo, e.EmpName, e.ArEmpName, e.Doj, e.JrsrInd, e.Email, e.Mobile, e.DeptCode,
+                SELECT e.EmpSeq, e.EmpNo, e.EmpName, e.ArEmpName,
+                       CASE WHEN YEAR(e.Doj) = 0 THEN NULL ELSE e.Doj END AS Doj,
+                       e.JrsrInd, e.Email, e.Mobile, e.DeptCode,
                        d.DeptName, l.LocDesc,
                        COALESCE((SELECT DesgDesc FROM tav_desig WHERE DesgCode = e.DesigCode LIMIT 1), e.DesigCode) AS title
                 FROM ta_employee e
@@ -41,7 +45,8 @@ public class LeaveRequestDetailsService {
                 """, (row, index) -> new EmployeeDetails(row.getString("EmpNo"), row.getString("EmpName"),
                 row.getString("ArEmpName"), row.getObject("Doj", LocalDate.class), row.getString("JrsrInd"),
                 row.getString("title"), row.getString("DeptName"), row.getString("LocDesc"),
-                row.getString("Email"), row.getString("Mobile"), delegates(row.getObject("DeptCode"), employeeNo)),
+                row.getString("Email"), row.getString("Mobile"), delegates(row.getObject("DeptCode"), employeeNo),
+                workflow.getApprovalChain(row.getInt("EmpSeq"))),
                 employeeNo).stream().findFirst()
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found."));
     }

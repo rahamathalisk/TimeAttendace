@@ -134,6 +134,7 @@
           @let type = selectedType();
           @let balance = selectedLeaveBalance();
           @let requested = calculateDays();
+          <h4 class="leave-request-section">{{ 'Leave Dates and Days' | tr }}</h4>
           <dl class="leave-field-grid">
             <div><dt>{{ 'Last Working Day' | tr }}</dt><dd>{{ (nearestWorkingDay(fromDate, -1) | ddmmyyyy) || '—' }}</dd></div>
             <div><dt>{{ 'Expected Resumption Date' | tr }}</dt><dd>{{ (nearestWorkingDay(toDate, 1) | ddmmyyyy) || '—' }}</dd></div>
@@ -153,6 +154,27 @@
             <div class="leave-balance-value"><dt>{{ 'Balance at Leave Start' | tr }}</dt><dd>{{ available === null ? '—' : (available | number:'1.0-2') }}</dd></div>
             <div class="leave-balance-value"><dt>{{ 'Balance After Request' | tr }}</dt><dd>{{ available === null ? '—' : (available - requested | number:'1.0-2') }}</dd></div>
           </dl>
+          @if (employeeDetails(); as employee) {
+            <section aria-labelledby="apply-approval-chain-heading">
+              <h4 id="apply-approval-chain-heading" class="leave-request-section">{{ 'Leave Approval Chain' | tr }}</h4>
+              @if (employee.approvalChain.length) {
+                <ol class="apply-approval-chain">
+                  @for (approver of employee.approvalChain; track approver.level) {
+                    <li>
+                      <span class="approval-level">{{ 'Level' | tr }} {{ approver.level }}</span>
+                      <span class="approval-person">
+                        {{ (language.language() === 'ar' ? approver.nameAr : null) || approver.name }}
+                        @if (approver.empNo) { <small><bdi>#{{ approver.empNo }}</bdi></small> }
+                      </span>
+                      @if (!approver.available) { <span class="badge badge-warning">{{ 'Approver unavailable' | tr }}</span> }
+                    </li>
+                  }
+                </ol>
+              } @else {
+                <p class="text-muted">{{ 'Shared approval inbox' | tr }}</p>
+              }
+            </section>
+          }
         </div>
       </section>
     </div>
