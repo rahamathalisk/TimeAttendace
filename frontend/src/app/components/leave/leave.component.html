@@ -20,9 +20,6 @@
     </time>
   </div>
 
-  <!-- Notifications -->
-
-
 
   <!-- TAB 1: QUICK APPLY LEAVE -->
   @if (activeTab() === 'apply') {
@@ -394,7 +391,10 @@
     <div class="approval-inbox" [class.no-pending]="!pendingApprovals().length && !pendingResumptions().length">
       <section class="card approval-queue" aria-labelledby="pending-leave-title">
         <header class="card-header">
-          <h2 class="card-title" id="pending-leave-title">{{ 'Pending Leave Requests' | tr }}</h2>
+          <h2 class="card-title approval-heading" id="pending-leave-title">
+            <i class="pi pi-calendar-plus approval-heading-icon" aria-hidden="true"></i>
+            {{ 'Pending Leave Requests' | tr }}
+          </h2>
           <span class="approval-count" [class.has-pending]="pendingApprovals().length > 0">
             <bdi>{{ pendingApprovals().length }}</bdi> {{ 'Pending' | tr }}
           </span>
@@ -428,7 +428,7 @@
                     <td><span class="badge badge-info">{{ (getAppLeaveName(app)) | tr }}</span></td>
                     <td>{{ app.fromDate | ddmmyyyy }} {{ &quot;to&quot; | tr }} {{ app.toDate | ddmmyyyy }}</td>
                     <td><strong class="text-primary">{{ app.totalDays }} {{ &quot;d&quot; | tr }}</strong></td>
-                    <td>{{ app.reason }}</td>
+                    <td class="approval-comment" dir="auto">{{ app.reason }}</td>
                     <td>
                       <div class="action-btn-group">
                         <button type="button" class="btn btn-sm btn-secondary" (click)="showRequestDetails(app.leaveAppId!)">
@@ -456,7 +456,10 @@
       </section>
       <section class="card approval-queue" aria-labelledby="pending-resumptions-title">
         <header class="card-header">
-          <h2 class="card-title" id="pending-resumptions-title">{{ 'Pending Duty Resumptions' | tr }}</h2>
+          <h2 class="card-title approval-heading" id="pending-resumptions-title">
+            <i class="pi pi-sign-in approval-heading-icon return-to-duty" aria-hidden="true"></i>
+            {{ 'Pending Duty Resumptions' | tr }}
+          </h2>
           <span class="approval-count" [class.has-pending]="pendingResumptions().length > 0">
             <bdi>{{ pendingResumptions().length }}</bdi> {{ 'Pending' | tr }}
           </span>
@@ -488,7 +491,7 @@
                     <td><span class="badge badge-secondary">{{ (getAppLeaveName(res)) | tr }}</span></td>
                     <td>{{ res.fromDate | ddmmyyyy }} {{ &quot;to&quot; | tr }} {{ res.toDate | ddmmyyyy }} ({{ res.totalDays }}{{ &quot;d)&quot; | tr }}</td>
                     <td><strong class="text-success">{{ res.resumptionDate | ddmmyyyy }}</strong></td>
-                    <td>{{ res.resumptionRemarks || ('Duty resumed' | tr) }}</td>
+                    <td class="approval-comment" dir="auto">{{ res.resumptionRemarks || ('Duty resumed' | tr) }}</td>
                     <td>
                       <div class="action-btn-group">
                         <button class="btn btn-sm btn-success" (click)="onApproveResumption(res.leaveAppId!, res.docNo)">

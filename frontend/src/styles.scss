@@ -426,6 +426,31 @@ code {
 }
 
 /* Responsive & Overflow-Safe Form Controls */
+.approval-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-inline-size: 0;
+}
+
+.approval-heading-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2rem;
+  block-size: 2rem;
+  border: 1px solid #d4e4f6;
+  border-radius: 0.55rem;
+  background: #eef5ff;
+  color: #245a96;
+  font-size: 0.95rem;
+
+  &.return-to-duty {
+    border-color: #c9e7e0;
+    background: #eaf7f3;
+    color: #176553;
+  }
+}
+
 // Missing values are marked only after a submission attempt.
 input[data-required-missing],
 select[data-required-missing],

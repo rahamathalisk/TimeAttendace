@@ -140,7 +140,15 @@
   }
 }
 
-.dashboard-approvals > .card-header { gap: 0.5rem; flex-wrap: wrap; }
+.dashboard-approvals {
+  > .card-header {
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    background: #f8fbff;
+  }
+
+  > .card-header .btn { white-space: normal; }
+}
 
 .dashboard-approval-grid {
   display: grid;
@@ -159,12 +167,19 @@
   }
 
   h3 {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0 0 0.4rem;
+    margin: 0;
+    color: #1e3550;
     font-size: 0.92rem;
   }
+}
+
+.approval-queue-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.55rem;
+  margin-block-end: 0.55rem;
 }
 
 .dashboard-approval-list {
@@ -173,13 +188,39 @@
   list-style: none;
 
   li {
-    padding-block: 0.45rem;
+    display: grid;
+    gap: 0.18rem;
+    padding: 0.55rem 0.6rem;
+    border: 1px solid #e3eaf3;
+    border-radius: 0.5rem;
+    background: #fff;
     color: #334155;
     font-size: 0.85rem;
     overflow-wrap: anywhere;
 
-    & + li { border-block-start: 1px solid #e2e8f0; }
+    & + li { margin-block-start: 0.35rem; }
   }
+
+  .approval-queue-empty {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    border-style: dashed;
+    background: #f8fafc;
+
+    i { color: #15803d; }
+  }
+}
+
+.approval-request-employee strong { color: #102f50; }
+
+.approval-request-note {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  color: #475569;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .approval-reference, .approval-note {

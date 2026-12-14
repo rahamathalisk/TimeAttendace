@@ -68,27 +68,31 @@
       <header class="card-header">
         <h2 class="card-title" id="dashboard-approvals-title">{{ 'Leave Approvals' | tr }}</h2>
         <a class="btn btn-sm btn-secondary" routerLink="/leave" [queryParams]="{ tab: 'approve' }">
-          {{ 'Open approval inbox' | tr }}
+          <i class="pi pi-inbox" aria-hidden="true"></i> {{ 'Open approval inbox' | tr }}
         </a>
       </header>
       <div class="dashboard-approval-grid">
         @for (queue of approvalQueues; track queue.title) {
           <div class="dashboard-approval-queue">
-            <h3>
-              {{ queue.title | tr }}
+            <div class="approval-queue-heading">
+              <h3 class="approval-heading">
+                <i class="pi approval-heading-icon" [class.pi-calendar-plus]="!queue.resumption"
+                  [class.pi-sign-in]="queue.resumption" [class.return-to-duty]="queue.resumption" aria-hidden="true"></i>
+                {{ queue.title | tr }}
+              </h3>
               @if (queue.rows(); as rows) {
                 <span class="badge" [class.badge-warning]="rows.length" [class.badge-secondary]="!rows.length">
-                  <bdi>{{ rows.length }}</bdi>
+                  <bdi>{{ rows.length }}</bdi> {{ 'Pending' | tr }}
                 </span>
               }
-            </h3>
+            </div>
             @if (loadingApprovals() && !queue.rows()) {
               <p class="approval-note">{{ 'Loading approval requests…' | tr }}</p>
             } @else if (queue.rows(); as rows) {
               <ul class="dashboard-approval-list">
                 @for (request of rows.slice(0, 4); track request.leaveAppId) {
                   <li>
-                    <div>
+                    <div class="approval-request-employee">
                       @if (request.empName) { <strong dir="auto">{{ request.empName }}</strong> }
                       <bdi class="approval-reference">#{{ request.empNo }}</bdi>
                     </div>
@@ -105,6 +109,9 @@
                         <span>{{ request.totalDays }} {{ 'days' | tr }}</span>
                       }
                     </div>
+                    @if (queue.resumption ? request.resumptionRemarks : request.reason) {
+                      <p class="approval-request-note" dir="auto">{{ queue.resumption ? request.resumptionRemarks : request.reason }}</p>
+                    }
                     <div class="approval-reference">
                       <span>{{ 'Doc #' | tr }} <bdi>{{ request.docNo || request.leaveAppId }}</bdi></span>
                       @if (request.workflowStep) {
@@ -114,7 +121,8 @@
                     </div>
                   </li>
                 } @empty {
-                  <li class="approval-note">
+                  <li class="approval-note approval-queue-empty">
+                    <i class="pi pi-check-circle" aria-hidden="true"></i>
                     {{ (queue.resumption ? 'No pending duty resumptions to approve.' : 'No pending leave requests requiring approval.') | tr }}
                   </li>
                 }

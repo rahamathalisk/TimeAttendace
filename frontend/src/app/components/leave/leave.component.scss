@@ -21,8 +21,24 @@
   margin: 0;
   min-width: 0;
 
-  > .card-header { gap: 0.5rem; padding: 0.6rem 0.85rem; }
+  > .card-header {
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding: 0.6rem 0.85rem;
+    background: #f8fbff;
+  }
+
   th { white-space: nowrap; }
+  td { vertical-align: middle; }
+  .approval-comment { min-inline-size: 9rem; max-inline-size: 24rem; overflow-wrap: anywhere; }
+  .action-btn-group { flex-wrap: wrap; }
+  .btn-danger {
+    border-color: #fecaca;
+    background: #fff;
+    color: #b91c1c;
+
+    &:hover { background: #fef2f2; }
+  }
   .table-container:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
 }
 
