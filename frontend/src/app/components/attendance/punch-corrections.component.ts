@@ -9,6 +9,7 @@ import { TranslatePipe } from '../../core/i18n';
 import { PunchCorrectionDraft, PunchCorrectionRequest } from '../../core/models/models';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { DialogService } from '../../core/services/dialog.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 
 @Component({
@@ -21,6 +22,7 @@ export class PunchCorrectionsComponent implements OnInit {
   private readonly api = inject(ApiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly error = createErrorToast();
+  private readonly dialog = inject(DialogService);
   readonly auth = inject(AuthService);
   readonly rows = signal<PunchCorrectionRequest[]>([]);
   readonly loading = signal(false);
@@ -65,12 +67,13 @@ export class PunchCorrectionsComponent implements OnInit {
     });
   }
 
-  submit(): void {
+  async submit(): Promise<void> {
     if (this.busy()) return;
     if (!this.draft.date || !this.draft.time || !this.draft.reason.trim()) {
       this.error.show('Enter the date, time and reason for the missing punch.');
       return;
     }
+    if (!await this.dialog.confirmChange('submit')) return;
     this.error.clear();
     this.busy.set(true);
     this.api.requestPunchCorrection(this.draft).pipe(
@@ -90,12 +93,13 @@ export class PunchCorrectionsComponent implements OnInit {
     this.note = '';
   }
 
-  decide(row: PunchCorrectionRequest, approve: boolean): void {
+  async decide(row: PunchCorrectionRequest, approve: boolean): Promise<void> {
     if (this.busy()) return;
     if (!approve && !this.note.trim()) {
       this.error.show('Enter a reason for rejecting the request.');
       return;
     }
+    if (!await this.dialog.confirmChange(approve ? 'approve' : 'reject')) return;
     this.error.clear();
     this.busy.set(true);
     this.api.decidePunchCorrection(row.id, approve, this.note).pipe(

@@ -157,12 +157,14 @@ export class AttendanceComponent implements OnInit {
     }
   }
 
-  submitManualEntry(): void {
+  async submitManualEntry(): Promise<void> {
+    if (this.isSubmitting()) return;
     if (!this.selectedEmpNo || !this.entryDate || !this.entryTime) {
       this.errorMessage.show('Please select an employee, entry date, and time.');
       return;
     }
 
+    if (!await this.dialogService.confirmChange('save')) return;
     this.isSubmitting.set(true);
     this.errorMessage.clear();
 

@@ -239,6 +239,7 @@
 }
 
 .approval-reference bdi { white-space: nowrap; }
+.approval-reference a { text-decoration: underline; text-underline-offset: 0.12em; }
 strong + bdi.approval-reference { margin-inline-start: 0.4rem; }
 .approval-note { margin: 0; }
 .approval-more { display: inline-block; margin-block-start: 0.35rem; }

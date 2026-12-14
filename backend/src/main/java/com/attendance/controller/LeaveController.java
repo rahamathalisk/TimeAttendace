@@ -84,7 +84,7 @@ public class LeaveController {
     @GetMapping("/{leaveAppId}/request-details")
     public LeaveRequestDetailsService.Details requestDetails(@PathVariable Integer leaveAppId,
             @AuthenticationPrincipal UserPrincipal user) {
-        return requestDetails.details(leaveService.getLeaveApplication(leaveAppId, user));
+        return leaveService.getRequestDetails(leaveAppId, user);
     }
 
     @GetMapping("/{leaveAppId}/approval-chain")

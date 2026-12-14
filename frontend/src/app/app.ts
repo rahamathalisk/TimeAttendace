@@ -1,7 +1,8 @@
 import { TranslatePipe } from './core/i18n';
-import { Component, signal, HostListener, inject } from '@angular/core';
+import { afterRenderEffect, Component, ElementRef, signal, HostListener, inject, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { RouterOutlet } from '@angular/router';
+import { NavigationStart, Router, RouterOutlet } from '@angular/router';
 import { anyToIso, isoToDisplay } from './core/date/date-format';
 import { DialogService } from './core/services/dialog.service';
 import { NotificationToastsComponent } from './core/notification-toasts.component';
@@ -27,9 +28,24 @@ export interface CalendarDayCell {
 export class App {
   protected readonly title = signal('frontend');
   readonly dialogService = inject(DialogService);
+  private readonly appDialog = viewChild<ElementRef<HTMLElement>>('appDialog');
+  private dialogTrigger: HTMLElement | null = null;
 
   constructor() {
     inject(RequiredFieldFeedback);
+    inject(Router).events.pipe(takeUntilDestroyed()).subscribe(event => {
+      if (event instanceof NavigationStart) this.dialogService.cancel();
+    });
+    afterRenderEffect(() => {
+      const dialog = this.appDialog()?.nativeElement;
+      if (dialog) {
+        this.dialogTrigger ??= document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        dialog.querySelector<HTMLElement>('.btn-cancel, .btn-confirm')?.focus();
+      } else {
+        if (this.dialogTrigger?.isConnected) this.dialogTrigger.focus();
+        this.dialogTrigger = null;
+      }
+    });
   }
 
   // Custom Styled Calendar Popover State
@@ -89,12 +105,23 @@ export class App {
   onDocumentKeyDown(event: KeyboardEvent): void {
     if (event.key === 'Escape') {
       if (this.dialogService.activeDialog()) {
+        event.preventDefault();
         this.dialogService.cancel();
-        return;
-      }
-      if (this.calendarOpen()) {
+      } else if (this.calendarOpen()) {
         this.closeCalendar();
       }
+      return;
+    }
+
+    const dialog = this.appDialog()?.nativeElement;
+    if (!dialog || event.key !== 'Tab') return;
+    const buttons = Array.from(dialog.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    const first = buttons[0];
+    const last = buttons.at(-1);
+    const focused = document.activeElement;
+    if (!dialog.contains(focused) || (event.shiftKey ? focused === first : focused === last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first)?.focus();
     }
   }
 

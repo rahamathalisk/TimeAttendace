@@ -1,4 +1,5 @@
 import { SuccessToastService } from '../../core/services/success-toast.service';
+import { DialogService } from '../../core/services/dialog.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
@@ -27,6 +28,7 @@ export class ProfileComponent {
   readonly loading = signal(false);
   readonly saving = signal(false);
   private readonly error = createErrorToast();
+  private readonly dialog = inject(DialogService);
   private readonly successToast = inject(SuccessToastService);
   readonly removePhoto = signal(false);
   private readonly pendingPhoto = signal<{ file: File; preview: string } | null>(null);
@@ -64,7 +66,8 @@ export class ProfileComponent {
     this.removePhoto.set(false);
   }
 
-  discardPhoto(): void {
+  async discardPhoto(): Promise<void> {
+    if (!await this.dialog.confirmChange('delete', 'Remove this photo?')) return;
     this.clearPendingPhoto();
     this.removePhoto.set(!!this.profile()?.photo);
     this.error.clear();
@@ -76,7 +79,7 @@ export class ProfileComponent {
     this.error.clear();
   }
 
-  save(): void {
+  async save(): Promise<void> {
     if (this.saving()) return;
     this.error.clear();
     if (this.form.invalid) {
@@ -91,6 +94,7 @@ export class ProfileComponent {
       this.error.show('Enter a mobile number up to 2,147,483,647.');
       return;
     }
+    if (!await this.dialog.confirmChange('update', 'Save changes to your profile?')) return;
     this.saving.set(true);
     this.auth.updateProfile({ name: name.trim(), email: email.trim(), mobile, removePhoto: this.removePhoto() },
       this.pendingPhoto()?.file ?? null).pipe(

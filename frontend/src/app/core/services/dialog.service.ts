@@ -2,6 +2,17 @@ import { Injectable, signal } from '@angular/core';
 
 export type DialogVariant = 'danger' | 'warning' | 'primary' | 'success';
 
+type ConfirmChange = 'save' | 'update' | 'approve' | 'reject' | 'submit' | 'delete';
+
+const changePrompts: Record<ConfirmChange, { title: string; message: string; confirmText: string; variant: DialogVariant }> = {
+  save: { title: 'Confirm Save', message: 'Save this record?', confirmText: 'Save', variant: 'primary' },
+  update: { title: 'Confirm Update', message: 'Save these changes?', confirmText: 'Update', variant: 'primary' },
+  approve: { title: 'Confirm Approval', message: 'Approve this request?', confirmText: 'Approve', variant: 'success' },
+  reject: { title: 'Confirm Rejection', message: 'Reject this request?', confirmText: 'Reject', variant: 'danger' },
+  submit: { title: 'Confirm Submission', message: 'Submit this request?', confirmText: 'Submit', variant: 'primary' },
+  delete: { title: 'Confirm Deletion', message: 'Remove this item?', confirmText: 'Delete', variant: 'danger' }
+};
+
 export interface DialogOptions {
   title: string;
   message: string;
@@ -52,6 +63,11 @@ export class DialogService {
         resolve
       });
     });
+  }
+
+  confirmChange(action: ConfirmChange, message?: string): Promise<boolean> {
+    const prompt = changePrompts[action];
+    return this.confirm({ ...prompt, message: message ?? prompt.message });
   }
 
   alert(options: Omit<DialogOptions, 'cancelText' | 'isAlert'> | string): Promise<void> {

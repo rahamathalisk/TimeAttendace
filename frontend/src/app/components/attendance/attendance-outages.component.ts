@@ -79,7 +79,7 @@ export class AttendanceOutagesComponent implements OnInit {
     this.remarks = '';
   }
 
-  save(): void {
+  async save(): Promise<void> {
     if (this.busy()) return;
     if (!this.date || !this.cause || !this.scope || !this.remarks.trim()
       || (this.scope === 'employee' && this.employeeId === null)) {
@@ -87,6 +87,7 @@ export class AttendanceOutagesComponent implements OnInit {
       return;
     }
     this.error.clear();
+    if (!await this.dialog.confirmChange(this.editing() === null ? 'save' : 'update')) return;
     this.busy.set(true);
     this.api.saveAttendanceOutage({
       date: this.date, scope: this.scope === 'all' ? 'ALL' : 'EMPLOYEE',

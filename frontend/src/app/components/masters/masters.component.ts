@@ -285,7 +285,8 @@ export class MastersComponent implements OnInit {
     reader.readAsDataURL(file);
   }
 
-  removePhoto(input: HTMLInputElement): void {
+  async removePhoto(input: HTMLInputElement): Promise<void> {
+    if (!await this.dialogService.confirmChange('delete', 'Remove this photo?')) return;
     input.value = '';
     this.newEmp.photo = '';
     this.newEmp.photoBase64 = '';
@@ -469,7 +470,7 @@ export class MastersComponent implements OnInit {
     this.saveError.clear();
   }
 
-  saveMaster(): void {
+  async saveMaster(): Promise<void> {
     const tab = this.activeTab();
     this.saveError.clear();
 
@@ -517,6 +518,7 @@ export class MastersComponent implements OnInit {
         cntryCd: this.newEmp.cntryCd ?? 1
       };
 
+      if (!await this.dialogService.confirmChange(this.isEditMode() ? 'update' : 'save')) return;
       this.apiService.saveEmployee(payload).subscribe({
         next: (saved) => {
           this.closeModal();
@@ -531,6 +533,7 @@ export class MastersComponent implements OnInit {
         this.saveError.show('Department Name is required.');
         return;
       }
+      if (!await this.dialogService.confirmChange(this.isEditMode() ? 'update' : 'save')) return;
       this.apiService.saveDepartment(this.newDept).subscribe({
         next: () => {
           this.closeModal();
@@ -550,6 +553,7 @@ export class MastersComponent implements OnInit {
         companyName: this.newCompany.compName || this.newCompany.companyName,
         cntryCd: 1
       };
+      if (!await this.dialogService.confirmChange(this.isEditMode() ? 'update' : 'save')) return;
       this.apiService.saveCompany(compPayload).subscribe({
         next: () => {
           this.closeModal();
@@ -568,6 +572,7 @@ export class MastersComponent implements OnInit {
         locDesc: this.newLoc.locName || this.newLoc.locDesc,
         locName: this.newLoc.locName || this.newLoc.locDesc
       };
+      if (!await this.dialogService.confirmChange(this.isEditMode() ? 'update' : 'save')) return;
       this.apiService.saveLocation(locPayload).subscribe({
         next: () => {
           this.closeModal();
@@ -581,6 +586,7 @@ export class MastersComponent implements OnInit {
         this.saveError.show('Please select both Department and Location.');
         return;
       }
+      if (!await this.dialogService.confirmChange(this.isEditMode() ? 'update' : 'save')) return;
       this.apiService.saveDeptLocation(this.newDeptLoc).subscribe({
         next: () => {
           this.closeModal();
@@ -613,6 +619,7 @@ export class MastersComponent implements OnInit {
         shift2OutTime: secondOut,
         gracePeriod: this.newShift.graceInTime
       };
+      if (!await this.dialogService.confirmChange(this.isEditMode() ? 'update' : 'save')) return;
       this.apiService.saveShift(shiftPayload).subscribe({
         next: () => {
           this.closeModal();
@@ -622,7 +629,7 @@ export class MastersComponent implements OnInit {
         error: err => this.saveError.show('Failed to save shift: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'parameter-types') {
-      this.saveParameterType();
+      await this.saveParameterType();
     } else if (tab === 'parameters') {
       const recdId = (this.newParam.recdId || this.newParam.paraType || '').trim();
       const parmCd = (this.newParam.parmCd || this.newParam.paraCode || '').trim();
@@ -661,6 +668,7 @@ export class MastersComponent implements OnInit {
         shortDescE: shortDesc,
         status: this.newParam.status || 'A'
       };
+      if (!await this.dialogService.confirmChange(this.isEditMode() ? 'update' : 'save')) return;
       this.apiService.saveParameter(paramPayload).subscribe({
         next: () => {
           this.closeModal();
@@ -879,7 +887,7 @@ export class MastersComponent implements OnInit {
     return list;
   }
 
-  private saveParameterType(): void {
+  private async saveParameterType(): Promise<void> {
     if (this.savingParameterType()) return;
     const editing = this.isEditMode();
     const code = this.parameterTypeForm.code.trim().toUpperCase();
@@ -892,6 +900,7 @@ export class MastersComponent implements OnInit {
       this.saveError.show('Enter a parameter type name up to 250 characters.');
       return;
     }
+    if (!await this.dialogService.confirmChange(editing ? 'update' : 'save')) return;
     this.savingParameterType.set(true);
     this.apiService.saveParameterType(code, name, editing).subscribe({
       next: saved => {

@@ -1,3 +1,4 @@
+import { DialogService } from '../../core/services/dialog.service';
 import { SuccessToastService } from '../../core/services/success-toast.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
@@ -41,6 +42,7 @@ export class RolesComponent implements OnInit {
 
   // Messages
   private readonly successToast = inject(SuccessToastService);
+  private readonly dialog = inject(DialogService);
   private readonly modalError = createErrorToast();
   accountDialog = signal<'register' | 'password' | null>(null);
   accountForm = { empNo: '', userId: '', name: '', email: '', mobile: '', password: '', confirmPassword: '' };
@@ -127,7 +129,7 @@ export class RolesComponent implements OnInit {
     });
   }
 
-  saveAccount(): void {
+  async saveAccount(): Promise<void> {
     const mode = this.accountDialog();
     const { empNo, userId, name, email, mobile, password, confirmPassword } = this.accountForm;
     if (!mode || this.isSaving()) return;
@@ -139,6 +141,7 @@ export class RolesComponent implements OnInit {
       this.modalError.show('Enter matching passwords of at least 8 characters with a letter and a number.');
       return;
     }
+    if (!await this.dialog.confirmChange(mode === 'register' ? 'save' : 'update', mode === 'register' ? 'Create this user account?' : 'Reset the password for this user?')) return;
     this.isSaving.set(true);
     this.modalError.clear();
     const operation = mode === 'register'
@@ -244,7 +247,7 @@ export class RolesComponent implements OnInit {
     });
   }
 
-  saveUserRole(): void {
+  async saveUserRole(): Promise<void> {
     const user = this.selectedUser();
     if (!user) {
       this.modalError.show('Please select an employee first.');
@@ -257,6 +260,7 @@ export class RolesComponent implements OnInit {
       return;
     }
 
+    if (!await this.dialog.confirmChange('update', 'Apply this role to the selected user?')) return;
     this.isSaving.set(true);
     this.modalError.clear();
 

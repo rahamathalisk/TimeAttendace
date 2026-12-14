@@ -1,3 +1,4 @@
+import { DialogService } from '../../core/services/dialog.service';
 import { SuccessToastService } from '../../core/services/success-toast.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
@@ -29,6 +30,7 @@ export class LeaveWorkflowComponent implements OnInit {
   readonly ready = signal(false);
   readonly busy = signal(false);
   private readonly error = createErrorToast();
+  private readonly dialog = inject(DialogService);
   private readonly successToast = inject(SuccessToastService);
   readonly employee = computed(() => this.employees().find(e => e.empSeq === this.selectedEmployee()));
   readonly employeeOptions = computed(() => this.employees().map(employee => ({
@@ -108,7 +110,8 @@ export class LeaveWorkflowComponent implements OnInit {
     if (this.canAdd()) this.edit([...this.levels(), '']);
   }
 
-  remove(index: number): void {
+  async remove(index: number): Promise<void> {
+    if (!await this.dialog.confirmChange('delete', 'Remove this approval level from the draft?')) return;
     this.edit(this.levels().filter((_, i) => i !== index));
   }
 
@@ -134,13 +137,14 @@ export class LeaveWorkflowComponent implements OnInit {
     this.error.clear();
   }
 
-  save(): void {
+  async save(): Promise<void> {
     const empSeq = this.selectedEmployee();
     if (empSeq == null || this.busy() || !this.ready() || !this.dirty()) return;
     if (!this.canSave()) {
       this.error.show('Select an approver for every approval level.');
       return;
     }
+    if (!await this.dialog.confirmChange('update', 'Save these approval levels?')) return;
     this.busy.set(true);
     this.error.clear();
     this.api.saveLeaveWorkflow(empSeq, this.levels()).subscribe({

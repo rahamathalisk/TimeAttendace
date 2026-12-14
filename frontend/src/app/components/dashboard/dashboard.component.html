@@ -116,7 +116,10 @@
                       {{ (queue.resumption ? request.resumptionRemarks : request.reason) || '—' }}
                     </p>
                     <div class="approval-reference">
-                      <span>{{ 'Doc #' | tr }} <bdi>{{ request.docNo || request.leaveAppId }}</bdi></span>
+                      <a routerLink="/leave" [queryParams]="{ tab: 'approve', requestDetails: request.leaveAppId }"
+                        [attr.aria-label]="('Request Details' | tr) + ' #' + (request.docNo || request.leaveAppId)">
+                        {{ 'Doc #' | tr }} <bdi>{{ request.docNo || request.leaveAppId }}</bdi>
+                      </a>
                       @if (request.workflowStep) {
                         <span aria-hidden="true"> · </span>
                         <span>{{ 'Level' | tr }} {{ request.workflowStep }} {{ 'of' | tr }} {{ request.workflowStepCount }}</span>

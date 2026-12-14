@@ -81,13 +81,14 @@
 
 @if (dialogService.activeDialog(); as dlg) {
   <div class="app-dialog-backdrop" (click)="dialogService.cancel()">
-    <div class="app-dialog-card" [ngClass]="'variant-' + dlg.variant" (click)="$event.stopPropagation()">
+    <div #appDialog class="app-dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="app-dialog-title"
+      aria-describedby="app-dialog-message" [ngClass]="'variant-' + dlg.variant" (click)="$event.stopPropagation()">
       <div class="app-dialog-header">
         <div class="app-dialog-icon-wrap" [ngClass]="'icon-' + dlg.variant">
           <i class="pi" [ngClass]="dlg.icon"></i>
         </div>
         <div class="app-dialog-title-group">
-          <h3 class="app-dialog-title">{{ dlg.title | tr }}</h3>
+          <h3 class="app-dialog-title" id="app-dialog-title">{{ dlg.title | tr }}</h3>
         </div>
         <button type="button" class="app-dialog-close" (click)="dialogService.cancel()" [attr.aria-label]="'Close' | tr">
           <i class="pi pi-times"></i>
@@ -95,7 +96,7 @@
       </div>
 
       <div class="app-dialog-body">
-        <p class="app-dialog-message">{{ dlg.message | tr }}</p>
+        <p class="app-dialog-message" id="app-dialog-message">{{ dlg.message | tr }}</p>
       </div>
 
       <div class="app-dialog-footer">

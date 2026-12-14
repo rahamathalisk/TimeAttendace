@@ -108,13 +108,14 @@ export class HolidayMasterComponent implements OnInit {
     this.error.clear();
   }
 
-  save(): void {
+  async save(): Promise<void> {
     if (this.busy()) return;
     this.error.clear();
     if (!this.draft.date || !this.draft.name.trim()) {
       this.fail('Enter the holiday date and name.');
       return;
     }
+    if (!await this.dialog.confirmChange(this.editing() ? 'update' : 'save')) return;
     this.busy.set(true);
     this.api.saveHoliday(this.draft, this.editing()).subscribe({
       next: () => { this.clearForm(); this.successToast.show('Holiday saved.'); this.load(); },

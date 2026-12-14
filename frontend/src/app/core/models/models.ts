@@ -282,6 +282,30 @@ export interface LeaveRequestApprovalStep {
 
 export interface LeaveRequestDetails {
   extensionDocumentNo?: number;
+  employee?: Pick<LeaveEmployeeDetails, 'empNo' | 'name' | 'nameAr' | 'grade' | 'title' | 'department' | 'location'>;
+  summary?: {
+    documentNo: number;
+    leaveName: string | null;
+    leaveNameAr: string | null;
+    status: string;
+    reason: string | null;
+    fromDate: string;
+    toDate: string;
+    lastWorkingDay: string;
+    expectedResumptionDate: string;
+    weeklyHolidays: number;
+    officialHolidays: number;
+    paidDays: number;
+    unpaidDays: number;
+    requestedDays: number;
+    entitlement: number | null;
+    usedDays: number | null;
+    pendingDays: number | null;
+    availableDays: number | null;
+    actualResumptionDate: string | null;
+    resumptionStatus: string | null;
+    resumptionRemarks: string | null;
+  };
   travellingAbroad: boolean;
   email?: string;
   mobile?: string;

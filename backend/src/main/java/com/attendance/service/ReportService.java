@@ -29,7 +29,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.awt.Color;
 import java.io.ByteArrayOutputStream;
+import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.List;
 
@@ -41,6 +43,9 @@ public class ReportService {
 
     @Autowired
     private MasterService masterService;
+
+    @Autowired
+    private LeaveRequestDetailsService requestDetails;
 
 
     @Autowired
@@ -70,6 +75,7 @@ public class ReportService {
     private static final Color REPORT_INK = new Color(31, 48, 62);
     private static final Color REPORT_RULE = new Color(211, 224, 228);
     private static final Color REPORT_TINT = new Color(242, 248, 250);
+    private static final DateTimeFormatter LEAVE_PRINT_DATE = DateTimeFormatter.ofPattern("dd/MM/uuuu");
     private static final float ATTENDANCE_ROW_PADDING = 1.5f;
 
     public byte[] generateLeavePrintPdf(Integer leaveAppId, UserPrincipal user, boolean resumption) throws Exception {
@@ -99,6 +105,17 @@ public class ReportService {
         addLeaveField(employeeFields, "Employee No:", app.getEmpNo());
         addLeaveField(employeeFields, "Department:", paired(department == null ? app.getDeptName() : department.getDeptName(),
                 department == null ? null : department.getDeptNameAr()));
+        if (!resumption) {
+            var profile = requestDetails.employeeSummary(app);
+            String grade = switch (Objects.toString(profile.grade(), "")) {
+                case "S" -> "Senior";
+                case "J" -> "Junior";
+                default -> profile.grade();
+            };
+            addLeaveField(employeeFields, "Grade:", grade == null ? null : paired(grade, ARABIC.label(grade)));
+            addLeaveField(employeeFields, "Job Title:", profile.title());
+            addLeaveField(employeeFields, "Work Location:", profile.location());
+        }
         addLeaveField(employeeFields, "Leave Type:", leaveType == null ? "-" : paired(leaveType.getLeaveName(),
                 leaveType.getLeaveNameAr() == null || leaveType.getLeaveNameAr().isBlank()
                         ? ARABIC.label(leaveType.getLeaveName()) : leaveType.getLeaveNameAr()));
@@ -128,6 +145,21 @@ public class ReportService {
         }
         document.add(fields);
 
+        if (!resumption) {
+            var summary = leaveService.summarizeRequest(app);
+            PdfPTable schedule = leaveFields();
+            schedule.setSpacingBefore(6);
+            addLeaveField(schedule, "Last Working Day:", LEAVE_PRINT_DATE.format(summary.lastWorkingDay()));
+            addLeaveField(schedule, "Expected Resumption Date:", LEAVE_PRINT_DATE.format(summary.expectedResumptionDate()));
+            addLeaveField(schedule, "Weekly Holidays:", Long.toString(summary.weeklyHolidays()));
+            addLeaveField(schedule, "Official Holidays:", Long.toString(summary.officialHolidays()));
+            addLeaveField(schedule, "Paid Days:", leaveDays(summary.paidDays()));
+            addLeaveField(schedule, "Unpaid Days:", leaveDays(summary.unpaidDays()));
+            addLeaveField(schedule, "Annual Entitlement:", leaveDays(summary.entitlement()));
+            addLeaveField(schedule, "Available Balance at Print:", leaveDays(summary.availableDays()));
+            document.add(schedule);
+        }
+
         PdfPTable signatures = new PdfPTable(3);
         signatures.setWidthPercentage(100);
         signatures.setSpacingBefore(18);
@@ -154,6 +186,10 @@ public class ReportService {
         return out.toByteArray();
     }
 
+    private static String leaveDays(BigDecimal days) {
+        return days == null ? null : days.stripTrailingZeros().toPlainString();
+    }
+
     private static PdfPTable leaveFields() {
         PdfPTable fields = new PdfPTable(new float[]{1.25f, 2.5f, 1.25f});
         fields.setWidthPercentage(100);
@@ -168,7 +204,7 @@ public class ReportService {
         arabic.setBackgroundColor(REPORT_TINT);
         boolean firstRow = fields.size() == 0;
         for (PdfPCell cell : List.of(english, data, arabic)) {
-            cell.setPadding(5);
+            cell.setPadding(3.5f);
             cell.setBorderColor(REPORT_RULE);
             cell.setBorderWidth(0.55f);
             if (firstRow) {

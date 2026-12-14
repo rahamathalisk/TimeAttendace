@@ -12,6 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -43,14 +44,30 @@ public class HolidayService {
                 .stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
+    record LeaveDays(long total, long weekly, long official) {}
+
     public long chargeableDays(LocalDate from, LocalDate through) {
         if (through.isBefore(from)) return 0;
+        var days = countLeaveDays(from, through, namesBetween(from, through).keySet());
+        return days.total() - days.weekly() - days.official();
+    }
+
+    static LeaveDays countLeaveDays(LocalDate from, LocalDate through, Set<LocalDate> holidays) {
+        if (through.isBefore(from)) return new LeaveDays(0, 0, 0);
         long days = ChronoUnit.DAYS.between(from, through) + 1;
         int offsetToFriday = Math.floorMod(DayOfWeek.FRIDAY.getValue() - from.getDayOfWeek().getValue(), 7);
         long fridays = (days + 6 - offsetToFriday) / 7;
-        long otherHolidays = namesBetween(from, through).keySet().stream()
-                .filter(day -> day.getDayOfWeek() != DayOfWeek.FRIDAY).count();
-        return days - fridays - otherHolidays;
+        long otherHolidays = holidays.stream().filter(day -> day.getDayOfWeek() != DayOfWeek.FRIDAY
+                && !day.isBefore(from) && !day.isAfter(through)).count();
+        return new LeaveDays(days, fridays, otherHolidays);
+    }
+
+    static LocalDate adjacentWorkingDay(LocalDate date, int direction, Set<LocalDate> holidays) {
+        do {
+            date = date.plusDays(direction);
+        } while (date.getDayOfWeek() == DayOfWeek.FRIDAY || date.getDayOfWeek() == DayOfWeek.SATURDAY
+                || holidays.contains(date));
+        return date;
     }
 
     static LocalDate calendarDate(Date value) {

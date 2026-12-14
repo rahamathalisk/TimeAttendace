@@ -950,6 +950,36 @@ public class LeaveService {
         return enrichLeaveApplication(app);
     }
 
+    @Transactional(readOnly = true)
+    public LeaveRequestDetailsService.Details getRequestDetails(int applicationId, UserPrincipal user) {
+        TALeaveApply app = getLeaveApplication(applicationId, user);
+        return requestDetails.details(app, summarizeRequest(app));
+    }
+
+    LeaveRequestDetailsService.RequestSummary summarizeRequest(TALeaveApply app) {
+        LocalDate from = HolidayService.calendarDate(app.getFromDate());
+        LocalDate to = HolidayService.calendarDate(app.getToDate());
+        var holidayDates = Set.copyOf(holidays.dates());
+        var counts = HolidayService.countLeaveDays(from, to, holidayDates);
+        var type = app.getLeaveType();
+        var balance = type == null ? null : leaveBalanceRepository
+                .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(app.getEmpSeq(),
+                        type.getLeaveTypeId(), from.getYear(), "A").orElse(null);
+        BigDecimal requested = app.getTotalDays();
+        String paid = type == null ? "" : type.getIsPaid();
+        return new LeaveRequestDetailsService.RequestSummary(app.getDocNo(), app.getLeaveName(),
+                type == null ? null : type.getLeaveNameAr(), app.getApprovalStatus(), app.getReason(), from, to,
+                HolidayService.adjacentWorkingDay(from, -1, holidayDates),
+                "Y".equalsIgnoreCase(app.getIsHalfDay()) && "AM".equalsIgnoreCase(app.getHalfDayPeriod())
+                        ? to : HolidayService.adjacentWorkingDay(to, 1, holidayDates), counts.weekly(), counts.official(),
+                "Y".equalsIgnoreCase(paid) ? requested : BigDecimal.ZERO,
+                "N".equalsIgnoreCase(paid) ? requested : BigDecimal.ZERO, requested,
+                type == null ? null : type.getMaxDaysPerYear(), balance == null ? null : balance.getUsedDays(),
+                balance == null ? null : balance.getPendingDays(), balance == null ? null : balance.getBalanceDays(),
+                app.getResumptionDate() == null ? null : HolidayService.calendarDate(app.getResumptionDate()),
+                app.getResumptionStatus(), app.getResumptionRemarks());
+    }
+
     // Get Action Logs for Application
     public List<TALeaveActionLog> getActionLogs(Integer leaveAppId) {
         return leaveActionLogRepository.findByLeaveApply_LeaveAppIdOrderByActionDateAsc(leaveAppId);

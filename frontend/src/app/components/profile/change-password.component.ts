@@ -1,3 +1,4 @@
+import { DialogService } from '../../core/services/dialog.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
@@ -30,8 +31,9 @@ export class ChangePasswordComponent {
   });
   readonly saving = signal(false);
   private readonly error = createErrorToast();
+  private readonly dialog = inject(DialogService);
 
-  save(): void {
+  async save(): Promise<void> {
     if (this.saving()) return;
     const { currentPassword, newPassword, confirmation } = this.form.getRawValue();
     if (!currentPassword.trim()) {
@@ -50,6 +52,7 @@ export class ChangePasswordComponent {
       this.error.show('Choose a different new password.');
       return;
     }
+    if (!await this.dialog.confirmChange('update', 'Change your password and sign out?')) return;
     this.error.clear();
     this.saving.set(true);
     this.auth.changeOwnPassword(currentPassword, newPassword).pipe(

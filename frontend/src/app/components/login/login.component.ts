@@ -3,6 +3,7 @@ import { LanguageService, LanguageSwitchComponent, TranslatePipe } from '../../c
 import { ChangeDetectorRef, Component, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
+import { DialogService } from '../../core/services/dialog.service';
 import { SuccessToastService } from '../../core/services/success-toast.service';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -19,6 +20,7 @@ import { finalize, Subject, switchMap, timer } from 'rxjs';
 export class LoginComponent implements OnInit {
   private readonly language = inject(LanguageService);
   isLoading = false;
+  private readonly dialog = inject(DialogService);
   private readonly errorToast = createErrorToast();
   private readonly successToast = inject(SuccessToastService);
   userId = '';
@@ -102,7 +104,7 @@ export class LoginComponent implements OnInit {
       });
   }
 
-  verifyAndSave(): void {
+  async verifyAndSave(): Promise<void> {
     if (this.isLoading || !this.challengeId) return;
     if (!/^[0-9]{6}$/.test(this.code)) {
       this.errorToast.show('Enter the six-digit verification code.');
@@ -120,6 +122,7 @@ export class LoginComponent implements OnInit {
       this.errorToast.show('The new passwords do not match.');
       return;
     }
+    if (!await this.dialog.confirmChange('update', 'Save your new password?')) return;
     this.isLoading = true;
     this.errorToast.clear();
     this.authService.completePasswordOtp(this.challengeId, this.code,

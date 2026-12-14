@@ -67,6 +67,7 @@ export class LeaveComponent implements OnInit {
   private balanceRequest = 0;
   private applicationsRequest = 0;
   private employeeDetailsRequest = 0;
+  private latestRequestDetails = 0;
   private pendingEmployeeDetails = '';
   holidayDates = signal<ReadonlySet<string> | null>(null);
   balances = signal<LeaveBalance[]>([]);
@@ -161,6 +162,8 @@ export class LeaveComponent implements OnInit {
     this.route.queryParams.subscribe(params => {
       const tabParam = params['tab'] || params['view'];
       const actionParam = params['action'];
+      const detailsId = Number(params['requestDetails']);
+      const hasDetails = Number.isSafeInteger(detailsId) && detailsId > 0;
 
       if (tabParam === 'resumption' || tabParam === 'history') {
         this.setTab('history');
@@ -174,16 +177,19 @@ export class LeaveComponent implements OnInit {
         this.loadApplicationLeaveTypes();
       }
 
-      if (actionParam === 'initial-setup' || actionParam === 'monthly-accrual') {
-        // Clear the one-shot action parameter from the URL so page refresh doesn't re-trigger
-        // and clicking the same top-menu option again always fires
-        this.router.navigate([], {
+      if (hasDetails || actionParam === 'initial-setup' || actionParam === 'monthly-accrual') {
+        void this.router.navigate([], {
           relativeTo: this.route,
-          queryParams: { action: null },
+          queryParams: { action: null, requestDetails: null },
           queryParamsHandling: 'merge',
           replaceUrl: true
         });
-
+      }
+      if (hasDetails) {
+        this.showRequestDetails(detailsId);
+        return;
+      }
+      if (actionParam === 'initial-setup' || actionParam === 'monthly-accrual') {
         if (!this.authService.isFullAdmin()) return;
 
         if (actionParam === 'initial-setup') {
@@ -343,9 +349,14 @@ export class LeaveComponent implements OnInit {
   }
 
   showRequestDetails(id: number): void {
+    const request = ++this.latestRequestDetails;
     this.apiService.getLeaveRequestDetails(id).subscribe({
-      next: details => this.requestDetails.set({ id, details }),
-      error: () => this.errorMsg.show('Could not load leave request details.')
+      next: details => {
+        if (request === this.latestRequestDetails) this.requestDetails.set({ id, details });
+      },
+      error: () => {
+        if (request === this.latestRequestDetails) this.errorMsg.show('Could not load leave request details.');
+      }
     });
   }
 
@@ -528,7 +539,7 @@ export class LeaveComponent implements OnInit {
   }
 
   // --- 1. SIMPLIFIED APPLY ---
-  onSubmitApplication(): void {
+  async onSubmitApplication(): Promise<void> {
     if (this.submitting()) return;
     if (!this.selectedLeaveTypeId || !this.fromDate || !this.toDate || !this.reason.trim()) {
       this.errorMsg.show('Please fill in all required fields.');
@@ -564,6 +575,7 @@ export class LeaveComponent implements OnInit {
       contactPhone: this.contactPhone ? this.contactPhone.trim() : undefined
     };
 
+    if (!await this.dialogService.confirmChange('submit', 'Submit this leave application?')) return;
     this.submitting.set(true);
     this.apiService.applyLeave(payload).subscribe({
       next: (created) => {
@@ -598,8 +610,9 @@ export class LeaveComponent implements OnInit {
   }
 
   // --- 2. 1-CLICK APPROVE & BALANCE DEDUCTION ---
-  onApprove(appId: number, docNo?: number): void {
+  async onApprove(appId: number, docNo?: number): Promise<void> {
     const label = docNo || appId;
+    if (!await this.dialogService.confirmChange('approve', this.language.message('Approve leave request #{0}?', label))) return;
     this.apiService.approveLeave(appId, 'Approved by manager').subscribe({
       next: app => {
         this.successToast.show(app.approvalStatus === 'PENDING'
@@ -733,11 +746,12 @@ export class LeaveComponent implements OnInit {
     return 0;
   }
 
-  saveBalance(): void {
+  async saveBalance(): Promise<void> {
     if (!this.authService.isFullAdmin() || !this.balanceForm.empNo || !this.balanceForm.leaveTypeId) return;
 
     const targetEmp = this.balanceForm.empNo;
     const ignored = this.getModalIgnoredAbove90();
+    if (!await this.dialogService.confirmChange('update', this.language.message('Update the leave balance for employee #{0}?', targetEmp))) return;
     this.apiService.saveLeaveBalance(this.balanceForm).subscribe({
       next: () => {
         this.closeBalanceModal();
@@ -755,7 +769,7 @@ export class LeaveComponent implements OnInit {
     });
   }
 
-  saveAccrualRate(): void {
+  async saveAccrualRate(): Promise<void> {
     const rate = this.accrualRateDraft;
     if (this.savingAccrualRate() || this.isAccruing() || !this.authService.isFullAdmin()) return;
     if (rate === null || rate < 0.01 || rate > 90 || Number(rate.toFixed(2)) !== rate) {
@@ -763,6 +777,7 @@ export class LeaveComponent implements OnInit {
       return;
     }
     const annualId = this.annualLeaveType()?.leaveTypeId;
+    if (!await this.dialogService.confirmChange('update', 'Save the new monthly accrual rate?')) return;
     this.savingAccrualRate.set(true);
     this.errorMsg.clear();
     this.apiService.updateAnnualAccrualRate(rate).subscribe({
@@ -829,7 +844,7 @@ export class LeaveComponent implements OnInit {
     this.resumptionApp = null;
   }
 
-  submitResumption(): void {
+  async submitResumption(): Promise<void> {
     if (!this.resumptionApp?.leaveAppId) return;
 
     const start = this.resumptionApp.fromDate.slice(0, 10);
@@ -846,6 +861,7 @@ export class LeaveComponent implements OnInit {
       remarks: this.resumptionRemarks
     };
 
+    if (!await this.dialogService.confirmChange('submit', this.language.message('Submit the return-to-duty request for leave #{0}?', docLabel))) return;
     this.apiService.submitLeaveResumption(appId, req).subscribe({
       next: () => {
         this.closeResumptionModal();
@@ -861,8 +877,9 @@ export class LeaveComponent implements OnInit {
     });
   }
 
-  onApproveResumption(appId: number, docNo?: number): void {
+  async onApproveResumption(appId: number, docNo?: number): Promise<void> {
     const label = docNo || appId;
+    if (!await this.dialogService.confirmChange('approve', this.language.message('Approve the return-to-duty request for leave #{0}?', label))) return;
     this.apiService.approveResumption(appId, 'Resumption approved by supervisor').subscribe({
       next: app => {
         this.successToast.show(app.resumptionStatus === 'PENDING'
@@ -880,8 +897,9 @@ export class LeaveComponent implements OnInit {
     });
   }
 
-  onRejectResumption(appId: number, docNo?: number): void {
+  async onRejectResumption(appId: number, docNo?: number): Promise<void> {
     const label = docNo || appId;
+    if (!await this.dialogService.confirmChange('reject', this.language.message('Reject the return-to-duty request for leave #{0}?', label))) return;
     this.apiService.rejectResumption(appId, 'Resumption rejected by supervisor').subscribe({
       next: () => {
         this.successToast.show(this.language.message("Resumption rejected for Leave #{0}.", label));

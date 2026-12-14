@@ -73,6 +73,11 @@
                       {{ (app.approvalStatus === 'APPROVED' ? 'Approved' : 'Pending Approval') | tr }}
                     </span>
                     @if (app.docNo) { <bdi class="text-muted">#{{ app.docNo }}</bdi> }
+                    @if (app.leaveAppId) {
+                      <button type="button" class="btn btn-sm btn-secondary" (click)="showRequestDetails(app.leaveAppId)">
+                        {{ 'Request Details' | tr }}
+                      </button>
+                    }
                   </li>
                 }
               </ul>
@@ -528,6 +533,9 @@
                     <td class="approval-comment" dir="auto">{{ res.resumptionRemarks || ('Duty resumed' | tr) }}</td>
                     <td>
                       <div class="action-btn-group">
+                        <button type="button" class="btn btn-sm btn-secondary" (click)="showRequestDetails(res.leaveAppId!)">
+                          {{ 'Request Details' | tr }}
+                        </button>
                         <button type="button" class="btn btn-sm btn-secondary" (click)="showRequestApprovalChain(res, 'RESUMPTION')">
                           <i class="pi pi-sitemap" aria-hidden="true"></i> {{ 'Approval Chain' | tr }}
                         </button>
@@ -784,15 +792,62 @@
 
   @if (requestDetails(); as request) {
     <div class="modal-backdrop" (click)="requestDetails.set(null)">
-      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="request-details-title"
+      <section class="modal-card request-details-card" role="dialog" aria-modal="true" aria-labelledby="request-details-title"
         (click)="$event.stopPropagation()" (keydown.escape)="requestDetails.set(null)">
         <div class="modal-header">
-          <h3 id="request-details-title">{{ 'Request Details' | tr }}</h3>
+          <h3 id="request-details-title">
+            {{ 'Request Details' | tr }}
+            @if (request.details.summary; as summary) { <bdi>#{{ summary.documentNo }}</bdi> }
+          </h3>
           <button type="button" class="close-btn" (click)="requestDetails.set(null)" [attr.aria-label]="'Close' | tr">
             <i class="pi pi-times" aria-hidden="true"></i>
           </button>
         </div>
         <div class="modal-body">
+          @if (request.details.employee; as employee) {
+            <h4 class="leave-request-section">{{ 'Employee Details' | tr }}</h4>
+            <dl class="leave-field-grid">
+              <div><dt>{{ 'Employee No' | tr }}</dt><dd>{{ employee.empNo }}</dd></div>
+              <div><dt>{{ 'Employee Name' | tr }}</dt><dd>{{ (language.language() === 'ar' ? employee.nameAr : null) || employee.name || '—' }}</dd></div>
+              <div><dt>{{ 'Grade' | tr }}</dt><dd>{{ (employee.grade === 'S' ? 'Senior' : employee.grade === 'J' ? 'Junior' : employee.grade || '—') | tr }}</dd></div>
+              <div><dt>{{ 'Job Title' | tr }}</dt><dd>{{ employee.title || '—' }}</dd></div>
+              <div><dt>{{ 'Department' | tr }}</dt><dd>{{ employee.department || '—' }}</dd></div>
+              <div><dt>{{ 'Location' | tr }}</dt><dd>{{ employee.location || '—' }}</dd></div>
+            </dl>
+          }
+          @if (request.details.summary; as summary) {
+            <h4 class="leave-request-section">{{ 'Leave Dates and Days' | tr }}</h4>
+            <dl class="leave-field-grid">
+              <div><dt>{{ 'Leave Type' | tr }}</dt><dd>{{ ((language.language() === 'ar' ? summary.leaveNameAr : null) || summary.leaveName || '—') | tr }}</dd></div>
+              <div><dt>{{ 'Leave Status' | tr }}</dt><dd>{{ (summary.status || '—') | tr }}</dd></div>
+              <div><dt>{{ 'Last Working Day' | tr }}</dt><dd>{{ summary.lastWorkingDay | ddmmyyyy }}</dd></div>
+              <div><dt>{{ 'Expected Resumption Date' | tr }}</dt><dd>{{ summary.expectedResumptionDate | ddmmyyyy }}</dd></div>
+              <div><dt>{{ 'Leave Starts On' | tr }}</dt><dd>{{ summary.fromDate | ddmmyyyy }}</dd></div>
+              <div><dt>{{ 'Leave Ends On' | tr }}</dt><dd>{{ summary.toDate | ddmmyyyy }}</dd></div>
+              <div><dt>{{ 'Weekly Holidays' | tr }}</dt><dd>{{ summary.weeklyHolidays }}</dd></div>
+              <div><dt>{{ 'Official Holidays' | tr }}</dt><dd>{{ summary.officialHolidays }}</dd></div>
+              <div><dt>{{ 'Paid Days' | tr }}</dt><dd>{{ summary.paidDays }}</dd></div>
+              <div><dt>{{ 'Unpaid Days' | tr }}</dt><dd>{{ summary.unpaidDays }}</dd></div>
+              @if (summary.reason) { <div><dt>{{ 'Reason' | tr }}</dt><dd dir="auto">{{ summary.reason }}</dd></div> }
+            </dl>
+            @if (summary.actualResumptionDate) {
+              <h4 class="leave-request-section">{{ 'Apply Leave Resumption' | tr }}</h4>
+              <dl class="leave-field-grid">
+                <div><dt>{{ 'Resumed On' | tr }}</dt><dd>{{ summary.actualResumptionDate | ddmmyyyy }}</dd></div>
+                <div><dt>{{ 'Resumption' | tr }}</dt><dd>{{ (summary.resumptionStatus || '—') | tr }}</dd></div>
+                <div><dt>{{ 'Resumption Remarks' | tr }}</dt><dd dir="auto">{{ summary.resumptionRemarks || '—' }}</dd></div>
+              </dl>
+            }
+            <h4 class="leave-request-section">{{ 'Live Balance Check' | tr }}</h4>
+            <dl class="leave-field-grid">
+              <div><dt>{{ 'Entitlement' | tr }}</dt><dd>{{ summary.entitlement ?? '—' }}</dd></div>
+              <div><dt>{{ 'Requested Days' | tr }}</dt><dd>{{ summary.requestedDays }}</dd></div>
+              <div><dt>{{ 'Used / Deducted' | tr }}</dt><dd>{{ summary.usedDays ?? '—' }}</dd></div>
+              <div><dt>{{ 'Pending Approval' | tr }}</dt><dd>{{ summary.pendingDays ?? '—' }}</dd></div>
+              <div><dt>{{ 'Current Available Balance' | tr }}</dt><dd>{{ (summary.availableDays | number:'1.0-2') ?? '—' }}</dd></div>
+            </dl>
+          }
+          <h4 class="leave-request-section">{{ 'Contact Information During Leave' | tr }}</h4>
           <dl class="leave-field-grid">
             <div><dt>{{ 'Travelling Abroad' | tr }}</dt><dd>{{ (request.details.travellingAbroad ? 'Yes' : 'No') | tr }}</dd></div>
             <div><dt>{{ 'Leave Address' | tr }}</dt><dd>{{ request.details.address || '—' }}</dd></div>
