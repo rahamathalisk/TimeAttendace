@@ -92,8 +92,9 @@
           </div>
 
           <div class="filter-field">
-            <select [ngModel]="empFilterStatus()" (ngModelChange)="empFilterStatus.set($event)">
-              <option value="ALL">{{ &quot;-- All Statuses --&quot; | tr }}</option>
+            <select id="employee-status-filter" [attr.aria-label]="'Employee status' | tr"
+              [ngModel]="empFilterStatus()" (ngModelChange)="empFilterStatus.set($event)">
+              <option value="ALL">{{ &quot;All employees (active first)&quot; | tr }}</option>
               <option value="A">{{ &quot;Active Only&quot; | tr }}</option>
               <option value="D">{{ &quot;Inactive Only&quot; | tr }}</option>
             </select>
@@ -111,13 +112,11 @@
         </div>
       </div>
 
-      <div class="table-container">
-        <table class="table emp-master-table">
-          <thead>
-            <tr>
-              <th style="width: 50px;">{{ &quot;Sr.No&quot; | tr }}</th>
+      <div class="table-container employee-table-container">
+        <table class="table emp-master-table" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
               <th>{{ &quot;Emp No&quot; | tr }}</th>
-              <th>{{ (employeeMasterChanges() ? 'Update' : 'Details') | tr }}</th>
               <th>{{ &quot;Employee Name&quot; | tr }}</th>
               <th>{{ &quot;Designation&quot; | tr }}</th>
               <th>{{ &quot;Nationality&quot; | tr }}</th>
@@ -129,23 +128,20 @@
               <th>{{ &quot;Contact Details&quot; | tr }}</th>
               <th>{{ &quot;Category&quot; | tr }}</th>
               <th>{{ &quot;Status&quot; | tr }}</th>
-              @if (employeeMasterChanges()) {
-                <th style="width: 90px;">{{ &quot;Actions&quot; | tr }}</th>
-              }
+              <th>{{ &quot;Actions&quot; | tr }}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             @if (filteredEmployees().length === 0) {
-              <tr>
-                <td [attr.colspan]="employeeMasterChanges() ? 15 : 14" class="text-center text-muted empty-table-cell">
+              <tr role="row">
+                <td role="cell" colspan="13" class="text-center text-muted empty-table-cell">
                   {{ &quot;No employee records found matching current filters.&quot; | tr }}
                 </td>
               </tr>
             } @else {
-              @for (emp of filteredEmployees(); track emp.empSeq || emp.empNo; let idx = $index) {
-                <tr>
-                  <td class="text-muted">{{ idx + 1 }}</td>
-                  <td>
+              @for (emp of filteredEmployees(); track emp.empSeq || emp.empNo) {
+                <tr role="row">
+                  <td role="cell" [attr.data-label]="&quot;Emp No&quot; | tr">
                     <div class="emp-no-wrapper">
                       @if (emp.photoBase64 || emp.photo) {
                         <img [src]="emp.photoBase64 || emp.photo" [alt]="&quot;Photo&quot; | tr" class="emp-photo-thumb" />
@@ -157,14 +153,7 @@
                       <code>{{ emp.empNo }}</code>
                     </div>
                   </td>
-                  <td>
-                    <button type="button" class="btn btn-secondary btn-sm btn-edit" (click)="openEditModal(emp)"
-                      [attr.aria-label]="((employeeMasterChanges() ? 'Edit Employee' : 'View Employee') | tr) + ' ' + emp.empNo">
-                      <i [class]="employeeMasterChanges() ? 'pi pi-pen-to-square' : 'pi pi-eye'" aria-hidden="true"></i>
-                      {{ (employeeMasterChanges() ? 'Update' : 'View') | tr }}
-                    </button>
-                  </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Employee Name&quot; | tr">
                     <div class="emp-names-cell">
                       <span class="emp-name-en">{{ emp.empName }}</span>
                       @if (emp.arEmpName) {
@@ -172,30 +161,30 @@
                       }
                     </div>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Designation&quot; | tr">
                     <span class="desig-badge">{{ getDesigName(emp.desigCode) }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Nationality&quot; | tr">
                     <span>{{ getNationalityName(emp.nationality) }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Department&quot; | tr">
                     <span class="dept-badge">{{ getDeptName(emp.deptCode) }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Location&quot; | tr">
                     <span class="text-secondary text-sm">{{ getLocName(emp.locCode) }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Joining Date&quot; | tr">
                     <span class="date-text">{{ emp.doj ? (emp.doj | date:'dd/MM/yyyy') : '-' }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Date of Birth&quot; | tr">
                     <span class="date-text text-muted">{{ emp.dob ? (emp.dob | date:'dd/MM/yyyy') : '-' }}</span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Term. Date&quot; | tr">
                     <span class="date-text" [class.text-danger]="emp.terminateDate">
                       {{ emp.terminateDate ? (emp.terminateDate | date:'dd/MM/yyyy') : '-' }}
                     </span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Contact Details&quot; | tr">
                     <div class="contact-info-cell">
                       @if (emp.email) {
                         <div class="contact-line">
@@ -214,25 +203,32 @@
                       }
                     </div>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Category&quot; | tr">
                     <span class="level-badge" [class.level-senior]="emp.jrsrInd === 'S'" [class.level-junior]="emp.jrsrInd !== 'S'">
                       {{ (emp.jrsrInd === 'S' ? 'Senior' : 'Junior') | tr }}
                     </span>
                   </td>
-                  <td>
+                  <td role="cell" [attr.data-label]="&quot;Status&quot; | tr">
                     <span class="badge" [ngClass]="emp.status === 'A' ? 'badge-success' : 'badge-danger'">
                       {{ (emp.status === 'A' ? 'Active' : 'Inactive') | tr }}
                     </span>
                   </td>
-                  @if (employeeMasterChanges()) {
-                    <td>
-                      <div class="action-buttons">
-                        <button class="btn-icon btn-delete" [title]="&quot;Delete Employee&quot; | tr" (click)="deleteItem('employees', emp)">
-                          <i class="pi pi-trash"></i>
+                  <td role="cell" class="employee-actions-cell">
+                    <div class="action-buttons">
+                      <button type="button" class="btn-icon" [class.btn-edit]="employeeMasterChanges()"
+                        [title]="(employeeMasterChanges() ? 'Edit Employee' : 'View Employee') | tr"
+                        (click)="openEditModal(emp)"
+                        [attr.aria-label]="((employeeMasterChanges() ? 'Edit Employee' : 'View Employee') | tr) + ' ' + emp.empNo">
+                        <i [class]="employeeMasterChanges() ? 'pi pi-pen-to-square' : 'pi pi-eye'" aria-hidden="true"></i>
+                      </button>
+                      @if (employeeMasterChanges()) {
+                        <button type="button" class="btn-icon btn-delete" [title]="&quot;Delete Employee&quot; | tr"
+                          [attr.aria-label]="('Delete Employee' | tr) + ' ' + emp.empNo" (click)="deleteItem('employees', emp)">
+                          <i class="pi pi-trash" aria-hidden="true"></i>
                         </button>
-                      </div>
-                    </td>
-                  }
+                      }
+                    </div>
+                  </td>
                 </tr>
               }
             }
@@ -282,11 +278,13 @@
                 </td>
                 <td>
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" [title]="&quot;Edit Department&quot; | tr" (click)="openEditModal(dept)">
+                    <button type="button" class="btn-icon btn-edit" [title]="'Edit Department' | tr"
+                      [attr.aria-label]="'Edit Department' | tr" (click)="openEditModal(dept)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
                     </button>
-                    <button class="btn-icon btn-delete" [title]="&quot;Delete Department&quot; | tr" (click)="deleteItem('departments', dept)">
-                      <i class="pi pi-trash"></i>
+                    <button type="button" class="btn-icon btn-delete" [title]="'Delete Department' | tr"
+                      [attr.aria-label]="'Delete Department' | tr" (click)="deleteItem('departments', dept)">
+                      <i class="pi pi-trash" aria-hidden="true"></i>
                     </button>
                   </div>
                 </td>
@@ -338,11 +336,13 @@
                 </td>
                 <td>
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" [title]="&quot;Edit Company&quot; | tr" (click)="openEditModal(comp)">
+                    <button type="button" class="btn-icon btn-edit" [title]="'Edit Company' | tr"
+                      [attr.aria-label]="'Edit Company' | tr" (click)="openEditModal(comp)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
                     </button>
-                    <button class="btn-icon btn-delete" [title]="&quot;Delete Company&quot; | tr" (click)="deleteItem('companies', comp)">
-                      <i class="pi pi-trash"></i>
+                    <button type="button" class="btn-icon btn-delete" [title]="'Delete Company' | tr"
+                      [attr.aria-label]="'Delete Company' | tr" (click)="deleteItem('companies', comp)">
+                      <i class="pi pi-trash" aria-hidden="true"></i>
                     </button>
                   </div>
                 </td>
@@ -389,10 +389,18 @@
               <tr>
                 <td>{{ idx + 1 }}</td>
                 <td><code>#{{ loc.locCode }}</code></td>
-                <td class="font-medium text-main">{{ loc.locName || loc.locDesc }}</td>
-                <td><code>{{ loc.latitude || '29.386153' }}</code></td>
-                <td><code>{{ loc.longitude || '47.983688' }}</code></td>
-                <td><span class="badge badge-info">{{ loc.radius || 1000 }} {{ &quot;m&quot; | tr }}</span></td>
+                <td class="font-medium text-main">
+                  {{ loc.locName || loc.locDesc }}
+                  @if (locationMapUrl(loc); as mapUrl) {
+                    <a class="location-map-link" [href]="mapUrl" target="_blank" rel="noopener noreferrer">
+                      <i class="pi pi-map-marker" aria-hidden="true"></i>
+                      {{ 'View on map' | tr }}
+                    </a>
+                  }
+                </td>
+                <td><code>{{ loc.latitude || '—' }}</code></td>
+                <td><code>{{ loc.longitude || '—' }}</code></td>
+                <td><span class="badge badge-info">{{ loc.radius == null ? '—' : loc.radius + ' ' + ('m' | tr) }}</span></td>
                 <td>
                   <span class="badge" [ngClass]="loc.status === 'A' ? 'badge-success' : 'badge-danger'">
                     {{ (loc.status === 'A' ? 'Active' : 'Inactive') | tr }}
@@ -400,11 +408,13 @@
                 </td>
                 <td>
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" [title]="&quot;Edit Location&quot; | tr" (click)="openEditModal(loc)">
+                    <button type="button" class="btn-icon btn-edit" [title]="'Edit Location' | tr"
+                      [attr.aria-label]="'Edit Location' | tr" (click)="openEditModal(loc)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
                     </button>
-                    <button class="btn-icon btn-delete" [title]="&quot;Delete Location&quot; | tr" (click)="deleteItem('locations', loc)">
-                      <i class="pi pi-trash"></i>
+                    <button type="button" class="btn-icon btn-delete" [title]="'Delete Location' | tr"
+                      [attr.aria-label]="'Delete Location' | tr" (click)="deleteItem('locations', loc)">
+                      <i class="pi pi-trash" aria-hidden="true"></i>
                     </button>
                   </div>
                 </td>
@@ -471,11 +481,13 @@
                 </td>
                 <td>
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" [title]="&quot;Edit Mapping&quot; | tr" (click)="openEditModal(dl)">
+                    <button type="button" class="btn-icon btn-edit" [title]="'Edit Mapping' | tr"
+                      [attr.aria-label]="'Edit Mapping' | tr" (click)="openEditModal(dl)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
                     </button>
-                    <button class="btn-icon btn-delete" [title]="&quot;Delete Mapping&quot; | tr" (click)="deleteItem('dept-locations', dl)">
-                      <i class="pi pi-trash"></i>
+                    <button type="button" class="btn-icon btn-delete" [title]="'Delete Mapping' | tr"
+                      [attr.aria-label]="'Delete Mapping' | tr" (click)="deleteItem('dept-locations', dl)">
+                      <i class="pi pi-trash" aria-hidden="true"></i>
                     </button>
                   </div>
                 </td>
@@ -542,11 +554,13 @@
                 </td>
                 <td>
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" [title]="&quot;Edit Shift&quot; | tr" (click)="openEditModal(shift)">
+                    <button type="button" class="btn-icon btn-edit" [title]="'Edit Shift' | tr"
+                      [attr.aria-label]="'Edit Shift' | tr" (click)="openEditModal(shift)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
                     </button>
-                    <button class="btn-icon btn-delete" [title]="&quot;Delete Shift&quot; | tr" (click)="deleteItem('shifts', shift)">
-                      <i class="pi pi-trash"></i>
+                    <button type="button" class="btn-icon btn-delete" [title]="'Delete Shift' | tr"
+                      [attr.aria-label]="'Delete Shift' | tr" (click)="deleteItem('shifts', shift)">
+                      <i class="pi pi-trash" aria-hidden="true"></i>
                     </button>
                   </div>
                 </td>
@@ -620,11 +634,13 @@
                 </td>
                 <td>
                   <div class="action-buttons">
-                    <button class="btn-icon btn-edit" [title]="&quot;Edit Parameter&quot; | tr" (click)="openEditModal(p)">
+                    <button type="button" class="btn-icon btn-edit" [title]="'Edit Parameter' | tr"
+                      [attr.aria-label]="'Edit Parameter' | tr" (click)="openEditModal(p)">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
                     </button>
-                    <button class="btn-icon btn-delete" [title]="&quot;Delete Parameter&quot; | tr" (click)="deleteItem('parameters', p)">
-                      <i class="pi pi-trash"></i>
+                    <button type="button" class="btn-icon btn-delete" [title]="'Delete Parameter' | tr"
+                      [attr.aria-label]="'Delete Parameter' | tr" (click)="deleteItem('parameters', p)">
+                      <i class="pi pi-trash" aria-hidden="true"></i>
                     </button>
                   </div>
                 </td>
@@ -672,6 +688,12 @@
                       [title]="'Edit Parameter Type' | tr" [attr.aria-label]="('Edit Parameter Type' | tr) + ' ' + category.code">
                       <i class="pi pi-pen-to-square" aria-hidden="true"></i>
                     </button>
+                    @if (category.entryCount === 0) {
+                      <button type="button" class="btn-icon btn-delete" (click)="deleteItem('parameter-types', category)"
+                        [attr.aria-label]="('Delete Parameter Type' | tr) + ' ' + category.code">
+                        <i class="pi pi-trash" aria-hidden="true"></i>
+                      </button>
+                    }
                   </div>
                 </td>
               </tr>

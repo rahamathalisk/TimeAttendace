@@ -31,5 +31,6 @@ SELECT r.request_id, r.employee_id, r.punch_date, r.punch_time, r.direction, r.a
 FROM ta_punch_correction_request r
 LEFT JOIN ta_time_attend_entry e ON e.DOCNO = r.adjustment_doc_no AND e.EMPSEQ = r.employee_id
     AND e.STATUS = 'A'
-WHERE r.request_status = 'APPROVED' AND r.reversed_at_utc IS NULL AND e.DOCNO IS NULL
+WHERE r.request_status = 'APPROVED' AND r.adjustment_doc_no IS NOT NULL
+  AND r.reversed_at_utc IS NULL AND e.DOCNO IS NULL
 ORDER BY r.employee_id, r.punch_date;

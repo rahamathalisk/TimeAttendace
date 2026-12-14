@@ -90,7 +90,7 @@
       </div>
     }
 
-    @if (authService.isFullAdmin()) {
+    @if (authService.isFullAdmin() && accountChanges()) {
       <div class="nav-menu-group has-dropdown"
         (pointerenter)="hoverDropdown('users', $event)" (pointerleave)="leaveDropdown($event)">
         <button type="button" class="top-nav-link" [class.active]="isRouteActive(['/users'])"
@@ -143,18 +143,22 @@
             <span>{{ 'Punch Correction Requests' | tr }}</span>
           </button>
           @if (authService.isFullAdmin()) {
-            <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'adjustments' })">
-              <i class="pi pi-pencil" aria-hidden="true"></i>
-              <span>{{ &quot;Adjustments (Missed IN/OUT)&quot; | tr }}</span>
-            </button>
+            @if (accountChanges()) {
+              <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'adjustments' })">
+                <i class="pi pi-pencil" aria-hidden="true"></i>
+                <span>{{ &quot;Adjustments (Missed IN/OUT)&quot; | tr }}</span>
+              </button>
+            }
             <button type="button" class="dropdown-option" (click)="navigateTo('/attendance-outages')">
               <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
               <span>{{ 'Attendance Outages' | tr }}</span>
             </button>
-            <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'devices' })">
-              <i class="pi pi-mobile" aria-hidden="true"></i>
-              <span>{{ &quot;Registered Devices&quot; | tr }}</span>
-            </button>
+            @if (accountChanges()) {
+              <button type="button" class="dropdown-option" (click)="navigateTo('/attendance', { view: 'devices' })">
+                <i class="pi pi-mobile" aria-hidden="true"></i>
+                <span>{{ &quot;Registered Devices&quot; | tr }}</span>
+              </button>
+            }
           }
         </div>
       }

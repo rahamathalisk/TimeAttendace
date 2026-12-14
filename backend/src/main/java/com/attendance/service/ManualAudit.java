@@ -4,6 +4,7 @@ import com.attendance.security.UserPrincipal;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -20,7 +21,6 @@ public class ManualAudit {
         DEPARTMENT("ta_department", "DeptCode", "DeptName, DeptNameAr, Status"),
         LOCATION("ta_location", "LocCode", "LocDesc, LocDescA, Latitude, Longitude, Radius, Status"),
         DEPARTMENT_LOCATION("ta_deptlocation", "DeptLocSeq", "DeptCode, LocCode, Status"),
-        GPS_PIN("ta_office_loc_pins", "ID", "DEPTNO, LOCATION, GATE, LATITUDE, LONGITUDE, RADIUS, STATUS"),
         PARAMETER("ta_paramtr", "CNTRYCD, RECDID, PARMCD", "LNG_DESC, SHT_DESC, LNG_DESC1, STATUS, NUMBER1, NUMBER2, NUMBER3, NUMBER4, DATE1, DATE2, DATE3, DATE4"),
         EMPLOYEE("ta_employee", "EmpNo", "EmpSeq, EmpName, ArEmpName, CntryCd, CompCode, DeptCode, LocCode, DesigCode, Gender, JrsrInd, Nationality, Doj, Dob, Email, Mobile, Status, TerminateDate, SHA2(Photo, 256) AS PhotoChecksum"),
         SHIFT("ta_shift", "ShiftId", "EMPNO, EMPSEQ, DeptCode, location, ShiftGrp, EffectiveFrom, shift1from, shift1To, Shift2From, Shift2To, graceInTime, GraceOutTime, WorkHours"),
@@ -44,6 +44,9 @@ public class ManualAudit {
         }
     }
 
+    @Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
+
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
     private final EntityManager entityManager;
@@ -54,9 +57,15 @@ public class ManualAudit {
         this.entityManager = entityManager;
     }
 
+    private String select(RecordType type) {
+        return legacyReadOnly && type == RecordType.DEPARTMENT
+                ? type.select().replace("DeptNameAr", "ArDeptName AS DeptNameAr")
+                : type.select();
+    }
+
     Map<String, Object> before(RecordType type, Object... keys) {
         if (Arrays.stream(keys).anyMatch(key -> key == null)) return null;
-        return jdbc.queryForList(type.select() + " FOR UPDATE", keys).stream().findFirst().orElse(null);
+        return jdbc.queryForList(select(type) + " FOR UPDATE", keys).stream().findFirst().orElse(null);
     }
 
     void saved(RecordType type, Object before, Object... keys) {
@@ -65,7 +74,7 @@ public class ManualAudit {
 
     void savedWithReason(RecordType type, Object before, String reason, Object... keys) {
         entityManager.flush();
-        var after = jdbc.queryForMap(type.select(), keys);
+        var after = jdbc.queryForMap(select(type), keys);
         record(type.name(), key(keys), before == null ? "CREATE" : "UPDATE", before, after, reason);
     }
 

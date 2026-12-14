@@ -9,7 +9,7 @@
         <i class="pi pi-user-plus"></i> {{ &quot;Register New User&quot; | tr }}
       </button>
       <button class="btn btn-secondary" type="button" (click)="openAccountDialog('password')">
-        <i class="pi pi-key"></i> {{ &quot;Change / Reset Password&quot; | tr }}
+        <i class="pi pi-key" aria-hidden="true"></i> {{ &quot;Change / Reset Password&quot; | tr }}
       </button>
       <button class="btn btn-secondary" (click)="openAssignModal()" id="btn-assign-role">
         <i class="pi pi-plus"></i>
@@ -147,11 +147,13 @@
                       <i class="pi pi-key"></i>
                     </button>
                     <button
+                      type="button"
                       class="btn-icon btn-edit"
                       [title]="&quot;Edit Role&quot; | tr"
+                      [attr.aria-label]="('Edit Role' | tr) + ' — ' + user.userId"
                       (click)="openEditModal(user)"
                     >
-                      <i class="pi pi-pencil"></i>
+                      <i class="pi pi-pen-to-square" aria-hidden="true"></i>
                     </button>
                   </div>
                 </td>

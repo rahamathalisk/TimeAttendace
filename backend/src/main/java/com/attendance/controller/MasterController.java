@@ -6,7 +6,6 @@ import com.attendance.service.MasterService;
 import jakarta.persistence.EntityExistsException;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -114,27 +113,6 @@ public class MasterController {
         return ResponseEntity.ok().build();
     }
 
-    // Geo Pins / Office Loc Pins
-    @GetMapping({"/geo-pins", "/office-loc-pins"})
-    public List<TAOfficeLocPins> getGeoPins(
-            @RequestParam(required = false) Integer deptNo,
-            @RequestParam(required = false) Integer location) {
-        return masterService.getOfficeLocPins(deptNo, location);
-    }
-
-    @PostMapping({"/geo-pins", "/office-loc-pins"})
-    public ResponseEntity<?> saveGeoPin(@RequestBody TAOfficeLocPins pin, @AuthenticationPrincipal UserPrincipal user) {
-        if (!isAdmin(user)) return forbiddenResponse();
-        return ResponseEntity.ok(masterService.saveOfficeLocPin(pin));
-    }
-
-    @DeleteMapping({"/geo-pins/{id}", "/office-loc-pins/{id}"})
-    public ResponseEntity<?> deleteGeoPin(@PathVariable Integer id, @AuthenticationPrincipal UserPrincipal user) {
-        if (!isAdmin(user)) return forbiddenResponse();
-        masterService.deleteOfficeLocPin(id);
-        return ResponseEntity.ok().build();
-    }
-
     // Parameters
     @GetMapping({"/parameters", "/parameters/{recdId}"})
     public List<TAParameter> getParameters(@PathVariable(required = false) String recdId,
@@ -204,16 +182,14 @@ public class MasterController {
         return ResponseEntity.ok().build();
     }
 
-    @Value("${app.legacy-read-only:false}")
+    @org.springframework.beans.factory.annotation.Value("${app.legacy-read-only:false}")
     private boolean legacyReadOnly;
+    @org.springframework.beans.factory.annotation.Value("${app.shared-employee-changes:false}")
+    private boolean sharedEmployeeChanges;
 
     @GetMapping("/employee-master/capabilities")
     public Map<String, Boolean> employeeMasterCapabilities() {
-        return Map.of("employeeMasterChanges", !legacyReadOnly);
-    }
-
-    private ResponseEntity<Map<String, String>> employeeMasterReadOnlyResponse() {
-        return ResponseEntity.status(403).body(Map.of("message", "Employee Master is read-only."));
+        return Map.of("employeeMasterChanges", !legacyReadOnly || sharedEmployeeChanges);
     }
 
     // Employees
@@ -240,8 +216,7 @@ public class MasterController {
 
     @PostMapping("/employees")
     public ResponseEntity<?> saveEmployee(@RequestBody TAEmployee employee, @AuthenticationPrincipal UserPrincipal user) {
-        if (!isAdmin(user)) return forbiddenResponse();
-        if (legacyReadOnly) return employeeMasterReadOnlyResponse();
+        if (!isAdmin(user) || (legacyReadOnly && !sharedEmployeeChanges)) return forbiddenResponse();
         try {
             return ResponseEntity.ok(masterService.saveEmployee(employee));
         } catch (Exception ex) {
@@ -251,8 +226,7 @@ public class MasterController {
 
     @DeleteMapping("/employees/{empNo}")
     public ResponseEntity<?> deleteEmployee(@PathVariable String empNo, @AuthenticationPrincipal UserPrincipal user) {
-        if (!isAdmin(user)) return forbiddenResponse();
-        if (legacyReadOnly) return employeeMasterReadOnlyResponse();
+        if (!isAdmin(user) || (legacyReadOnly && !sharedEmployeeChanges)) return forbiddenResponse();
         masterService.deleteEmployee(empNo);
         return ResponseEntity.ok().build();
     }

@@ -33,6 +33,15 @@ class EmployeeMasterAccessTest {
     }
 
     @Test
+    void sharedPortalWithMasterGrantsAllowsAdministratorChanges() {
+        ReflectionTestUtils.setField(controller, "legacyReadOnly", true);
+        ReflectionTestUtils.setField(controller, "sharedEmployeeChanges", true);
+        assertEquals(true, controller.employeeMasterCapabilities().get("employeeMasterChanges"));
+        assertEquals(200, controller.deleteEmployee("101", admin).getStatusCode().value());
+        verify(service).deleteEmployee("101");
+    }
+
+    @Test
     void standaloneModeAllowsAdministratorEmployeeWrites() {
         TAEmployee employee = new TAEmployee();
 

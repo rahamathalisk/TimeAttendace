@@ -1,3 +1,4 @@
+import { catchError, map, of } from 'rxjs';
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
@@ -41,4 +42,14 @@ export const adminOrManagerGuard: CanActivateFn = () => {
   }
 
   return router.createUrlTree(['/leave']);
+};
+
+// Shared installations leave account and legacy punch changes to the existing system.
+export const legacyWriteGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const redirect = inject(Router).createUrlTree([auth.isAdmin() ? '/dashboard' : '/leave']);
+  return auth.getCapabilities().pipe(
+    map(options => options.accountChanges ? true : redirect),
+    catchError(() => of(redirect))
+  );
 };

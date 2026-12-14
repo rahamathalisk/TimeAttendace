@@ -8,6 +8,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/services/auth.service';
 import { ApiService } from '../../core/services/api.service';
 import { DialogService } from '../../core/services/dialog.service';
 import {
@@ -42,7 +43,9 @@ const TYPE_HEADER_CODE = '999';
 })
 export class MastersComponent implements OnInit {
   private readonly language = inject(LanguageService);
+  private readonly authService = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  readonly employeeDeletionDeactivates = signal(false);
   readonly employeeMasterChanges = signal<boolean | null>(null);
   readonly maxEmployeePhotoBytes = 65_535;
   activeTab = signal<MasterTab>('employees');
@@ -52,7 +55,7 @@ export class MastersComponent implements OnInit {
   // Employee Roster Filter Panel State (From JSF Employee Master)
   empFilterDept = signal<number | null>(null);
   empFilterLoc = signal<number | null>(null);
-  empFilterStatus = signal<string>('ALL');
+  empFilterStatus = signal<'ALL' | 'A' | 'D'>('ALL');
   empFilterJrsr = signal<string>('ALL');
 
   // Master Data
@@ -147,12 +150,16 @@ export class MastersComponent implements OnInit {
   ) { }
 
   ngOnInit(): void {
-    this.apiService.getEmployeeMasterCapabilities().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: capabilities => this.employeeMasterChanges.set(capabilities.employeeMasterChanges === true),
+    this.authService.getCapabilities().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: capabilities => {
+        this.employeeMasterChanges.set(capabilities.employeeMasterChanges === true);
+        this.employeeDeletionDeactivates.set(capabilities.employeeDeletionDeactivates === true);
+      },
       error: () => this.employeeMasterChanges.set(false)
     });
     this.route.queryParams.subscribe(params => {
-      const tab = params['tab'] as MasterTab | undefined;
+      const requestedTab = params['tab'];
+      const tab = (requestedTab === 'pins' ? 'locations' : requestedTab) as MasterTab | undefined;
       if (tab && ['employees', 'departments', 'companies', 'locations', 'dept-locations', 'shifts', 'parameters', 'parameter-types'].includes(tab)) {
         this.setTab(tab);
       }
@@ -694,7 +701,10 @@ export class MastersComponent implements OnInit {
     let confirmMsg = 'Are you sure you want to delete this record?';
     if (tab === 'employees') {
       title = 'Delete Employee';
-      confirmMsg = this.language.message("Are you sure you want to delete Employee #{0} ({1})?", item.empNo, item.empName);
+      const message = this.employeeDeletionDeactivates()
+        ? "Mark Employee #{0} ({1}) inactive and keep their attendance history?"
+        : "Are you sure you want to delete Employee #{0} ({1})?";
+      confirmMsg = this.language.message(message, item.empNo, item.empName);
     } else if (tab === 'departments') {
       title = 'Delete Department';
       confirmMsg = this.language.message("Are you sure you want to delete Department \"{0}\"?", item.deptName);
@@ -714,12 +724,15 @@ export class MastersComponent implements OnInit {
     } else if (tab === 'parameters') {
       title = 'Delete System Parameter';
       confirmMsg = this.language.message("Are you sure you want to delete parameter \"{0}\"?", item.lngDesc || item.paraDesc);
+    } else if (tab === 'parameter-types') {
+      title = 'Delete Parameter Type';
+      confirmMsg = this.language.message('Delete the empty parameter type {0}?', item.code);
     }
 
     const confirmed = await this.dialogService.confirm({
       title,
       message: confirmMsg,
-      confirmText: 'Delete',
+      confirmText: tab === 'employees' && this.employeeDeletionDeactivates() ? 'Mark inactive' : 'Delete',
       cancelText: 'Cancel',
       variant: 'danger'
     });
@@ -777,9 +790,9 @@ export class MastersComponent implements OnInit {
         },
         error: err => this.saveError.show('Failed to delete shift: ' + (err.error?.message || err.message))
       });
-    } else if (tab === 'parameters') {
-      const recd = item.recdId || item.paraType;
-      const code = item.parmCd || item.paraCode;
+    } else if (tab === 'parameters' || tab === 'parameter-types') {
+      const recd = tab === 'parameter-types' ? item.code : item.recdId || item.paraType;
+      const code = tab === 'parameter-types' ? TYPE_HEADER_CODE : item.parmCd || item.paraCode;
       if (recd && code) {
         this.apiService.deleteParameter(recd, code).subscribe({
           next: () => {
@@ -800,7 +813,7 @@ export class MastersComponent implements OnInit {
     this.empFilterJrsr.set('ALL');
   }
 
-  filteredEmployees(): Employee[] {
+  readonly filteredEmployees = computed(() => {
     let list = this.employees();
 
     // Text Search
@@ -832,9 +845,10 @@ export class MastersComponent implements OnInit {
     }
 
     // Status Filter
-    const st = this.empFilterStatus();
-    if (st !== 'ALL') {
-      list = list.filter(e => (e.status || 'A') === st);
+    const status = this.empFilterStatus();
+    if (status !== 'ALL') {
+      const showActive = status === 'A';
+      list = list.filter(employee => (employee.status === 'A') === showActive);
     }
 
     // Junior / Senior Filter
@@ -843,8 +857,11 @@ export class MastersComponent implements OnInit {
       list = list.filter(e => e.jrsrInd === js);
     }
 
+    if (status === 'ALL') {
+      return [...list].sort((first, second) => Number(second.status === 'A') - Number(first.status === 'A'));
+    }
     return list;
-  }
+  });
 
   filteredDepartments(): Department[] {
     const query = this.filterSearch().trim().toLowerCase();
@@ -874,6 +891,20 @@ export class MastersComponent implements OnInit {
       (l.latitude && l.latitude.includes(query)) ||
       (l.longitude && l.longitude.includes(query))
     );
+  }
+
+  locationMapUrl(location: Location): string | null {
+    const latitude = location.latitude?.trim() ?? '';
+    const longitude = location.longitude?.trim() ?? '';
+    const decimal = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+
+    if (!decimal.test(latitude) || !decimal.test(longitude)
+      || Math.abs(Number(latitude)) > 90 || Math.abs(Number(longitude)) > 180) {
+      return null;
+    }
+
+    const query = encodeURIComponent(`${latitude},${longitude}`);
+    return `https://www.google.com/maps/search/?api=1&query=${query}`;
   }
 
   filteredDeptLocations(): DeptLocation[] {

@@ -188,8 +188,9 @@
                         <span class="text-muted">{{ entry.reason || '-' }}</span>
                       </td>
                       <td>
-                        <button class="btn-icon btn-delete" [title]="&quot;Delete Adjustment&quot; | tr" (click)="deleteManualEntry(entry)">
-                          <i class="pi pi-trash"></i>
+                        <button type="button" class="btn-icon btn-delete" [title]="'Delete Adjustment' | tr"
+                          [attr.aria-label]="'Delete Adjustment' | tr" (click)="deleteManualEntry(entry)">
+                          <i class="pi pi-trash" aria-hidden="true"></i>
                         </button>
                       </td>
                     </tr>
@@ -276,18 +277,18 @@
                       </span>
                     </td>
                     <td>
-                      <div style="display: flex; gap: 0.5rem;">
+                      <div class="action-buttons">
                         <button type="button" class="btn btn-secondary btn-sm"
                                 [disabled]="updatingPunchAccess()"
                                 (click)="changePunchAccess(m.empNo, !m.punchesStopped)">
                           <i class="pi" [ngClass]="m.punchesStopped ? 'pi-play' : 'pi-ban'" aria-hidden="true"></i>
                           {{ (m.punchesStopped ? 'Resume punches' : 'Stop punches') | tr }}
                         </button>
-                        <button class="btn btn-secondary btn-sm" (click)="resetDevice(m)" [title]="&quot;Unlock / Deactivate Device&quot; | tr">
-                          <i class="pi pi-refresh"></i> {{ &quot;Reset&quot; | tr }}
+                        <button type="button" class="btn btn-secondary btn-sm" (click)="resetDevice(m)" [title]="&quot;Unlock / Deactivate Device&quot; | tr">
+                          <i class="pi pi-unlock" aria-hidden="true"></i> {{ &quot;Reset&quot; | tr }}
                         </button>
-                        <button class="btn btn-secondary btn-sm" style="color: #dc2626; border-color: #fecaca;" (click)="deleteDeviceByEmpNo(m)" [title]="&quot;Delete Mobile Registration (user-deletion.xhtml)&quot; | tr">
-                          <i class="pi pi-trash"></i> {{ &quot;Delete&quot; | tr }}
+                        <button type="button" class="btn btn-danger btn-sm" (click)="deleteDeviceByEmpNo(m)" [title]="&quot;Delete Mobile Registration (user-deletion.xhtml)&quot; | tr">
+                          <i class="pi pi-trash" aria-hidden="true"></i> {{ &quot;Delete&quot; | tr }}
                         </button>
                       </div>
                     </td>

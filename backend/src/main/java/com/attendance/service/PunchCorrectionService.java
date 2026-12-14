@@ -3,6 +3,7 @@ package com.attendance.service;
 import com.attendance.entity.TAEmployee;
 import com.attendance.repository.TAEmployeeRepository;
 import com.attendance.security.UserPrincipal;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -35,6 +36,9 @@ public class PunchCorrectionService {
                           LocalDate date, LocalTime time, Direction direction, String reason, String status,
                           Instant submittedAt, String decidedBy, Instant decidedAt, String decisionNote,
                           Integer adjustmentDocNo) {}
+
+    @Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
 
     private final JdbcClient jdbc;
     private final TAEmployeeRepository employees;
@@ -108,6 +112,8 @@ public class PunchCorrectionService {
         Integer docNo = null;
         if (decision.approve()) {
             ensureMissing(before.employeeId(), before.date(), before.time(), before.direction());
+        }
+        if (decision.approve() && !legacyReadOnly) {
             String actor = reviewer.getUserId();
             docNo = attendance.saveManualAdjustment(Map.of(
                     "empNo", before.employeeNumber(), "entryDate", before.date().toString(),
@@ -169,7 +175,7 @@ public class PunchCorrectionService {
     }
 
     private Request find(long id, boolean lock) {
-        return query(jdbc.sql(SELECT + " WHERE r.request_id = :id" + (lock ? " FOR UPDATE" : "")).param("id", id))
+        return query(jdbc.sql(SELECT + " WHERE r.request_id = :id" + (lock ? " FOR UPDATE OF r" : "")).param("id", id))
                 .optional().orElseThrow(() -> new IllegalArgumentException("Punch correction request was not found."));
     }
 

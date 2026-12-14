@@ -105,7 +105,7 @@ public class AttendanceOutageService {
     }
 
     private Outage find(long id, boolean lock) {
-        return query(jdbc.sql(SELECT + " WHERE o.outage_id = :id" + (lock ? " FOR UPDATE" : "")).param("id", id))
+        return query(jdbc.sql(SELECT + " WHERE o.outage_id = :id" + (lock ? " FOR UPDATE OF o" : "")).param("id", id))
                 .optional().orElseThrow(() -> new IllegalArgumentException("This outage no longer exists. Reload the list."));
     }
 

@@ -5,7 +5,7 @@
         <!-- Brand / Logo -->
         <div class="brand-section" (click)="navigateTo(authService.isAdmin() ? '/dashboard' : '/leave')">
           <div class="logo-box">
-            <img src="/logo.jpg" [alt]="&quot;Union of Automobile Agents&quot; | tr" class="brand-logo-img" />
+            <img src="logo.jpg" [alt]="&quot;Union of Automobile Agents&quot; | tr" class="brand-logo-img" />
           </div>
           <div class="logo-text">
             <div class="brand">{{ &quot;Automobile Agents&quot; | tr }}</div>
@@ -46,14 +46,16 @@
 
               @if (userMenuOpen()) {
                 <div class="user-dropdown-menu">
-                  <button type="button" class="dropdown-item" (click)="openProfile()">
-                    <i class="pi pi-user" aria-hidden="true"></i>
-                    <span>{{ &quot;My Profile&quot; | tr }}</span>
-                  </button>
-                  <button type="button" class="dropdown-item" (click)="openProfile('/profile/password')">
-                    <i class="pi pi-key" aria-hidden="true"></i>
-                    <span>{{ &quot;Change password&quot; | tr }}</span>
-                  </button>
+                  @if (accountChanges()) {
+                    <button type="button" class="dropdown-item" (click)="openProfile()">
+                      <i class="pi pi-user" aria-hidden="true"></i>
+                      <span>{{ &quot;My Profile&quot; | tr }}</span>
+                    </button>
+                    <button type="button" class="dropdown-item" (click)="openProfile('/profile/password')">
+                      <i class="pi pi-key" aria-hidden="true"></i>
+                      <span>{{ &quot;Change password&quot; | tr }}</span>
+                    </button>
+                  }
                   <button type="button" class="dropdown-item" (click)="closeUserMenu(); navigateTo('/help')">
                     <i class="pi pi-question-circle" aria-hidden="true"></i>
                     <span>{{ &quot;Help&quot; | tr }}</span>
@@ -69,7 +71,7 @@
         </div>
       </div>
     </header>
-    <app-main-navigation />
+    <app-main-navigation [accountChanges]="accountChanges()" />
   </div>
 
   <!-- Main Content View -->

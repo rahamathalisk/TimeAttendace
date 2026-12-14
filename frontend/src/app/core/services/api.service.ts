@@ -435,9 +435,11 @@ export class ApiService {
     fromDate?: string,
     toDate?: string,
     locCode?: number,
-    jrsrInd?: string
+    jrsrInd?: string,
+    background = false
   ): Observable<any[]> {
     let params = new HttpParams().set('filterType', filterType);
+    if (background) params = params.set('background', 'true');
     if (empNo) params = params.set('empNo', empNo);
     if (deptCode) params = params.set('deptCode', deptCode.toString());
     if (locCode) params = params.set('locCode', locCode.toString());

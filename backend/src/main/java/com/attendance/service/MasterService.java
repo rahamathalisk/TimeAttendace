@@ -5,8 +5,10 @@ import com.attendance.repository.*;
 import static com.attendance.service.ManualAudit.RecordType.*;
 import jakarta.persistence.EntityManager;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -22,6 +24,9 @@ import java.time.Duration;
 public class MasterService {
 
     private static final String TYPE_HEADER_CODE = "999";
+
+    @Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
 
     @Autowired
     private ManualAudit audit;
@@ -43,9 +48,6 @@ public class MasterService {
 
     @Autowired
     private TADeptLocationRepository deptLocationRepository;
-
-    @Autowired
-    private TAOfficeLocPinsRepository officeLocPinsRepository;
 
     @Autowired
     private TAParameterRepository parameterRepository;
@@ -87,6 +89,11 @@ public class MasterService {
 
     public void deleteCompany(Integer compCd) {
         var before = audit.before(COMPANY, compCd);
+        requireUnusedMaster("Company", """
+                SELECT EXISTS(SELECT 1 FROM ta_employee WHERE CompCode = ?
+                    UNION ALL SELECT 1 FROM ta_app_reg WHERE COMPCD = ?
+                    UNION ALL SELECT 1 FROM ta_time_attend_data WHERE COMPCD = ?)
+                """, compCd, compCd, compCd);
         companyRepository.deleteById(compCd);
         companyRepository.flush();
         audit.deleted(COMPANY, before, compCd);
@@ -118,8 +125,17 @@ public class MasterService {
         return saved;
     }
 
+    // Shared installations retain legacy pin references when removing master records.
     public void deleteDepartment(Integer deptCode) {
         var before = audit.before(DEPARTMENT, deptCode);
+        requireUnusedMaster("Department", """
+                SELECT EXISTS(SELECT 1 FROM ta_employee WHERE DeptCode = ?
+                    UNION ALL SELECT 1 FROM ta_deptlocation WHERE DeptCode = ?
+                    UNION ALL SELECT 1 FROM ta_office_loc_pins WHERE DEPTNO = ?
+                    UNION ALL SELECT 1 FROM ta_shift WHERE DeptCode = ?
+                    UNION ALL SELECT 1 FROM ta_shift_log WHERE DeptCode = ?
+                    UNION ALL SELECT 1 FROM ta_time_attend_data WHERE DeptCode = ?)
+                """, deptCode, deptCode, deptCode, deptCode, deptCode, deptCode);
         departmentRepository.deleteById(deptCode);
         departmentRepository.flush();
         audit.deleted(DEPARTMENT, before, deptCode);
@@ -153,9 +169,23 @@ public class MasterService {
 
     public void deleteLocation(Integer locCode) {
         var before = audit.before(LOCATION, locCode);
+        requireUnusedMaster("Location", """
+                SELECT EXISTS(SELECT 1 FROM ta_employee WHERE LocCode = ?
+                    UNION ALL SELECT 1 FROM ta_deptlocation WHERE LocCode = ?
+                    UNION ALL SELECT 1 FROM ta_office_loc_pins WHERE LOCATION = ?
+                    UNION ALL SELECT 1 FROM ta_shift WHERE location = ?
+                    UNION ALL SELECT 1 FROM ta_shift_log WHERE location = ?
+                    UNION ALL SELECT 1 FROM ta_time_attend_data WHERE LocCode = ? OR LOCATION = ?)
+                """, locCode, locCode, locCode, locCode, locCode, locCode, locCode);
         locationRepository.deleteById(locCode);
         locationRepository.flush();
         audit.deleted(LOCATION, before, locCode);
+    }
+
+    private void requireUnusedMaster(String type, String sql, Object... keys) {
+        if (legacyReadOnly && Boolean.TRUE.equals(jdbcTemplate.queryForObject(sql, Boolean.class, keys))) {
+            throw new IllegalArgumentException(type + " is referenced by existing records.");
+        }
     }
 
     // Dept-Locations
@@ -232,68 +262,6 @@ public class MasterService {
         deptLocationRepository.deleteById(deptLocSeq);
         deptLocationRepository.flush();
         audit.deleted(DEPARTMENT_LOCATION, before, deptLocSeq);
-    }
-
-    // Geo Pins
-    public List<TAOfficeLocPins> getOfficeLocPins(Integer deptNo, Integer location) {
-        List<TAOfficeLocPins> pins;
-        if (deptNo != null && location != null) {
-            pins = officeLocPinsRepository.findByDeptNoAndLocationAndStatus(deptNo, location, "A");
-        } else {
-            pins = officeLocPinsRepository.findAll();
-        }
-        enrichPins(pins);
-        return pins;
-    }
-
-    private void enrichPins(List<TAOfficeLocPins> pins) {
-        if (pins == null || pins.isEmpty()) return;
-        Map<Integer, String> deptMap = new HashMap<>();
-        departmentRepository.findAll().forEach(d -> deptMap.put(d.getDeptCode(), d.getDeptName()));
-
-        Map<Integer, String> locMap = new HashMap<>();
-        locationRepository.findAll().forEach(l -> locMap.put(l.getLocCode(), l.getLocDesc()));
-
-        for (TAOfficeLocPins p : pins) {
-            if (p.getDeptNo() != null) {
-                p.setDeptName(deptMap.get(p.getDeptNo()));
-            }
-            if (p.getLocation() != null) {
-                p.setLocName(locMap.get(p.getLocation()));
-            }
-        }
-    }
-
-    public TAOfficeLocPins saveOfficeLocPin(TAOfficeLocPins pin) {
-        var before = audit.before(GPS_PIN, pin.getId());
-        if (pin.getCntryCd() == null) {
-            pin.setCntryCd(1);
-        }
-        if (pin.getGate() == null) {
-            pin.setGate(1);
-        }
-        if (pin.getStatus() == null || pin.getStatus().trim().isEmpty()) {
-            pin.setStatus("A");
-        }
-        if (pin.getCreBy() == null || pin.getCreBy().trim().isEmpty()) {
-            pin.setCreBy("admin");
-        }
-        if (pin.getCreDate() == null) {
-            pin.setCreDate(new Date());
-        }
-        pin.setUpdDate(new Date());
-        pin.setUpdBy("admin");
-        TAOfficeLocPins saved = officeLocPinsRepository.save(pin);
-        audit.saved(GPS_PIN, before, saved.getId());
-        enrichPins(Collections.singletonList(saved));
-        return saved;
-    }
-
-    public void deleteOfficeLocPin(Integer id) {
-        var before = audit.before(GPS_PIN, id);
-        officeLocPinsRepository.deleteById(id);
-        officeLocPinsRepository.flush();
-        audit.deleted(GPS_PIN, before, id);
     }
 
     // Parameters
@@ -408,6 +376,22 @@ public class MasterService {
 
     public void deleteParameter(String recdId, String parmCd) {
         var before = audit.before(PARAMETER, 1, recdId, parmCd);
+        if (TYPE_HEADER_CODE.equals(parmCd) && Boolean.TRUE.equals(jdbcTemplate.queryForObject("""
+                SELECT EXISTS(SELECT 1 FROM ta_paramtr WHERE CNTRYCD = 1 AND RECDID = ? AND PARMCD <> ?)
+                """, Boolean.class, recdId, TYPE_HEADER_CODE))) {
+            throw new IllegalArgumentException("Remove the entries from this parameter type before deleting it.");
+        }
+        switch (recdId.toUpperCase(Locale.ROOT)) {
+            case "DESG" -> requireUnusedMaster("Designation",
+                    "SELECT EXISTS(SELECT 1 FROM ta_employee WHERE DesigCode = ?)", parmCd);
+            case "NAT" -> requireUnusedMaster("Nationality",
+                    "SELECT EXISTS(SELECT 1 FROM ta_employee WHERE Nationality = ?)", parmCd);
+            case "SGRP" -> requireUnusedMaster("Shift group", """
+                    SELECT EXISTS(SELECT 1 FROM ta_shift WHERE CAST(ShiftGrp AS CHAR) = ?
+                        UNION ALL SELECT 1 FROM ta_shift_log WHERE CAST(ShiftGrp AS CHAR) = ?)
+                    """, parmCd, parmCd);
+            default -> { }
+        }
         parameterRepository.deleteById(new TAParameterId(1, recdId, parmCd));
         parameterRepository.flush();
         audit.deleted(PARAMETER, before, 1, recdId, parmCd);
@@ -471,6 +455,19 @@ public class MasterService {
 
         // If empSeq is null, check if an employee with this empNo already exists to update it cleanly
         Optional<TAEmployee> existingOpt = employeeRepository.findByEmpNo(employee.getEmpNo());
+        if (legacyReadOnly && employee.getEmpSeq() == null && existingOpt.isPresent()) {
+            throw new IllegalArgumentException("This employee number already exists. Open the employee to edit it.");
+        }
+        if (legacyReadOnly && employee.getEmpSeq() != null) {
+            var existing = existingOpt.filter(record -> employee.getEmpSeq().equals(record.getEmpSeq()))
+                    .orElseThrow(() -> new IllegalArgumentException("The employee record no longer matches. Reload the list."));
+            employee.setEmpNo(existing.getEmpNo());
+            employee.setCntryCd(existing.getCntryCd());
+            employee.setCreBy(existing.getCreBy());
+            employee.setCreDate(existing.getCreDate());
+            employee.setCreIp(existing.getCreIp());
+            employee.setCreProg(existing.getCreProg());
+        }
         if (existingOpt.isPresent() && employee.getEmpSeq() == null) {
             employee.setEmpSeq(existingOpt.get().getEmpSeq());
             if (employee.getPhoto() == null && existingOpt.get().getPhoto() != null) {
@@ -511,7 +508,7 @@ public class MasterService {
 
         // Ensure Default Shift or requested Shift Group in ta_shift (Legacy AttendanceMasterBean.saveDefaultShift)
         Optional<TAShift> shiftOpt = shiftRepository.findByEmpNo(saved.getEmpNo());
-        if (shiftOpt.isEmpty()) {
+        if (shiftOpt.isEmpty() && (!legacyReadOnly || existingOpt.isEmpty() || requestedShiftGrp != null)) {
             TAShift defaultShift = new TAShift();
             defaultShift.setEmpNo(saved.getEmpNo());
             defaultShift.setEmpSeq(saved.getEmpSeq());
@@ -519,7 +516,7 @@ public class MasterService {
             defaultShift.setLocation(saved.getLocCode() != null ? saved.getLocCode() : 1);
             defaultShift.setShiftGrp(requestedShiftGrp != null ? requestedShiftGrp : 1);
             saveShift(defaultShift);
-        } else if (requestedShiftGrp != null && !requestedShiftGrp.equals(shiftOpt.get().getShiftGrp())) {
+        } else if (shiftOpt.isPresent() && requestedShiftGrp != null && !requestedShiftGrp.equals(shiftOpt.get().getShiftGrp())) {
             TAShift existingShift = shiftOpt.get();
             var priorShift = audit.before(SHIFT, existingShift.getShiftId());
             archiveShift(existingShift.getShiftId());
@@ -539,6 +536,15 @@ public class MasterService {
         var before = audit.before(EMPLOYEE, empNo);
         var employee = employeeRepository.findByEmpNo(empNo)
                 .orElseThrow(() -> new IllegalArgumentException("Employee " + empNo + " was not found."));
+        if (legacyReadOnly) {
+            if (!"D".equalsIgnoreCase(employee.getStatus()) || employee.getTerminateDate() == null) {
+                employee.setStatus("D");
+                if (employee.getTerminateDate() == null) employee.setTerminateDate(new Date());
+                employee.setUpdDate(new Date());
+                audit.savedWithReason(EMPLOYEE, before, "Deactivated to retain attendance history.", empNo);
+            }
+            return;
+        }
         employeeRepository.delete(employee);
         employeeRepository.flush();
         audit.deleted(EMPLOYEE, before, empNo);
@@ -719,6 +725,14 @@ public class MasterService {
             minutes += secondMinutes;
         }
         shift.setWorkHours(BigDecimal.valueOf(minutes).divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP));
+
+        if (legacyReadOnly) {
+            BigDecimal legacyHours = shift.getWorkHours().setScale(1, RoundingMode.HALF_UP);
+            if (legacyHours.compareTo(new BigDecimal("9.9")) > 0) {
+                throw new IllegalArgumentException("The shared shift table supports up to 9.9 work hours.");
+            }
+            shift.setWorkHours(legacyHours);
+        }
 
         if (shift.getGraceInTime() == null) {
             shift.setGraceInTime(60);

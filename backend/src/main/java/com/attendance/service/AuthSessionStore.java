@@ -39,6 +39,17 @@ public class AuthSessionStore {
         return matched > 0 || isActive(id, userId) ? idleDeadline : 0;
     }
 
+    // Background polling may authenticate an active session, but cannot extend its idle window.
+    public long currentDeadline(String id, String userId, long sessionDeadline) {
+        long now = System.currentTimeMillis();
+        if (sessionDeadline <= now) return 0;
+        Long deadline = jdbc.queryForObject("""
+                SELECT COALESCE(MAX(expires_at_ms), 0) FROM ta_auth_session
+                WHERE session_id = ? AND user_id = ? AND expires_at_ms > ?
+                """, Long.class, id, userId, now);
+        return deadline == null ? 0 : Math.min(sessionDeadline, deadline);
+    }
+
     public boolean isActive(String id, String userId) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 SELECT EXISTS(SELECT 1 FROM ta_auth_session

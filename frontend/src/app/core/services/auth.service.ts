@@ -49,7 +49,7 @@ export class AuthService {
         }
         this.scheduleAutoLogout(updated.sessionId);
         if (previous && previous.userId !== updated.userId) {
-          window.location.replace(this.isAdmin() ? '/dashboard' : '/leave');
+          window.location.replace(new URL(this.isAdmin() ? 'dashboard' : 'leave', document.baseURI).href);
         } else if (!previous || previous.role !== updated.role) {
           this.navigateToLanding();
         }
@@ -61,6 +61,10 @@ export class AuthService {
         }
       });
     }
+  }
+
+  getCapabilities(): Observable<{ accountChanges: boolean; employeeMasterChanges: boolean; employeeDeletionDeactivates?: boolean }> {
+    return this.http.get<{ accountChanges: boolean; employeeMasterChanges: boolean; employeeDeletionDeactivates?: boolean }>(this.baseUrl + '/capabilities');
   }
 
   login(userId: string, password: string): Observable<AuthResponse> {

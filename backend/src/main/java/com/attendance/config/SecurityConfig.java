@@ -40,6 +40,9 @@ public class SecurityConfig {
     @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins:http://localhost:4200}")
     private List<String> allowedOrigins;
 
+    @org.springframework.beans.factory.annotation.Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
+
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
         DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
@@ -71,8 +74,22 @@ public class SecurityConfig {
                     response.getWriter().write("{\"message\":\"Access denied: insufficient role privileges.\"}");
                 })
             )
-            .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/auth/login").permitAll()
+            .authorizeHttpRequests(auth -> {
+                if (legacyReadOnly) {
+                    auth.requestMatchers("/api/auth/register", "/api/auth/profile/password", "/api/auth/users/*/password",
+                            "/api/auth/password-otp/**").denyAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/auth/profile").denyAll()
+                        .requestMatchers(HttpMethod.POST, "/api/masters/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/masters/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/masters/**").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/outages", "/api/attendance/outages/**").hasRole("ADMIN")
+                        .requestMatchers("/api/attendance/punch-corrections", "/api/attendance/punch-corrections/**").authenticated()
+                        .requestMatchers(HttpMethod.POST, "/api/attendance/**").denyAll()
+                        .requestMatchers(HttpMethod.PUT, "/api/attendance/**").denyAll()
+                        .requestMatchers(HttpMethod.PATCH, "/api/masters/**", "/api/attendance/**").denyAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/attendance/**").denyAll();
+                }
+                auth.requestMatchers("/api/auth/login", "/api/auth/capabilities").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/auth/password-otp/request",
                         "/api/auth/password-otp/complete").permitAll()
                 .requestMatchers("/api/auth/register", "/api/auth/validate-emp/**",
@@ -83,8 +100,8 @@ public class SecurityConfig {
                 .requestMatchers("/favicon.ico", "/favicon.png", "/app-icon.png").permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-                .anyRequest().authenticated()
-            );
+                .anyRequest().authenticated();
+            });
 
         http.authenticationProvider(authenticationProvider());
         http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

@@ -60,7 +60,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 if (Boolean.TRUE.equals(claims.get("idleSession", Boolean.class))
                         && claims.getIssuedAt() != null && claims.getExpiration() != null
                         && StringUtils.hasText(userId) && StringUtils.hasText(sessionId)) {
-                    long idleDeadline = sessions.renew(sessionId, userId, tokenProvider.sessionDeadline(claims));
+                    boolean polling = "GET".equals(request.getMethod()) && "true".equals(request.getParameter("background"));
+                    long deadline = tokenProvider.sessionDeadline(claims);
+                    long idleDeadline = polling ? sessions.currentDeadline(sessionId, userId, deadline)
+                            : sessions.renew(sessionId, userId, deadline);
                     if (idleDeadline > 0) {
                         UserDetails userDetails = customUserDetailsService.loadUserByUsername(userId);
                         if (userDetails.isEnabled() && userDetails.isAccountNonLocked()) {

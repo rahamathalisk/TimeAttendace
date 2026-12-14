@@ -5,7 +5,7 @@
     <app-language-switch />
     <div class="brand-header">
       <div class="brand-badge">
-        <img src="/logo.jpg" [alt]="&quot;Union of Automobile Agents - Kuwait&quot; | tr" class="brand-logo-img" />
+        <img src="logo.jpg" [alt]="&quot;Union of Automobile Agents - Kuwait&quot; | tr" class="brand-logo-img" />
       </div>
       <h1 class="brand-title">{{ &quot;Union of Automobile Agents&quot; | tr }}</h1>
       <div class="brand-arabic" lang="ar">اتحاد وكلاء السيارات - الكويت</div>
@@ -56,6 +56,7 @@
         }
       </button>
 
+      @if (accountChanges()) {
       <div class="password-links-row">
         <button type="button" class="link-btn" [disabled]="isLoading" (click)="openPasswordForm('forgot')">
           {{ 'Forgot password?' | tr }}
@@ -65,6 +66,7 @@
           {{ 'Change password' | tr }}
         </button>
       </div>
+      }
     </form>
     } @else {
       <form class="login-form password-form" aria-labelledby="password-title"

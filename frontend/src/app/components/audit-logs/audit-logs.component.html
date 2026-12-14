@@ -73,6 +73,7 @@
                       [attr.aria-controls]="selected()?.id === entry.id ? 'audit-detail-' + entry.id : null"
                       [attr.aria-label]="('Audit entry #' | tr) + entry.id"
                       (click)="selected.set(selected()?.id === entry.id ? null : entry)">
+                      <i [class]="selected()?.id === entry.id ? 'pi pi-eye-slash' : 'pi pi-eye'" aria-hidden="true"></i>
                       {{ (selected()?.id === entry.id ? 'Hide' : 'View') | tr }}
                     </button>
                   </td>

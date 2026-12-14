@@ -9,7 +9,7 @@ import { AttendanceComponent } from './components/attendance/attendance.componen
 import { LeaveComponent } from './components/leave/leave.component';
 import { ReportsComponent } from './components/reports/reports.component';
 import { RolesComponent } from './components/roles/roles.component';
-import { authGuard, adminGuard, adminOrManagerGuard } from './core/guards/auth.guard';
+import { authGuard, adminGuard, adminOrManagerGuard, legacyWriteGuard } from './core/guards/auth.guard';
 import { AuthService } from './core/services/auth.service';
 
 export const routes: Routes = [
@@ -36,11 +36,13 @@ export const routes: Routes = [
       },
       {
         path: 'profile/password',
+        canActivate: [legacyWriteGuard],
         loadComponent: () => import('./components/profile/change-password.component').then(m => m.ChangePasswordComponent),
         title: 'Change Password'
       },
       {
         path: 'profile',
+        canActivate: [legacyWriteGuard],
         loadComponent: () => import('./components/profile/profile.component').then(m => m.ProfileComponent),
         title: 'My Profile'
       },
@@ -73,7 +75,7 @@ export const routes: Routes = [
       {
         path: 'users',
         component: RolesComponent,
-        canActivate: [adminGuard],
+        canActivate: [adminGuard, legacyWriteGuard],
         title: 'User Management'
       },
       {
@@ -100,7 +102,7 @@ export const routes: Routes = [
       {
         path: 'attendance',
         component: AttendanceComponent,
-        canActivate: [adminOrManagerGuard],
+        canActivate: [adminOrManagerGuard, legacyWriteGuard],
         title: 'Time Attendance — Union of Automobile Agents'
       },
       {

@@ -31,6 +31,7 @@ export class LoginComponent implements OnInit {
   currentPassword = '';
   newPassword = '';
   confirmPassword = '';
+  readonly accountChanges = signal(false);
   readonly canResend = signal(false);
   private readonly codeRequested = new Subject<void>();
 
@@ -39,6 +40,10 @@ export class LoginComponent implements OnInit {
     private router: Router,
     private changeDetector: ChangeDetectorRef
   ) {
+    this.authService.getCapabilities().pipe(takeUntilDestroyed()).subscribe({
+      next: capabilities => this.accountChanges.set(capabilities.accountChanges),
+      error: () => this.accountChanges.set(false)
+    });
     this.codeRequested.pipe(switchMap(() => timer(60_000)), takeUntilDestroyed())
       .subscribe(() => this.canResend.set(true));
   }

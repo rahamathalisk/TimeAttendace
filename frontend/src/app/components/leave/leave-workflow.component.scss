@@ -140,22 +140,6 @@ p-select {
 .level-field { flex: 1 1 13rem; min-width: 0; }
 .level-actions, .save-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 
-.icon-button {
-  display: grid;
-  place-items: center;
-  width: 2.4rem;
-  height: 2.6rem;
-  border: 1px solid #d5e0ec;
-  border-radius: 0.5rem;
-  background: #fff;
-  color: #2e4770;
-  cursor: pointer;
-
-  &:hover:not(:disabled) { background: #edf5ff; }
-  &.remove-level { color: #a12537; }
-  &.remove-level:hover:not(:disabled) { background: #fdf0f1; }
-}
-
 button:disabled { opacity: 0.55; cursor: default; }
 button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
 .add-level { margin-top: 1rem; }

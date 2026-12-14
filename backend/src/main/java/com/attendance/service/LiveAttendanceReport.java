@@ -133,6 +133,25 @@ public class LiveAttendanceReport {
                 FROM ta_time_attend_entry e WHERE e.EMPSEQ IN (:ids)
                   AND e.TRNT_DT BETWEEN :from AND :punchEnd AND e.STATUS = 'A'
                   AND e.TRNT_TYPE IN ('1', '2') AND e.TRNT_TIME IS NOT NULL
+                UNION ALL
+                SELECT r.employee_id, r.punch_date, TIMESTAMP(r.punch_date, r.punch_time),
+                       IF(r.direction = 'IN', 1, 2), NULL
+                FROM ta_punch_correction_request r
+                WHERE r.request_status = 'APPROVED' AND r.reversed_at_utc IS NULL AND r.adjustment_doc_no IS NULL
+                  AND r.employee_id IN (:ids) AND r.punch_date BETWEEN :from AND :punchEnd
+                  AND NOT EXISTS (
+                      SELECT 1 FROM ta_time_attend_data p
+                      WHERE p.EMPSEQ = r.employee_id AND p.TRNT_DT = r.punch_date
+                        AND p.TRNT_TIME = TIMESTAMP(r.punch_date, r.punch_time)
+                        AND p.TRNT_TYPE = IF(r.direction = 'IN', 1, 2)
+                        AND (p.TASTATUS IS NULL OR p.TASTATUS <> 'D')
+                  )
+                  AND NOT EXISTS (
+                      SELECT 1 FROM ta_time_attend_entry e
+                      WHERE e.EMPSEQ = r.employee_id AND e.TRNT_DT = r.punch_date
+                        AND e.TRNT_TIME = TIMESTAMP(r.punch_date, r.punch_time)
+                        AND e.TRNT_TYPE = IF(r.direction = 'IN', '1', '2') AND e.STATUS = 'A'
+                  )
                 """, filters, rs -> {
             LocalTime clock = time(rs, 3);
             if (clock == null) return;
@@ -175,11 +194,13 @@ public class LiveAttendanceReport {
 
         Map<EmployeeDay, List<ApprovedCorrection>> corrections = new HashMap<>();
         jdbc.query("""
-                SELECT a.EMPSEQ, a.TRNT_DT, r.direction, TIME(a.TRNT_TIME)
-                FROM ta_punch_correction_request r JOIN ta_time_attend_entry a ON a.DOCNO = r.adjustment_doc_no
-                WHERE r.request_status = 'APPROVED' AND r.reversed_at_utc IS NULL AND a.STATUS = 'A'
-                    AND a.EMPSEQ IN (:ids) AND a.TRNT_DT BETWEEN :from AND :punchEnd
-                ORDER BY a.TRNT_TIME, r.request_id
+                SELECT r.employee_id, r.punch_date, r.direction, r.punch_time
+                FROM ta_punch_correction_request r LEFT JOIN ta_time_attend_entry a
+                  ON a.DOCNO = r.adjustment_doc_no AND a.EMPSEQ = r.employee_id
+                WHERE r.request_status = 'APPROVED' AND r.reversed_at_utc IS NULL
+                  AND (r.adjustment_doc_no IS NULL OR a.STATUS = 'A')
+                  AND r.employee_id IN (:ids) AND r.punch_date BETWEEN :from AND :punchEnd
+                ORDER BY r.punch_time, r.request_id
                 """, filters, rs -> {
             var stamp = date(rs, 2).atTime(time(rs, 4));
             add(corrections, workDay(shifts, rs.getInt(1), stamp), new ApprovedCorrection(rs.getString(3), CLOCK.format(stamp)));

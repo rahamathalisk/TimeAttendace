@@ -15,12 +15,17 @@ import { MainNavigationComponent } from './main-navigation/main-navigation.compo
 })
 export class LayoutComponent {
   userMenuOpen = signal<boolean>(false);
+  readonly accountChanges = signal(false);
 
   constructor(
     public authService: AuthService,
     public router: Router,
     private elementRef: ElementRef
   ) {
+    this.authService.getCapabilities().pipe(takeUntilDestroyed()).subscribe({
+      next: options => this.accountChanges.set(options.accountChanges),
+      error: () => this.accountChanges.set(false)
+    });
     this.authService.getProfile().pipe(takeUntilDestroyed()).subscribe({
       error: () => { /* The account initials are available when the profile cannot be loaded. */ }
     });

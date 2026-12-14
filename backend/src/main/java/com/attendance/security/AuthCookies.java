@@ -16,11 +16,14 @@ public class AuthCookies {
 
     private final boolean secure;
     private final String sameSite;
+    private final String path;
 
     public AuthCookies(@Value("${app.auth.cookie-secure:false}") boolean secure,
-                       @Value("${app.auth.cookie-same-site:Lax}") String sameSite) {
+                       @Value("${app.auth.cookie-same-site:Lax}") String sameSite,
+                       @Value("${app.auth.cookie-path:/}") String path) {
         this.secure = secure;
         this.sameSite = sameSite;
+        this.path = path;
     }
 
     public String issue(String token, long expiresAtMs) {
@@ -52,7 +55,7 @@ public class AuthCookies {
                 .httpOnly(true)
                 .secure(secure)
                 .sameSite(sameSite)
-                .path("/")
+                .path(path)
                 .maxAge(maxAge)
                 .build();
     }

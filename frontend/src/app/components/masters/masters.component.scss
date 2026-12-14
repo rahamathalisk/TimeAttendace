@@ -271,48 +271,6 @@
   }
 }
 
-.action-buttons {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-
-  .btn-icon {
-    width: 30px;
-    height: 30px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0.375rem;
-    border: 1px solid #e2e8f0;
-    background: #ffffff;
-    color: #475569;
-    cursor: pointer;
-    transition: all 0.15s ease;
-
-    i {
-      font-size: 0.85rem;
-    }
-
-    &:hover {
-      background: #f1f5f9;
-      color: #0f172a;
-    }
-
-    &.btn-edit:hover {
-      background: #eff6ff;
-      border-color: #bfdbfe;
-      color: #2563eb;
-    }
-
-    &.btn-delete:hover {
-      background: #fef2f2;
-      border-color: #fecaca;
-      color: #dc2626;
-    }
-  }
-}
-
 .modal-alert {
   padding: 0.75rem 1rem;
   border-radius: 0.5rem;
@@ -442,17 +400,24 @@ fieldset.modal-emp-form {
   }
 }
 
+.employee-table-container {
+  container-type: inline-size;
+}
+
 .emp-master-table {
   font-size: 0.825rem;
+  min-width: 0;
 
-  th {
-    white-space: nowrap;
-    padding: 0.75rem 0.85rem;
+  th,
+  td {
+    padding: 0.55rem 0.45rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
   }
 
-  td {
-    padding: 0.75rem 0.85rem;
-    vertical-align: middle;
+  .employee-actions-cell {
+    white-space: nowrap;
   }
 
   .emp-no-wrapper {
@@ -510,7 +475,6 @@ fieldset.modal-emp-form {
     padding: 0.15rem 0.45rem;
     border-radius: 0.35rem;
     display: inline-block;
-    white-space: nowrap;
   }
 
   .dept-badge {
@@ -522,7 +486,6 @@ fieldset.modal-emp-form {
     padding: 0.15rem 0.45rem;
     border-radius: 0.35rem;
     display: inline-block;
-    white-space: nowrap;
   }
 
   .date-text {
@@ -569,6 +532,50 @@ fieldset.modal-emp-form {
       background: #f0fdfa;
       color: #0d9488;
       border: 1px solid #99f6e4;
+    }
+  }
+}
+
+@container (max-width: 960px) {
+  .emp-master-table {
+    display: block;
+
+    thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    tbody {
+      display: block;
+    }
+
+    tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.6rem 0.85rem;
+      padding: 0.75rem;
+    }
+
+    td {
+      display: block;
+      padding: 0;
+    }
+
+    td[data-label]::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 0.2rem;
+      color: var(--text-secondary);
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+
+    .employee-actions-cell,
+    .empty-table-cell {
+      grid-column: 1 / -1;
     }
   }
 }
@@ -683,3 +690,12 @@ fieldset.modal-emp-form {
   }
 }
 
+.location-map-link {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  margin-block-start: 0.25rem;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}

@@ -1,4 +1,4 @@
-﻿import { Component, ElementRef, HostListener, inject, signal } from '@angular/core';
+﻿import { Component, ElementRef, HostListener, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter } from 'rxjs';
@@ -13,6 +13,7 @@ import { AuthService } from '../../../core/services/auth.service';
   styleUrl: './main-navigation.component.scss'
 })
 export class MainNavigationComponent {
+  readonly accountChanges = input(false);
   protected readonly authService = inject(AuthService);
   protected readonly mobileMenuOpen = signal(false);
   protected readonly openDropdown = signal<string | null>(null);

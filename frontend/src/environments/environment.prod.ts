@@ -1,4 +1,4 @@
 export const environment = {
-  // Empty string = same origin; serve the API behind the same host (reverse proxy) or set the full origin here.
-  apiUrl: ''
+  // The SPA and its API share a base path, including when mounted under /portal/.
+  apiUrl: new URL('.', document.baseURI).pathname.replace(/\/$/, '')
 };

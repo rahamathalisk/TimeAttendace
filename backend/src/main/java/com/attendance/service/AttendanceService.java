@@ -22,6 +22,9 @@ import java.util.*;
 @Service
 @Transactional
 public class AttendanceService {
+    @org.springframework.beans.factory.annotation.Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
+
 
     @Autowired
     private ManualAudit audit;
@@ -390,7 +393,7 @@ public class AttendanceService {
     // List Mobile Registrations (with optional empNo filter)
     public List<Map<String, Object>> getMobileRegistrations(String empNoFilter) {
         List<TAMobReg> list = mobRegRepository.findAll();
-        var blocked = new HashSet<>(jdbcTemplate.queryForList("SELECT employee_no FROM ta_mobile_punch_block", String.class));
+        var blocked = legacyReadOnly ? java.util.Set.<String>of() : new HashSet<>(jdbcTemplate.queryForList("SELECT employee_no FROM ta_mobile_punch_block", String.class));
         List<Map<String, Object>> result = new ArrayList<>();
         SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd");
         String filter = (empNoFilter != null && !empNoFilter.trim().isEmpty()) ? empNoFilter.trim().toLowerCase() : null;

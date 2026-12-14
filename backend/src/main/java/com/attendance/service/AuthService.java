@@ -9,6 +9,7 @@ import com.attendance.security.JwtTokenProvider;
 import com.attendance.security.PasswordHasher;
 import com.attendance.security.PasswordPolicy;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,17 +39,21 @@ public class AuthService {
     @Autowired
     private AuthSessionStore sessions;
 
+    @Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
+
     @Transactional
     public JwtAuthResponse authenticate(LoginRequest request) {
         if (request.getUserId() == null || request.getPassword() == null) {
             throw new IllegalArgumentException("User ID and password are required.");
         }
-        TAAppReg account = appRegRepository.lockByUserId(request.getUserId().trim())
-                .orElseThrow(() -> new IllegalArgumentException("Invalid username or password"));
+        String userId = request.getUserId().trim();
+        Optional<TAAppReg> lookup = legacyReadOnly ? appRegRepository.findByUserId(userId) : appRegRepository.lockByUserId(userId);
+        TAAppReg account = lookup.orElseThrow(() -> new IllegalArgumentException("Invalid username or password"));
         if (!passwordEncoder.matches(request.getPassword().trim(), account.getPassword(), account.getUserId())) {
             throw new IllegalArgumentException("Invalid username or password");
         }
-        if (passwordEncoder.needsUpgrade(account.getPassword()) && "A".equalsIgnoreCase(account.getStatus())) {
+        if (!legacyReadOnly && passwordEncoder.needsUpgrade(account.getPassword()) && "A".equalsIgnoreCase(account.getStatus())) {
             // Replace the legacy SHA-256 hash now that the plaintext is known to be correct.
             account.setPassword(passwordEncoder.hash(request.getPassword().trim()));
             appRegRepository.save(account);

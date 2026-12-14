@@ -14,6 +14,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -41,6 +42,18 @@ public class AuthController {
     public record OtpRequest(@NotBlank @Size(max = 50) String userId, boolean change, String language) {}
     public record OtpCompletion(@NotNull UUID challengeId, @NotBlank @Pattern(regexp = "[0-9]{6}") String code,
                                 @Size(max = 256) String currentPassword, @NotBlank @Size(max = 256) String newPassword) {}
+
+    @Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
+
+    @Value("${app.shared-employee-changes:false}")
+    private boolean sharedEmployeeChanges;
+
+    @GetMapping("/capabilities")
+    public Map<String, Boolean> capabilities() {
+        return Map.of("accountChanges", !legacyReadOnly, "employeeMasterChanges", !legacyReadOnly || sharedEmployeeChanges,
+                "employeeDeletionDeactivates", legacyReadOnly);
+    }
 
     @PostMapping("/password-otp/request")
     public ResponseEntity<?> requestPasswordOtp(@Valid @RequestBody OtpRequest request, HttpServletRequest http) {

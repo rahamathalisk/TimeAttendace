@@ -531,10 +531,10 @@
                           <i class="pi pi-sitemap" aria-hidden="true"></i> {{ 'Approval Chain' | tr }}
                         </button>
                         <button class="btn btn-sm btn-success" (click)="onApprove(app.leaveAppId!, app.docNo)" [title]="&quot;Approve current level&quot; | tr">
-                          <i class="pi pi-check"></i> {{ &quot;Approve&quot; | tr }}
+                          <i class="pi pi-check" aria-hidden="true"></i> {{ &quot;Approve&quot; | tr }}
                         </button>
                         <button class="btn btn-sm btn-danger" (click)="openRejectModal(app.leaveAppId!, app.docNo)" [title]="&quot;Reject Leave&quot; | tr">
-                          <i class="pi pi-times"></i> {{ &quot;Reject&quot; | tr }}
+                          <i class="pi pi-times" aria-hidden="true"></i> {{ &quot;Reject&quot; | tr }}
                         </button>
                       </div>
                     </td>
@@ -597,10 +597,10 @@
                           <i class="pi pi-sitemap" aria-hidden="true"></i> {{ 'Approval Chain' | tr }}
                         </button>
                         <button class="btn btn-sm btn-success" (click)="onApproveResumption(res.leaveAppId!, res.docNo)">
-                          <i class="pi pi-check"></i> {{ &quot;Approve Resumption&quot; | tr }}
+                          <i class="pi pi-check" aria-hidden="true"></i> {{ &quot;Approve Resumption&quot; | tr }}
                         </button>
                         <button class="btn btn-sm btn-danger" (click)="onRejectResumption(res.leaveAppId!, res.docNo)">
-                          <i class="pi pi-times"></i> {{ &quot;Reject&quot; | tr }}
+                          <i class="pi pi-times" aria-hidden="true"></i> {{ &quot;Reject&quot; | tr }}
                         </button>
                       </div>
                     </td>
@@ -729,7 +729,7 @@
                         </div>
                       } @else if (app.approvalStatus === 'PENDING' && app.empNo === authService.currentUser()?.empNo) {
                         <button class="btn btn-sm btn-secondary" (click)="onCancelOwn(app.leaveAppId!, app.docNo)">
-                          <i class="pi pi-times"></i> {{ &quot;Cancel Request&quot; | tr }}
+                          <i class="pi pi-times" aria-hidden="true"></i> {{ &quot;Cancel Request&quot; | tr }}
                         </button>
                       } @else {
                         <span class="text-muted">-</span>

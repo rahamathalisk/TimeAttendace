@@ -78,6 +78,8 @@ public class LeaveService {
 
     @Autowired
     private JdbcTemplate jdbc;
+    @Value("${app.legacy-read-only:false}")
+    private boolean legacyReadOnly;
     @Value("${leave.accrual.monthly-cron:-}")
     private String monthlyCron;
     @Value("${leave.accrual.daily-cron:-}")
@@ -202,7 +204,7 @@ public class LeaveService {
         }
 
         TALeaveType annualType = annualTypeOpt.get();
-        BigDecimal monthlyDays = annualType.getMonthlyAccrualDays();
+        BigDecimal monthlyDays = monthlyAccrualDays(annualType);
         Set<Integer> creditedEmployees = leaveAccrualLogRepository
                 .findEmployeesCreditedForMonth(annualType.getLeaveTypeId(), currentMonth);
         List<TAEmployee> activeEmployees = employeeRepository.findByStatus("A");
@@ -305,14 +307,29 @@ public class LeaveService {
         }
         TALeaveType annual = leaveTypeRepository.findFirstByLeaveCodeIgnoreCaseAndStatusOrderByLeaveTypeIdAsc("ANNUAL", "A")
                 .orElseThrow(() -> new IllegalArgumentException("Configure an active annual leave type before running accrual."));
-        BigDecimal previous = annual.getMonthlyAccrualDays();
+        BigDecimal previous = monthlyAccrualDays(annual);
         BigDecimal rate = days.setScale(2);
         if (previous.compareTo(rate) != 0) {
-            annual.setMonthlyAccrualDays(rate);
+            if (legacyReadOnly) {
+                jdbc.update("""
+                        INSERT INTO ta_portal_leave_accrual_rate (leave_type_id, monthly_accrual_days)
+                        VALUES (?, ?) AS new_rate
+                        ON DUPLICATE KEY UPDATE monthly_accrual_days = new_rate.monthly_accrual_days
+                        """, annual.getLeaveTypeId(), rate);
+            } else {
+                annual.setMonthlyAccrualDays(rate);
+            }
             audit.record("LEAVE_ACCRUAL_RATE", annual.getLeaveTypeId().toString(), "UPDATE",
                     Map.of("monthlyAccrualDays", previous), Map.of("monthlyAccrualDays", rate), null);
         }
         return rate;
+    }
+
+    private BigDecimal monthlyAccrualDays(TALeaveType type) {
+        if (!legacyReadOnly) return type.getMonthlyAccrualDays();
+        return jdbc.query("""
+                SELECT monthly_accrual_days FROM ta_portal_leave_accrual_rate WHERE leave_type_id = ?
+                """, rs -> rs.next() ? rs.getBigDecimal(1) : type.getMonthlyAccrualDays(), type.getLeaveTypeId());
     }
 
     private YearMonth parseAccrualMonth(String value) {
@@ -377,7 +394,12 @@ public class LeaveService {
 
     // Get Active Leave Types
     public List<TALeaveType> getActiveLeaveTypes() {
-        return leaveTypeRepository.findByStatus("A");
+        var types = leaveTypeRepository.findByStatus("A");
+        if (legacyReadOnly) {
+            types.stream().filter(type -> "ANNUAL".equalsIgnoreCase(type.getLeaveCode()))
+                    .forEach(type -> type.setMonthlyAccrualDays(monthlyAccrualDays(type)));
+        }
+        return types;
     }
 
     public record ApplicationLeaveType(Integer leaveTypeId, String leaveCode, String leaveName, String leaveNameAr,

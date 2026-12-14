@@ -28,8 +28,7 @@
 
 .form-group label { display: block; margin-block-end: 0.3rem; }
 .full-width { grid-column: 1 / -1; }
-.form-actions, .row-actions { display: flex; gap: 0.45rem; }
-.form-actions { justify-content: flex-end; }
+.form-actions { display: flex; gap: 0.45rem; justify-content: flex-end; }
 .nowrap { white-space: nowrap; }
 .table-remarks { min-inline-size: 11rem; white-space: pre-line; overflow-wrap: anywhere; }
 

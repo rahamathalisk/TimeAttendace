@@ -1,0 +1,6 @@
+app:
+  legacy-read-only: true
+  shared-employee-changes: ${SHARED_EMPLOYEE_CHANGES:true}
+spring:
+  jpa:
+    mapping-resources: META-INF/shared-tadb.xml
