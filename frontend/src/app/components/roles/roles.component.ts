@@ -1,3 +1,4 @@
+import { SuccessToastService } from '../../core/services/success-toast.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyPipe } from '../../core/date/dd-mm-yyyy.pipe';
@@ -39,7 +40,7 @@ export class RolesComponent implements OnInit {
   selectedRole = signal<number>(1);
 
   // Messages
-  successMessage = signal<string>('');
+  private readonly successToast = inject(SuccessToastService);
   private readonly modalError = createErrorToast();
   accountDialog = signal<'register' | 'password' | null>(null);
   accountForm = { empNo: '', userId: '', name: '', email: '', mobile: '', password: '', confirmPassword: '' };
@@ -103,15 +104,13 @@ export class RolesComponent implements OnInit {
   openAccountDialog(action: 'register' | 'password', userId = ''): void {
     this.closeModal();
     this.accountForm = { empNo: '', userId, name: '', email: '', mobile: '', password: '', confirmPassword: '' };
-    this.successMessage.set('');
     this.accountDialog.set(action);
   }
 
   closeAccountDialog(): void {
     if (this.isSaving()) return;
     this.accountDialog.set(null);
-    this.accountForm.password = '';
-    this.accountForm.confirmPassword = '';
+    this.accountForm = { empNo: '', userId: '', name: '', email: '', mobile: '', password: '', confirmPassword: '' };
     this.modalError.clear();
   }
 
@@ -149,7 +148,7 @@ export class RolesComponent implements OnInit {
       next: result => {
         this.isSaving.set(false);
         this.closeAccountDialog();
-        this.successMessage.set(result.message);
+        this.successToast.show(result.message || (mode === 'register' ? 'User account created.' : 'Password reset.'));
         this.loadAllRoles();
       },
       error: err => {
@@ -260,14 +259,13 @@ export class RolesComponent implements OnInit {
 
     this.isSaving.set(true);
     this.modalError.clear();
-    this.successMessage.set('');
 
     this.apiService.assignUserRole(user.empNo, role).subscribe({
       next: (res) => {
         this.isSaving.set(false);
         this.closeModal();
-        this.successMessage.set(res.message || this.language.message("Role updated for {0} (#{1}).", user.empName, user.empNo));
-        setTimeout(() => this.successMessage.set(''), 4000);
+        this.successToast.show(res.message || this.language.message("Role updated for {0} (#{1}).", user.empName, user.empNo));
+
 
         this.loadAllRoles();
 

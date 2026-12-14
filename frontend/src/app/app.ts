@@ -4,7 +4,8 @@ import { CommonModule } from '@angular/common';
 import { RouterOutlet } from '@angular/router';
 import { anyToIso, isoToDisplay } from './core/date/date-format';
 import { DialogService } from './core/services/dialog.service';
-import { ErrorToastComponent } from './core/error-toast.component';
+import { NotificationToastsComponent } from './core/notification-toasts.component';
+import { RequiredFieldFeedback } from './core/services/required-field-feedback.service';
 
 export interface CalendarDayCell {
   date: Date;
@@ -19,13 +20,17 @@ export interface CalendarDayCell {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, RouterOutlet, TranslatePipe, ErrorToastComponent],
+  imports: [CommonModule, RouterOutlet, TranslatePipe, NotificationToastsComponent],
   templateUrl: './app.html',
   styleUrl: './app.scss'
 })
 export class App {
   protected readonly title = signal('frontend');
   readonly dialogService = inject(DialogService);
+
+  constructor() {
+    inject(RequiredFieldFeedback);
+  }
 
   // Custom Styled Calendar Popover State
   calendarOpen = signal<boolean>(false);

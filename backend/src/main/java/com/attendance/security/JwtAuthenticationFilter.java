@@ -23,6 +23,7 @@ import java.io.IOException;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     public static final String SESSION_ID_ATTRIBUTE = "attendance.auth.sessionId";
+    public static final String SESSION_IDLE_HEADER = "X-Session-Idle-Expiry";
 
     @Autowired
     private AuthSessionStore sessions;
@@ -56,14 +57,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 Claims claims = tokenProvider.getClaimsFromToken(jwt);
                 String userId = claims.getSubject();
                 String sessionId = claims.getId();
-                if (claims.getExpiration() != null && StringUtils.hasText(userId)
-                        && StringUtils.hasText(sessionId) && sessions.isActive(sessionId, userId)) {
-                    UserDetails userDetails = customUserDetailsService.loadUserByUsername(userId);
-                    if (userDetails.isEnabled() && userDetails.isAccountNonLocked()) {
-                        var authentication = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                        authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-                        SecurityContextHolder.getContext().setAuthentication(authentication);
-                        request.setAttribute(SESSION_ID_ATTRIBUTE, sessionId);
+                if (Boolean.TRUE.equals(claims.get("idleSession", Boolean.class))
+                        && claims.getIssuedAt() != null && claims.getExpiration() != null
+                        && StringUtils.hasText(userId) && StringUtils.hasText(sessionId)) {
+                    long idleDeadline = sessions.renew(sessionId, userId, tokenProvider.sessionDeadline(claims));
+                    if (idleDeadline > 0) {
+                        UserDetails userDetails = customUserDetailsService.loadUserByUsername(userId);
+                        if (userDetails.isEnabled() && userDetails.isAccountNonLocked()) {
+                            var authentication = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                            authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                            SecurityContextHolder.getContext().setAuthentication(authentication);
+                            request.setAttribute(SESSION_ID_ATTRIBUTE, sessionId);
+                            response.setHeader(SESSION_IDLE_HEADER, sessionId + ":" + idleDeadline);
+                        }
                     }
                 }
             }

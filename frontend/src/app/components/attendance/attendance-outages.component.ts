@@ -1,3 +1,4 @@
+import { SuccessToastService } from '../../core/services/success-toast.service';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -27,7 +28,7 @@ export class AttendanceOutagesComponent implements OnInit {
   readonly loading = signal(true);
   readonly busy = signal(false);
   readonly editing = signal<number | null>(null);
-  readonly success = signal('');
+  private readonly successToast = inject(SuccessToastService);
   readonly today = toLocalIso(new Date());
   readonly causes: Record<AttendanceOutageCause, string> = {
     NETWORK: 'Network outage', APPLICATION: 'Application outage',
@@ -60,7 +61,6 @@ export class AttendanceOutagesComponent implements OnInit {
 
   edit(outage: AttendanceOutage): void {
     this.error.clear();
-    this.success.set('');
     this.editing.set(outage.id);
     this.date = outage.date;
     this.scope = outage.employeeId === null ? 'all' : 'employee';
@@ -87,7 +87,6 @@ export class AttendanceOutagesComponent implements OnInit {
       return;
     }
     this.error.clear();
-    this.success.set('');
     this.busy.set(true);
     this.api.saveAttendanceOutage({
       date: this.date, scope: this.scope === 'all' ? 'ALL' : 'EMPLOYEE',
@@ -96,7 +95,7 @@ export class AttendanceOutagesComponent implements OnInit {
     }, this.editing()).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
       next: () => {
         this.clearForm();
-        this.success.set('Attendance outage saved.');
+        this.successToast.show('Attendance outage saved.');
         this.load();
       },
       error: response => this.error.show(response.error?.message || 'Could not save the attendance outage.')
@@ -110,14 +109,13 @@ export class AttendanceOutagesComponent implements OnInit {
       confirmText: 'Remove'
     }) || this.destroyRef.destroyed) return;
     this.error.clear();
-    this.success.set('');
     this.busy.set(true);
     this.api.removeAttendanceOutage(outage.id).pipe(
       takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))
     ).subscribe({
       next: () => {
         if (this.editing() === outage.id) this.clearForm();
-        this.success.set('Attendance outage removed.');
+        this.successToast.show('Attendance outage removed.');
         this.load();
       },
       error: response => this.error.show(response.error?.message || 'Could not remove the attendance outage.')

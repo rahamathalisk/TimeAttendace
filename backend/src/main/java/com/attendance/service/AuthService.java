@@ -55,7 +55,7 @@ public class AuthService {
         }
         JwtAuthResponse profile = profile(account);
         var issued = tokenProvider.generateToken(profile.getUserId(), profile.getEmpNo(), profile.getName(), profile.getRole());
-        sessions.create(issued.sessionId(), profile.getUserId(), issued.expiresAtMs());
+        profile.setIdleExpiresAtMs(sessions.create(issued.sessionId(), profile.getUserId(), issued.expiresAtMs()));
         profile.setAccessToken(issued.value());
         profile.setSessionId(issued.sessionId());
         profile.setExpiresAtMs(issued.expiresAtMs());

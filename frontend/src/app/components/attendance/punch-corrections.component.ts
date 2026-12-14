@@ -1,3 +1,4 @@
+import { SuccessToastService } from '../../core/services/success-toast.service';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -24,7 +25,7 @@ export class PunchCorrectionsComponent implements OnInit {
   readonly rows = signal<PunchCorrectionRequest[]>([]);
   readonly loading = signal(false);
   readonly busy = signal(false);
-  readonly success = signal('');
+  private readonly successToast = inject(SuccessToastService);
   readonly queue = signal(false);
   readonly selected = signal<PunchCorrectionRequest | null>(null);
   readonly today = new Intl.DateTimeFormat('en-CA', {
@@ -42,7 +43,6 @@ export class PunchCorrectionsComponent implements OnInit {
     if (this.busy()) return;
     this.queue.set(queue);
     this.selected.set(null);
-    this.success.set('');
     this.error.clear();
     this.load();
   }
@@ -72,14 +72,13 @@ export class PunchCorrectionsComponent implements OnInit {
       return;
     }
     this.error.clear();
-    this.success.set('');
     this.busy.set(true);
     this.api.requestPunchCorrection(this.draft).pipe(
       takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))
     ).subscribe({
       next: () => {
-        this.draft = {...this.draft, time: '', reason: ''};
-        this.success.set('Punch correction request submitted.');
+        this.draft = {date: this.today, time: '', direction: 'IN', reason: ''};
+        this.successToast.show('Punch correction request submitted.');
         this.load();
       },
       error: response => this.error.show(response.error?.message || 'Could not submit the punch correction request.')
@@ -98,14 +97,14 @@ export class PunchCorrectionsComponent implements OnInit {
       return;
     }
     this.error.clear();
-    this.success.set('');
     this.busy.set(true);
     this.api.decidePunchCorrection(row.id, approve, this.note).pipe(
       takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))
     ).subscribe({
       next: () => {
         this.selected.set(null);
-        this.success.set(approve ? 'Punch correction approved.' : 'Punch correction rejected.');
+        this.note = '';
+        this.successToast.show(approve ? 'Punch correction approved.' : 'Punch correction rejected.');
         this.load();
       },
       error: response => this.error.show(response.error?.message || 'Could not review the punch correction request.')

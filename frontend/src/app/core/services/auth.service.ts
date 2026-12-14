@@ -1,14 +1,16 @@
-import { Injectable, signal, computed } from '@angular/core';
+import { Injectable, signal, computed, inject } from '@angular/core';
 import { environment } from '../../../environments/environment';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { finalize, Observable, tap } from 'rxjs';
+import { SuccessToastService } from './success-toast.service';
 import { AuthResponse, User, UserProfile } from '../models/models';
 
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
+  private readonly successToast = inject(SuccessToastService);
   private readonly baseUrl = `${environment.apiUrl}/api/auth`;
   private readonly USER_KEY = 'attendance_current_user';
 
@@ -71,7 +73,8 @@ export class AuthService {
           role: res.role,
           roleName: res.roleName,
           sessionId: res.sessionId,
-          expiresAt: res.expiresAtMs
+          expiresAt: res.expiresAtMs,
+          idleExpiresAt: res.idleExpiresAtMs
         };
         this.saveUser(user);
       })
@@ -138,7 +141,8 @@ export class AuthService {
       tap(() => {
         if (!token || this.getSessionId() !== token) return;
         this.clearSession();
-        void this.router.navigate(['/login'], { replaceUrl: true, state: { passwordChanged: true } });
+        this.successToast.show('Password changed. Sign in with your new password.');
+        void this.router.navigate(['/login'], { replaceUrl: true });
       })
     );
   }
@@ -161,6 +165,14 @@ export class AuthService {
     }
     this.clearSession();
     void this.router.navigate(['/login'], { replaceUrl: true });
+  }
+
+  updateIdleDeadline(sessionId: string, idleDeadline: number): void {
+    const user = this.currentUserSignal();
+    if (!user || user.sessionId !== sessionId || !Number.isSafeInteger(idleDeadline)) return;
+    const deadline = Math.min(user.expiresAt, idleDeadline);
+    if (deadline <= (user.idleExpiresAt ?? 0)) return;
+    this.saveUser({ ...user, idleExpiresAt: deadline });
   }
 
   expireSession(token: string): void {
@@ -253,13 +265,17 @@ export class AuthService {
   }
 
   private isSessionExpired(user: User | null): boolean {
-    return !user || typeof user.expiresAt !== 'number' || Date.now() >= user.expiresAt;
+    return !user || typeof user.expiresAt !== 'number' || Date.now() >= this.sessionDeadline(user);
+  }
+
+  private sessionDeadline(user: User): number {
+    return Math.min(user.expiresAt, user.idleExpiresAt ?? user.expiresAt);
   }
 
   private scheduleAutoLogout(sessionId: string): void {
     this.clearExpiryTimer();
     const user = this.currentUserSignal();
-    const delay = user && user.sessionId === sessionId ? user.expiresAt - Date.now() : 0;
+    const delay = user && user.sessionId === sessionId ? this.sessionDeadline(user) - Date.now() : 0;
     if (delay <= 0) {
       this.expireSession(sessionId);
       return;

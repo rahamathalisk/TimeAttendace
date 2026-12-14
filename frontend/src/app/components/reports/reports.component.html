@@ -15,10 +15,10 @@
 
 
   <!-- Filters Card -->
-  <div class="card filter-card">
+  <div class="card filter-card" data-required-scope>
     <div class="card-header">
       <h3 class="card-title">{{ &quot;Enquiry Filter Criteria&quot; | tr }}</h3>
-      <button class="btn btn-sm btn-primary" (click)="runEnquiry()" [disabled]="isLoading()">
+      <button class="btn btn-sm btn-primary" data-check-required (click)="runEnquiry()" [disabled]="isLoading()">
         <i class="pi pi-search"></i>
         <span>{{ &quot;Filter Records&quot; | tr }}</span>
       </button>
@@ -47,14 +47,18 @@
             </select>
           </div>
 
-          <div class="form-group">
-            <label>{{ &quot;Level / Category&quot; | tr }}</label>
-            <select [(ngModel)]="selectedJrsrInd" (ngModelChange)="runEnquiry()">
-              <option value="">{{ &quot;-- All Staff (Jr &amp; Sr) --&quot; | tr }}</option>
-              <option value="S">{{ &quot;Senior&quot; | tr }}</option>
-              <option value="J">{{ &quot;Junior&quot; | tr }}</option>
-            </select>
-          </div>
+          <fieldset class="level-filter">
+            <legend>{{ 'Level / Category' | tr }}</legend>
+            <div class="level-options">
+              @for (level of staffLevels; track level.value) {
+                <label>
+                  <input type="radio" name="reportStaffLevel" [value]="level.value"
+                         [ngModel]="selectedJrsrInd" (ngModelChange)="onStaffLevelChange($event)" />
+                  <span>{{ level.label | tr }}</span>
+                </label>
+              }
+            </div>
+          </fieldset>
 
           <div class="form-group">
             <label>{{ &quot;Employee&quot; | tr }}</label>
@@ -85,12 +89,12 @@
 
         <div class="form-group">
           <label>{{ &quot;From Date&quot; | tr }}</label>
-          <input type="date" [(ngModel)]="fromDate" (ngModelChange)="runEnquiry()" />
+          <input type="date" [(ngModel)]="fromDate" required (ngModelChange)="runEnquiry()" />
         </div>
 
         <div class="form-group">
           <label>{{ &quot;To Date&quot; | tr }}</label>
-          <input type="date" [(ngModel)]="toDate" (ngModelChange)="runEnquiry()" />
+          <input type="date" [(ngModel)]="toDate" required (ngModelChange)="runEnquiry()" />
         </div>
       </div>
 

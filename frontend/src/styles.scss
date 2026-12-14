@@ -426,6 +426,24 @@ code {
 }
 
 /* Responsive & Overflow-Safe Form Controls */
+// Missing values are marked only after a submission attempt.
+input[data-required-missing],
+select[data-required-missing],
+textarea[data-required-missing] {
+  border-color: #b91c1c !important;
+  outline: 1px solid #b91c1c;
+  outline-offset: 0;
+}
+
+[data-required-missing]:focus-visible {
+  outline-width: 2px;
+}
+
+label:has(+ [data-required-missing]),
+.form-group:has(input[data-required-missing]) > label {
+  color: #b91c1c;
+}
+
 .form-group {
   display: flex;
   flex-direction: column;

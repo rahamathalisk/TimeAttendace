@@ -2,9 +2,6 @@
   <h1 class="page-title">{{ 'Attendance Outages' | tr }}</h1>
 </div>
 
-@if (success()) {
-  <p class="alert alert-success" role="status">{{ success() | tr }}</p>
-}
 
 <section class="card" aria-labelledby="outage-editor-title">
   <div class="card-header">
@@ -40,7 +37,7 @@
       <div class="form-group">
         <label for="outage-employee">{{ 'Employee' | tr }}</label>
         <select id="outage-employee" name="employeeId" [(ngModel)]="employeeId" [disabled]="busy()" required>
-          <option [ngValue]="null">{{ 'Select an employee' | tr }}</option>
+          <option [ngValue]="null" data-empty-option>{{ 'Select an employee' | tr }}</option>
           @for (employee of employees(); track employee.empSeq) {
             <option [ngValue]="employee.empSeq">{{ employee.empNo }} — {{ employee.empName }}</option>
           }

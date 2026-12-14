@@ -7,6 +7,50 @@
   > .page-header, > .card { margin-bottom: 0; }
 }
 
+.approval-inbox {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+
+  @media (min-width: 760px) {
+    &.no-pending { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+}
+
+.approval-queue {
+  margin: 0;
+  min-width: 0;
+
+  > .card-header { gap: 0.5rem; padding: 0.6rem 0.85rem; }
+  th { white-space: nowrap; }
+  .table-container:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+}
+
+.approval-count {
+  flex-shrink: 0;
+  padding: 0.18rem 0.5rem;
+  border: 1px solid #dbe5ef;
+  border-radius: 999px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 0.75rem;
+  font-weight: 600;
+
+  &.has-pending { border-color: #fcd68b; background: #fffbeb; color: #92400e; }
+}
+
+.approval-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  padding: 0.7rem 0.85rem;
+  color: #475569;
+  font-size: 0.875rem;
+
+  i { color: #15803d; }
+}
+
 .balance-page {
   gap: 0.7rem;
 

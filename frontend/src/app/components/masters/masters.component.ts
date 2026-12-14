@@ -1,3 +1,4 @@
+import { SuccessToastService } from '../../core/services/success-toast.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
@@ -103,7 +104,7 @@ export class MastersComponent implements OnInit {
   isEditMode = signal<boolean>(false);
   modalTitle = signal<string>('');
   private readonly saveError = createErrorToast();
-  saveSuccess = signal<string>('');
+  private readonly successToast = inject(SuccessToastService);
   savingParameterType = signal(false);
   parameterTypeForm = { code: '', name: '' };
 
@@ -164,7 +165,6 @@ export class MastersComponent implements OnInit {
     this.activeTab.set(tab);
     this.filterSearch.set('');
     this.saveError.clear();
-    this.saveSuccess.set('');
   }
 
   loadAllMasters(): void {
@@ -313,7 +313,6 @@ export class MastersComponent implements OnInit {
     if (this.activeTab() === 'employees' && !this.employeeMasterChanges()) return;
     this.isEditMode.set(false);
     this.saveError.clear();
-    this.saveSuccess.set('');
     const tab = this.activeTab();
 
     if (tab === 'employees') {
@@ -399,7 +398,6 @@ export class MastersComponent implements OnInit {
   openEditModal(item: any): void {
     this.isEditMode.set(true);
     this.saveError.clear();
-    this.saveSuccess.set('');
     const tab = this.activeTab();
 
     if (tab === 'employees') {
@@ -522,9 +520,7 @@ export class MastersComponent implements OnInit {
       this.apiService.saveEmployee(payload).subscribe({
         next: (saved) => {
           this.closeModal();
-          if (isUpdate) {
-            this.saveSuccess.set(this.language.message("Employee {0} updated.", saved.empNo));
-          }
+          this.successToast.show(isUpdate ? this.language.message("Employee {0} updated.", saved.empNo) : 'Record saved.');
           this.apiService.getEmployees().subscribe(d => this.employees.set(d));
           this.apiService.getShifts().subscribe(d => this.shifts.set(d));
         },
@@ -538,6 +534,7 @@ export class MastersComponent implements OnInit {
       this.apiService.saveDepartment(this.newDept).subscribe({
         next: () => {
           this.closeModal();
+          this.successToast.show('Record saved.');
           this.apiService.getDepartments().subscribe(d => this.departments.set(d));
         },
         error: err => this.saveError.show('Failed to save department: ' + (err.error?.message || err.message))
@@ -556,6 +553,7 @@ export class MastersComponent implements OnInit {
       this.apiService.saveCompany(compPayload).subscribe({
         next: () => {
           this.closeModal();
+          this.successToast.show('Record saved.');
           this.apiService.getCompanies().subscribe(d => this.companies.set(d));
         },
         error: err => this.saveError.show('Failed to save company: ' + (err.error?.message || err.message))
@@ -573,6 +571,7 @@ export class MastersComponent implements OnInit {
       this.apiService.saveLocation(locPayload).subscribe({
         next: () => {
           this.closeModal();
+          this.successToast.show('Record saved.');
           this.apiService.getLocations().subscribe(d => this.locations.set(d));
         },
         error: err => this.saveError.show('Failed to save location: ' + (err.error?.message || err.message))
@@ -585,6 +584,7 @@ export class MastersComponent implements OnInit {
       this.apiService.saveDeptLocation(this.newDeptLoc).subscribe({
         next: () => {
           this.closeModal();
+          this.successToast.show('Record saved.');
           this.apiService.getDeptLocations(undefined, undefined, true).subscribe(d => this.deptLocations.set(d));
         },
         error: err => this.saveError.show('Failed to save Department Location: ' + (err.error?.message || err.message))
@@ -616,6 +616,7 @@ export class MastersComponent implements OnInit {
       this.apiService.saveShift(shiftPayload).subscribe({
         next: () => {
           this.closeModal();
+          this.successToast.show('Record saved.');
           this.apiService.getShifts().subscribe(d => this.shifts.set(d));
         },
         error: err => this.saveError.show('Failed to save shift: ' + (err.error?.message || err.message))
@@ -663,6 +664,7 @@ export class MastersComponent implements OnInit {
       this.apiService.saveParameter(paramPayload).subscribe({
         next: () => {
           this.closeModal();
+          this.successToast.show('Record saved.');
           this.apiService.getParameters(undefined, true).subscribe(d => this.parameters.set(d));
           this.apiService.getDesignations().subscribe(d => this.designations.set(d));
           this.apiService.getNationalities().subscribe(d => this.nationalities.set(d));
@@ -712,35 +714,53 @@ export class MastersComponent implements OnInit {
 
     if (tab === 'employees' && item.empNo) {
       this.apiService.deleteEmployee(item.empNo).subscribe({
-        next: () => this.apiService.getEmployees().subscribe(d => this.employees.set(d)),
+        next: () => {
+          this.successToast.show('Record deleted.');
+          this.apiService.getEmployees().subscribe(d => this.employees.set(d));
+        },
         error: err => this.saveError.show('Failed to delete employee: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'departments' && item.deptCode) {
       this.apiService.deleteDepartment(item.deptCode).subscribe({
-        next: () => this.apiService.getDepartments().subscribe(d => this.departments.set(d)),
+        next: () => {
+          this.successToast.show('Record deleted.');
+          this.apiService.getDepartments().subscribe(d => this.departments.set(d));
+        },
         error: err => this.saveError.show('Failed to delete department: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'companies' && item.compCd) {
       this.apiService.deleteCompany(item.compCd).subscribe({
-        next: () => this.apiService.getCompanies().subscribe(d => this.companies.set(d)),
+        next: () => {
+          this.successToast.show('Record deleted.');
+          this.apiService.getCompanies().subscribe(d => this.companies.set(d));
+        },
         error: err => this.saveError.show('Failed to delete company: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'locations' && item.locCode) {
       this.apiService.deleteLocation(item.locCode).subscribe({
-        next: () => this.apiService.getLocations().subscribe(d => this.locations.set(d)),
+        next: () => {
+          this.successToast.show('Record deleted.');
+          this.apiService.getLocations().subscribe(d => this.locations.set(d));
+        },
         error: err => this.saveError.show('Failed to delete location: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'dept-locations') {
       const deptLocId = item.id || item.deptLocSeq || item.deptLocId;
       if (deptLocId) {
         this.apiService.deleteDeptLocation(deptLocId).subscribe({
-          next: () => this.apiService.getDeptLocations(undefined, undefined, true).subscribe(d => this.deptLocations.set(d)),
+          next: () => {
+            this.successToast.show('Record deleted.');
+            this.apiService.getDeptLocations(undefined, undefined, true).subscribe(d => this.deptLocations.set(d));
+          },
           error: err => this.saveError.show('Failed to delete department location: ' + (err.error?.message || err.message))
         });
       }
     } else if (tab === 'shifts' && item.shiftId) {
       this.apiService.deleteShift(item.shiftId).subscribe({
-        next: () => this.apiService.getShifts().subscribe(d => this.shifts.set(d)),
+        next: () => {
+          this.successToast.show('Record deleted.');
+          this.apiService.getShifts().subscribe(d => this.shifts.set(d));
+        },
         error: err => this.saveError.show('Failed to delete shift: ' + (err.error?.message || err.message))
       });
     } else if (tab === 'parameters') {
@@ -748,7 +768,10 @@ export class MastersComponent implements OnInit {
       const code = item.parmCd || item.paraCode;
       if (recd && code) {
         this.apiService.deleteParameter(recd, code).subscribe({
-          next: () => this.apiService.getParameters(undefined, true).subscribe(d => this.parameters.set(d)),
+          next: () => {
+            this.successToast.show('Record deleted.');
+            this.apiService.getParameters(undefined, true).subscribe(d => this.parameters.set(d));
+          },
           error: err => this.saveError.show('Failed to delete parameter: ' + (err.error?.message || err.message))
         });
       }
@@ -876,7 +899,7 @@ export class MastersComponent implements OnInit {
           !((row.cntryCd ?? 1) === 1 && (row.recdId || row.paraType) === code && this.isTypeHeader(row))), saved]);
         this.savingParameterType.set(false);
         this.closeModal();
-        this.saveSuccess.set('Parameter type saved.');
+        this.successToast.show('Parameter type saved.');
       },
       error: err => {
         this.savingParameterType.set(false);

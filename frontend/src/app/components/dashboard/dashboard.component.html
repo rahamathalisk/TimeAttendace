@@ -5,7 +5,7 @@
       <h1 class="page-title">{{ &quot;Executive Attendance Dashboard&quot; | tr }}</h1>
     </div>
     <div class="header-actions">
-      <button class="btn btn-secondary" (click)="loadDeptStatus()" [disabled]="isLoading()">
+      <button class="btn btn-secondary" (click)="refresh()" [disabled]="isLoading() || loadingApprovals()">
         <i class="pi pi-refresh" [class.pi-spin]="isLoading()"></i>
         <span>{{ &quot;Refresh Metrics&quot; | tr }}</span>
       </button>
@@ -62,6 +62,74 @@
       </div>
     </div>
   </div>
+
+  @if (authService.isAdmin()) {
+    <section class="card dashboard-approvals" aria-labelledby="dashboard-approvals-title">
+      <header class="card-header">
+        <h2 class="card-title" id="dashboard-approvals-title">{{ 'Leave Approvals' | tr }}</h2>
+        <a class="btn btn-sm btn-secondary" routerLink="/leave" [queryParams]="{ tab: 'approve' }">
+          {{ 'Open approval inbox' | tr }}
+        </a>
+      </header>
+      <div class="dashboard-approval-grid">
+        @for (queue of approvalQueues; track queue.title) {
+          <div class="dashboard-approval-queue">
+            <h3>
+              {{ queue.title | tr }}
+              @if (queue.rows(); as rows) {
+                <span class="badge" [class.badge-warning]="rows.length" [class.badge-secondary]="!rows.length">
+                  <bdi>{{ rows.length }}</bdi>
+                </span>
+              }
+            </h3>
+            @if (loadingApprovals() && !queue.rows()) {
+              <p class="approval-note">{{ 'Loading approval requests…' | tr }}</p>
+            } @else if (queue.rows(); as rows) {
+              <ul class="dashboard-approval-list">
+                @for (request of rows.slice(0, 4); track request.leaveAppId) {
+                  <li>
+                    <div>
+                      @if (request.empName) { <strong dir="auto">{{ request.empName }}</strong> }
+                      <bdi class="approval-reference">#{{ request.empNo }}</bdi>
+                    </div>
+                    <div>
+                      <span>{{ (request.leaveName || request.leaveCode || 'Leave') | tr }}</span>
+                      <span aria-hidden="true"> · </span>
+                      @if (queue.resumption) {
+                        <span>{{ 'Resumed On' | tr }} <bdi>{{ request.resumptionDate | ddmmyyyy }}</bdi></span>
+                      } @else {
+                        <bdi>{{ request.fromDate | ddmmyyyy }}</bdi>
+                        {{ 'to' | tr }}
+                        <bdi>{{ request.toDate | ddmmyyyy }}</bdi>
+                        <span aria-hidden="true"> · </span>
+                        <span>{{ request.totalDays }} {{ 'days' | tr }}</span>
+                      }
+                    </div>
+                    <div class="approval-reference">
+                      <span>{{ 'Doc #' | tr }} <bdi>{{ request.docNo || request.leaveAppId }}</bdi></span>
+                      @if (request.workflowStep) {
+                        <span aria-hidden="true"> · </span>
+                        <span>{{ 'Level' | tr }} {{ request.workflowStep }} {{ 'of' | tr }} {{ request.workflowStepCount }}</span>
+                      }
+                    </div>
+                  </li>
+                } @empty {
+                  <li class="approval-note">
+                    {{ (queue.resumption ? 'No pending duty resumptions to approve.' : 'No pending leave requests requiring approval.') | tr }}
+                  </li>
+                }
+              </ul>
+              @if (rows.length > 4) {
+                <a class="approval-more" routerLink="/leave" [queryParams]="{ tab: 'approve' }">{{ 'View all requests' | tr }}</a>
+              }
+            } @else {
+              <p class="approval-note">{{ 'Could not load approval requests.' | tr }}</p>
+            }
+          </div>
+        }
+      </div>
+    </section>
+  }
 
   <!-- Main Department Table Card -->
   <div class="card department-card">

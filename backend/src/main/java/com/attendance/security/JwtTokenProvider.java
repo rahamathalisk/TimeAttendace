@@ -16,7 +16,7 @@ public class JwtTokenProvider {
     @Value("${jwt.secret}")
     private String jwtSecret;
 
-    @Value("${jwt.expirationMs:86400000}")
+    @Value("${jwt.expirationMs}")
     private long jwtExpirationMs;
 
     private SecretKey getSigningKey() {
@@ -28,7 +28,7 @@ public class JwtTokenProvider {
 
     public IssuedToken generateToken(String userId, String empNo, String name, Integer role) {
         Date now = new Date();
-        Date expiryDate = new Date(now.getTime() + jwtExpirationMs);
+        Date expiryDate = new Date((now.getTime() / 1000) * 1000 + jwtExpirationMs);
 
         String sessionId = UUID.randomUUID().toString();
         String token = Jwts.builder()
@@ -37,11 +37,16 @@ public class JwtTokenProvider {
                 .claim("empNo", empNo)
                 .claim("name", name)
                 .claim("role", role)
+                .claim("idleSession", true)
                 .issuedAt(now)
                 .expiration(expiryDate)
                 .signWith(getSigningKey(), Jwts.SIG.HS256)
                 .compact();
         return new IssuedToken(token, sessionId, expiryDate.getTime());
+    }
+
+    public long sessionDeadline(Claims claims) {
+        return Math.min(claims.getExpiration().getTime(), claims.getIssuedAt().getTime() + jwtExpirationMs);
     }
 
     public Claims getClaimsFromToken(String token) {

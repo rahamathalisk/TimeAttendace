@@ -1,6 +1,7 @@
+import { SuccessToastService } from '../../core/services/success-toast.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
-import { Component, OnInit, computed, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin } from 'rxjs';
 import { Employee } from '../../core/models/models';
@@ -26,7 +27,7 @@ export class LeaveWorkflowComponent implements OnInit {
   readonly ready = signal(false);
   readonly busy = signal(false);
   private readonly error = createErrorToast();
-  readonly success = signal('');
+  private readonly successToast = inject(SuccessToastService);
   readonly employee = computed(() => this.employees().find(e => e.empSeq === this.selectedEmployee()));
   readonly matchingEmployees = computed(() => {
     const query = this.employeeSearch().trim().toLowerCase();
@@ -87,7 +88,6 @@ export class LeaveWorkflowComponent implements OnInit {
     this.levels.set([]);
     this.savedLevels.set([]);
     this.ready.set(false);
-    this.success.set('');
     this.error.clear();
     if (empSeq == null) return;
     this.busy.set(true);
@@ -132,22 +132,24 @@ export class LeaveWorkflowComponent implements OnInit {
 
   private edit(levels: string[]): void {
     this.levels.set(levels);
-    this.success.set('');
     this.error.clear();
   }
 
   save(): void {
     const empSeq = this.selectedEmployee();
-    if (empSeq == null || this.busy() || !this.ready() || !this.dirty() || !this.canSave()) return;
+    if (empSeq == null || this.busy() || !this.ready() || !this.dirty()) return;
+    if (!this.canSave()) {
+      this.error.show('Select an approver for every approval level.');
+      return;
+    }
     this.busy.set(true);
     this.error.clear();
-    this.success.set('');
     this.api.saveLeaveWorkflow(empSeq, this.levels()).subscribe({
       next: config => {
         this.levels.set(config.approverUserIds);
         this.savedLevels.set(config.approverUserIds);
         this.drafts.delete(empSeq);
-        this.success.set('Approval hierarchy saved.');
+        this.successToast.show('Approval hierarchy saved.');
         this.busy.set(false);
       },
       error: err => {

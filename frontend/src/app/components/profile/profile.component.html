@@ -9,9 +9,6 @@
     </a>
   </header>
 
-  @if (notice()) {
-    <p class="feedback feedback-success" role="status">{{ notice() }}</p>
-  }
   @if (loading()) {
     <p role="status">{{ &quot;Loading profile…&quot; | tr }}</p>
   } @else if (profile()) {

@@ -39,9 +39,6 @@
   </div>
 
 
-  @if (saveSuccess() && !showModal()) {
-    <div class="modal-alert success" role="status">{{ (saveSuccess()) | tr }}</div>
-  }
 
   <!-- Tab Content Card -->
   <div class="card">
@@ -691,7 +688,7 @@
   <!-- Dynamic Modal for Adding / Editing Masters -->
   @if (showModal()) {
     <div class="modal-backdrop" (click)="closeModal()">
-      <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-card" data-required-scope (click)="$event.stopPropagation()">
         <div class="modal-header">
           <h3>{{ (modalTitle()) | tr }}</h3>
           <button class="close-btn" (click)="closeModal()"><i class="pi pi-times"></i></button>
@@ -753,7 +750,7 @@
               <div class="form-row">
                 <div class="form-group">
                   <label>{{ &quot;Company&quot; | tr }} <span class="required">*</span></label>
-                  <select [(ngModel)]="newEmp.compCode">
+                  <select [(ngModel)]="newEmp.compCode" required>
                     @for (c of companies(); track c.compCd || c.compCode) {
                       <option [ngValue]="c.compCd || c.compCode">{{ c.compName || c.companyName }}</option>
                     }
@@ -761,7 +758,7 @@
                 </div>
                 <div class="form-group">
                   <label>{{ &quot;Department&quot; | tr }} <span class="required" [hidden]="isEditMode()">*</span></label>
-                  <select [(ngModel)]="newEmp.deptCode" (ngModelChange)="onDeptChangedInModal()">
+                  <select [(ngModel)]="newEmp.deptCode" [required]="!isEditMode()" (ngModelChange)="onDeptChangedInModal()">
                     @for (d of departments(); track d.deptCode) {
                       <option [ngValue]="d.deptCode">{{ d.deptName }}</option>
                     }
@@ -769,7 +766,7 @@
                 </div>
                 <div class="form-group">
                   <label>{{ &quot;Location&quot; | tr }} <span class="required" [hidden]="isEditMode()">*</span></label>
-                  <select [(ngModel)]="newEmp.locCode">
+                  <select [(ngModel)]="newEmp.locCode" [required]="!isEditMode()">
                     @for (l of getDeptLocationsFor(newEmp.deptCode); track l.locCode) {
                       <option [ngValue]="l.locCode">{{ l.locDesc || l.locName }}</option>
                     }
@@ -780,7 +777,7 @@
               <div class="form-row">
                 <div class="form-group">
                   <label>{{ &quot;Designation&quot; | tr }} <span class="required" [hidden]="isEditMode()">*</span></label>
-                  <select [(ngModel)]="newEmp.desigCode">
+                  <select [(ngModel)]="newEmp.desigCode" [required]="!isEditMode()">
                     <option value="">{{ &quot;-- Select Designation --&quot; | tr }}</option>
                     @for (desig of designations(); track desig.desgCode) {
                       <option [value]="desig.desgCode">{{ desig.desgDesc }}</option>
@@ -805,7 +802,7 @@
               <div class="form-row">
                 <div class="form-group">
                   <label>{{ &quot;Nationality&quot; | tr }} <span class="required" [hidden]="isEditMode()">*</span></label>
-                  <select [(ngModel)]="newEmp.nationality">
+                  <select [(ngModel)]="newEmp.nationality" [required]="!isEditMode()">
                     <option value="">{{ &quot;-- Select Nationality --&quot; | tr }}</option>
                     @for (nat of nationalities(); track nat.natCode) {
                       <option [value]="nat.natCode">{{ nat.natDesc }}</option>
@@ -937,7 +934,7 @@
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Department *&quot; | tr }}</label>
-                <select [(ngModel)]="newDeptLoc.deptCode">
+                <select [(ngModel)]="newDeptLoc.deptCode" required>
                   @for (d of departments(); track d.deptCode) {
                     <option [ngValue]="d.deptCode">{{ d.deptName }}</option>
                   }
@@ -945,7 +942,7 @@
               </div>
               <div class="form-group">
                 <label>{{ &quot;Location *&quot; | tr }}</label>
-                <select [(ngModel)]="newDeptLoc.locCode">
+                <select [(ngModel)]="newDeptLoc.locCode" required>
                   @for (l of locations(); track l.locCode) {
                     <option [ngValue]="l.locCode">{{ l.locName || l.locDesc }}</option>
                   }
@@ -966,7 +963,7 @@
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Employee *&quot; | tr }}</label>
-                <select [(ngModel)]="newShift.empNo" (ngModelChange)="onShiftEmpChanged()" [disabled]="isEditMode()">
+                <select [(ngModel)]="newShift.empNo" required (ngModelChange)="onShiftEmpChanged()" [disabled]="isEditMode()">
                   @for (e of employees(); track e.empNo) {
                     <option [value]="e.empNo">{{ e.empNo }} - {{ e.empName }}</option>
                   }
@@ -974,7 +971,7 @@
               </div>
               <div class="form-group">
                 <label>{{ &quot;Shift Group *&quot; | tr }}</label>
-                <select [(ngModel)]="newShift.shiftGrp" (ngModelChange)="onShiftGroupChanged()">
+                <select [(ngModel)]="newShift.shiftGrp" required (ngModelChange)="onShiftGroupChanged()">
                   @for (g of shiftGroups(); track g.parmCd || $index) {
                     <option [ngValue]="+(g.parmCd || '1')">{{ g.lngDesc }}</option>
                   }
@@ -987,21 +984,21 @@
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Shift 1 Start Time *&quot; | tr }}</label>
-                <input type="time" [(ngModel)]="newShift.inTime" />
+                <input type="time" [(ngModel)]="newShift.inTime" required />
               </div>
               <div class="form-group">
                 <label>{{ &quot;Shift 1 End Time *&quot; | tr }}</label>
-                <input type="time" [(ngModel)]="newShift.outTime" />
+                <input type="time" [(ngModel)]="newShift.outTime" required />
               </div>
             </div>
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Shift 2 Start Time (Optional)&quot; | tr }}</label>
-                <input type="time" [(ngModel)]="newShift.shift2InTime" />
+                <input type="time" [(ngModel)]="newShift.shift2InTime" [required]="!!newShift.shift2OutTime" />
               </div>
               <div class="form-group">
                 <label>{{ &quot;Shift 2 End Time (Optional)&quot; | tr }}</label>
-                <input type="time" [(ngModel)]="newShift.shift2OutTime" />
+                <input type="time" [(ngModel)]="newShift.shift2OutTime" [required]="!!newShift.shift2InTime" />
               </div>
             </div>
             <div class="form-row">
@@ -1122,7 +1119,7 @@
             <button class="btn btn-secondary" (click)="closeModal()">{{ 'Close' | tr }}</button>
           } @else {
             <button class="btn btn-secondary" (click)="closeModal()">{{ 'Cancel' | tr }}</button>
-            <button class="btn btn-primary" (click)="saveMaster()" id="btn-save-master" [disabled]="savingParameterType()">
+            <button class="btn btn-primary" data-check-required (click)="saveMaster()" id="btn-save-master" [disabled]="savingParameterType()">
               <i class="pi pi-check"></i>
               <span>{{ (isEditMode() ? 'Save Changes' : 'Save Record') | tr }}</span>
             </button>

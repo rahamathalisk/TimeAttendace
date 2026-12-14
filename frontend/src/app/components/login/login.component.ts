@@ -2,7 +2,8 @@ import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, LanguageSwitchComponent, TranslatePipe } from '../../core/i18n';
 import { ChangeDetectorRef, Component, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule, Location } from '@angular/common';
+import { CommonModule } from '@angular/common';
+import { SuccessToastService } from '../../core/services/success-toast.service';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
@@ -19,7 +20,7 @@ export class LoginComponent implements OnInit {
   private readonly language = inject(LanguageService);
   isLoading = false;
   private readonly errorToast = createErrorToast();
-  passwordChanged = false;
+  private readonly successToast = inject(SuccessToastService);
   userId = '';
   password = '';
   passwordMode: 'forgot' | 'change' | null = null;
@@ -34,7 +35,6 @@ export class LoginComponent implements OnInit {
   constructor(
     private authService: AuthService,
     private router: Router,
-    private location: Location,
     private changeDetector: ChangeDetectorRef
   ) {
     this.codeRequested.pipe(switchMap(() => timer(60_000)), takeUntilDestroyed())
@@ -42,8 +42,6 @@ export class LoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.passwordChanged = this.router.currentNavigation()?.extras.state?.['passwordChanged'] === true
-      || (this.location.getState() as { passwordChanged?: boolean } | null)?.passwordChanged === true;
     if (this.authService.isAuthenticated()) {
       this.router.navigate([this.authService.isAdmin() ? '/dashboard' : '/leave']);
     }
@@ -57,7 +55,6 @@ export class LoginComponent implements OnInit {
 
     this.isLoading = true;
     this.errorToast.clear();
-    this.passwordChanged = false;
 
     this.authService.login(this.userId, this.password).subscribe({
       next: (res) => {
@@ -81,7 +78,6 @@ export class LoginComponent implements OnInit {
     this.challengeId = '';
     this.code = this.password = this.currentPassword = this.newPassword = this.confirmPassword = '';
     this.canResend.set(false);
-    this.passwordChanged = false;
     this.errorToast.clear();
   }
 
@@ -132,7 +128,7 @@ export class LoginComponent implements OnInit {
       .subscribe({
         next: () => {
           this.openPasswordForm(null);
-          this.passwordChanged = true;
+          this.successToast.show('Password changed. Sign in with your new password.');
         },
         error: err => this.errorToast.show(err.error?.message || 'Could not change your password. Please try again.')
       });

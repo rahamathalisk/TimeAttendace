@@ -11,7 +11,7 @@ describe('Dashboard attendance progress', () => {
       imports: [DashboardComponent],
       providers: [
         provideRouter([]),
-        { provide: AuthService, useValue: { isFullAdmin: () => false } },
+        { provide: AuthService, useValue: { isFullAdmin: () => false, isAdmin: () => false } },
         { provide: ApiService, useValue: {
           getLiveDeptStatus: () => of([
             { deptCode: 10, deptName: 'One', totalEmployees: 15, presentCount: 0, onLeaveCount: 0, absentCount: 15 },

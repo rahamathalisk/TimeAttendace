@@ -1,3 +1,4 @@
+import { SuccessToastService } from '../../core/services/success-toast.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { toLocalIso } from '../../core/date/date-format';
@@ -46,7 +47,7 @@ export class LeaveComponent implements OnInit {
   savingAccrualRate = signal(false);
   accrualRateDraft: number | null = null;
   accrualSchedule = signal<LeaveAccrualSchedule | null>(null);
-  successMsg = signal<string>('');
+  private readonly successToast = inject(SuccessToastService);
   private readonly errorMsg = createErrorToast();
 
   leaveTypes = signal<LeaveType[]>([]);
@@ -178,7 +179,6 @@ export class LeaveComponent implements OnInit {
       return;
     }
     this.activeTab.set(tab);
-    this.successMsg.set('');
     this.errorMsg.clear();
     this.showMissingLeaveTypes();
     if (tab === 'approve' && this.authService.isAdmin()) {
@@ -522,14 +522,13 @@ export class LeaveComponent implements OnInit {
       next: (created) => {
         this.submitting.set(false);
         const docLabel = created?.docNo || created?.leaveAppId || '';
-        this.successMsg.set(`Leave request ${docLabel ? '#' + docLabel + ' ' : ''}submitted successfully! Awaiting supervisor approval.`);
+        this.successToast.show(`Leave request ${docLabel ? '#' + docLabel + ' ' : ''}submitted successfully! Awaiting supervisor approval.`);
         this.errorMsg.clear();
-        this.reason = '';
-        this.comments = '';
+        if (this.getEffectiveEmpNo() === effectiveEmpNo) this.resetApplicationDraft();
         this.loadBalances();
         this.loadApplications();
         this.loadPendingApprovals();
-        setTimeout(() => this.successMsg.set(''), 5000);
+
       },
       error: (err) => {
         this.submitting.set(false);
@@ -538,19 +537,32 @@ export class LeaveComponent implements OnInit {
     });
   }
 
+  private resetApplicationDraft(): void {
+    const today = toLocalIso(new Date());
+    this.selectedLeaveTypeId = this.applicationLeaveTypes()[0]?.leaveTypeId ?? null;
+    this.fromDate = today;
+    this.toDate = today;
+    this.reason = '';
+    this.travellingAbroad = false;
+    this.contactAddress = '';
+    this.contactEmail = this.employeeDetails()?.email ?? '';
+    this.contactPhone = this.employeeDetails()?.mobile ?? '';
+    this.comments = '';
+  }
+
   // --- 2. 1-CLICK APPROVE & BALANCE DEDUCTION ---
   onApprove(appId: number, docNo?: number): void {
     const label = docNo || appId;
     this.apiService.approveLeave(appId, 'Approved by manager').subscribe({
       next: app => {
-        this.successMsg.set(app.approvalStatus === 'PENDING'
+        this.successToast.show(app.approvalStatus === 'PENDING'
           ? `Leave #${label} forwarded to the next approver.`
           : `Leave #${label} approved.`);
         this.errorMsg.clear();
         this.loadPendingApprovals();
         this.loadBalances();
         this.loadApplications();
-        setTimeout(() => this.successMsg.set(''), 5000);
+
       },
       error: (err) => {
         this.errorMsg.show(err.error?.message || 'Failed to approve leave application.');
@@ -568,11 +580,11 @@ export class LeaveComponent implements OnInit {
     if (!confirmed) return;
     this.apiService.cancelOwnLeave(appId).subscribe({
       next: () => {
-        this.successMsg.set(`Leave #${docNo || appId} cancelled.`);
+        this.successToast.show(`Leave #${docNo || appId} cancelled.`);
         this.errorMsg.clear();
         this.loadBalances();
         this.loadApplications();
-        setTimeout(() => this.successMsg.set(''), 5000);
+
       },
       error: err => this.errorMsg.show(err.error?.message || 'Failed to cancel the leave application.')
     });
@@ -607,12 +619,12 @@ export class LeaveComponent implements OnInit {
     this.apiService.rejectLeave(targetAppId, reasonText).subscribe({
       next: () => {
         this.closeRejectModal();
-        this.successMsg.set(this.language.message("Leave #{0} rejected.", targetLabel));
+        this.successToast.show(this.language.message("Leave #{0} rejected.", targetLabel));
         this.errorMsg.clear();
         this.loadPendingApprovals();
         this.loadBalances();
         this.loadApplications();
-        setTimeout(() => this.successMsg.set(''), 5000);
+
       },
       error: (err) => {
         this.rejectModalError.show(err.error?.message || 'Failed to reject leave request.');
@@ -684,10 +696,10 @@ export class LeaveComponent implements OnInit {
         const capNote = ignored > 0
           ? ` (Capped at 90 days per Kuwait Labour Law; ${ignored} excess days ignored & tracked)`
           : '';
-        this.successMsg.set(`Initial / Updated leave balance saved for Employee #${targetEmp}!${capNote}`);
+        this.successToast.show(`Initial / Updated leave balance saved for Employee #${targetEmp}!${capNote}`);
         this.errorMsg.clear();
         this.loadBalances();
-        setTimeout(() => this.successMsg.set(''), 6000);
+
       },
       error: (err) => {
         this.errorMsg.show(err.error?.message || 'Failed to save leave balance.');
@@ -705,14 +717,13 @@ export class LeaveComponent implements OnInit {
     const annualId = this.annualLeaveType()?.leaveTypeId;
     this.savingAccrualRate.set(true);
     this.errorMsg.clear();
-    this.successMsg.set('');
     this.apiService.updateAnnualAccrualRate(rate).subscribe({
       next: result => {
         this.savingAccrualRate.set(false);
         this.accrualRateDraft = result.monthlyAccrualDays;
         this.leaveTypes.update(types => types.map(type => type.leaveTypeId === annualId
           ? { ...type, monthlyAccrualDays: result.monthlyAccrualDays } : type));
-        this.successMsg.set('Monthly accrual rate saved.');
+        this.successToast.show('Monthly accrual rate saved.');
       },
       error: error => {
         this.savingAccrualRate.set(false);
@@ -736,15 +747,14 @@ export class LeaveComponent implements OnInit {
     });
     if (!confirmed || this.isAccruing() || this.savingAccrualRate()) return;
     this.isAccruing.set(true);
-    this.successMsg.set('');
     this.errorMsg.clear();
     this.apiService.runMonthlyLeaveAccrual(month).subscribe({
       next: (res) => {
         this.isAccruing.set(false);
-        this.successMsg.set(res?.message || 'Monthly accrual completed.');
+        this.successToast.show(res?.message || 'Monthly accrual completed.');
         this.errorMsg.clear();
         this.loadBalances();
-        setTimeout(() => this.successMsg.set(''), 6000);
+
       },
       error: (err) => {
         this.isAccruing.set(false);
@@ -791,11 +801,11 @@ export class LeaveComponent implements OnInit {
     this.apiService.submitLeaveResumption(appId, req).subscribe({
       next: () => {
         this.closeResumptionModal();
-        this.successMsg.set(this.language.message("Resumption request submitted for Leave #{0}! Awaiting approval.", docLabel));
+        this.successToast.show(this.language.message("Resumption request submitted for Leave #{0}! Awaiting approval.", docLabel));
         this.errorMsg.clear();
         this.loadApplications();
         this.loadPendingResumptions();
-        setTimeout(() => this.successMsg.set(''), 5000);
+
       },
       error: (err) => {
         this.errorMsg.show(err.error?.message || 'Failed to submit resumption.');
@@ -807,14 +817,14 @@ export class LeaveComponent implements OnInit {
     const label = docNo || appId;
     this.apiService.approveResumption(appId, 'Resumption approved by supervisor').subscribe({
       next: app => {
-        this.successMsg.set(app.resumptionStatus === 'PENDING'
+        this.successToast.show(app.resumptionStatus === 'PENDING'
           ? `Resumption for leave #${label} forwarded to the next approver.`
           : `Duty resumption approved for leave #${label}.`);
         this.errorMsg.clear();
         this.loadPendingResumptions();
         this.loadBalances();
         this.loadApplications();
-        setTimeout(() => this.successMsg.set(''), 5000);
+
       },
       error: (err) => {
         this.errorMsg.show(err.error?.message || 'Failed to approve resumption.');
@@ -826,11 +836,11 @@ export class LeaveComponent implements OnInit {
     const label = docNo || appId;
     this.apiService.rejectResumption(appId, 'Resumption rejected by supervisor').subscribe({
       next: () => {
-        this.successMsg.set(this.language.message("Resumption rejected for Leave #{0}.", label));
+        this.successToast.show(this.language.message("Resumption rejected for Leave #{0}.", label));
         this.errorMsg.clear();
         this.loadPendingResumptions();
         this.loadApplications();
-        setTimeout(() => this.successMsg.set(''), 5000);
+
       },
       error: (err) => {
         this.errorMsg.show(err.error?.message || 'Failed to reject resumption.');

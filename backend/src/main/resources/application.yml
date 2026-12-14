@@ -51,7 +51,8 @@ spring:
 # JWT Configuration
 jwt:
   secret: ${JWT_SECRET}
-  expirationMs: ${JWT_EXPIRATION_MS:86400000} # 24 hours
+  expirationMs: ${JWT_EXPIRATION_MS:14400000} # 4 hours
+  idleTimeoutMs: ${SESSION_IDLE_TIMEOUT_MS:900000} # 15 minutes
 
 logging:
   level:

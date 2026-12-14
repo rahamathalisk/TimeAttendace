@@ -48,6 +48,11 @@ export class ReportsComponent implements OnInit {
   selectedLocCode: number | null = null;
   selectedEmpNo = '';
   selectedJrsrInd = '';
+  readonly staffLevels = [
+    { value: '', label: 'All' },
+    { value: 'S', label: 'Senior' },
+    { value: 'J', label: 'Junior' }
+  ] as const;
   filterType: AttendanceReportType | 'IO' | 'O' | 'P' = 'DETAIL';
   fromDate: string;
   toDate: string;
@@ -127,6 +132,14 @@ export class ReportsComponent implements OnInit {
 
   onDeptChange(): void {
     this.selectedLocCode = null;
+    this.runEnquiry();
+  }
+
+  onStaffLevelChange(level: string): void {
+    this.selectedJrsrInd = level;
+    if (this.selectedEmpNo && !this.getFilteredEmployees().some(employee => employee.empNo === this.selectedEmpNo)) {
+      this.selectedEmpNo = '';
+    }
     this.runEnquiry();
   }
 

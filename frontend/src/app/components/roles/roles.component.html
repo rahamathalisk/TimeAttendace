@@ -20,12 +20,6 @@
 
   <!-- Messages / Alerts -->
 
-  @if (successMessage()) {
-    <div class="modal-alert success">
-      <i class="pi pi-check-circle"></i>
-      <span>{{ (successMessage()) | tr }}</span>
-    </div>
-  }
 
   <!-- Main Card (Matching Employee Master) -->
   <div class="card">
@@ -245,7 +239,7 @@
   <!-- ASSIGN / EDIT ROLE MODAL (Matching Employee Master Modal) -->
   @if (showModal()) {
     <div class="modal-backdrop" (click)="closeModal()">
-      <div class="modal-card" style="max-width: 640px;" (click)="$event.stopPropagation()">
+      <div class="modal-card" data-required-scope style="max-width: 640px;" (click)="$event.stopPropagation()">
         <div class="modal-header">
           <h3>{{ (isEditFromRow() ? 'Edit Role' : 'Assign Employee Role') | tr }} @if (isEditFromRow()) { · {{ selectedUser()?.empName || searchEmpNo() }} }</h3>
           <button class="close-btn" (click)="closeModal()">
@@ -267,7 +261,7 @@
                 <select
                   [ngModel]="searchEmpNo()"
                   (ngModelChange)="onModalEmployeeSelect($event)"
-                  [disabled]="isEditFromRow()"
+                  [disabled]="isEditFromRow()" required
                 >
                   <option value="">{{ &quot;Select a user&quot; | tr }}</option>
                   @for (u of allUsers(); track u.empNo) {
@@ -302,7 +296,7 @@
               <label class="role-radio-card" [class.selected]="selectedRole() === 1">
                 <input
                   type="radio"
-                  name="roleOption"
+                  name="roleOption" required
                   [value]="1"
                   [ngModel]="selectedRole()"
                   (ngModelChange)="selectedRole.set($event)"
@@ -319,7 +313,7 @@
               <label class="role-radio-card" [class.selected]="selectedRole() === 3">
                 <input
                   type="radio"
-                  name="roleOption"
+                  name="roleOption" required
                   [value]="3"
                   [ngModel]="selectedRole()"
                   (ngModelChange)="selectedRole.set($event)"
@@ -336,7 +330,7 @@
               <label class="role-radio-card" [class.selected]="selectedRole() === 2">
                 <input
                   type="radio"
-                  name="roleOption"
+                  name="roleOption" required
                   [value]="2"
                   [ngModel]="selectedRole()"
                   (ngModelChange)="selectedRole.set($event)"
@@ -354,7 +348,7 @@
 
         <div class="modal-footer">
           <button class="btn btn-secondary" (click)="closeModal()" [disabled]="isSaving()">{{ &quot;Cancel&quot; | tr }}</button>
-          <button class="btn btn-primary" (click)="saveUserRole()" [disabled]="isSaving()" id="btn-save-role">
+          <button class="btn btn-primary" data-check-required (click)="saveUserRole()" [disabled]="isSaving()" id="btn-save-role">
             @if (isSaving()) {
               <i class="pi pi-spin pi-spinner"></i>
               <span>{{ &quot;Saving...&quot; | tr }}</span>

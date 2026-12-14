@@ -1,3 +1,4 @@
+import { SuccessToastService } from '../../core/services/success-toast.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
@@ -26,7 +27,7 @@ export class ProfileComponent {
   readonly loading = signal(false);
   readonly saving = signal(false);
   private readonly error = createErrorToast();
-  readonly notice = signal('');
+  private readonly successToast = inject(SuccessToastService);
   readonly removePhoto = signal(false);
   private readonly pendingPhoto = signal<{ file: File; preview: string } | null>(null);
   readonly photo = computed(() => this.pendingPhoto()?.preview || (this.removePhoto() ? null : this.profile()?.photo));
@@ -53,7 +54,6 @@ export class ProfileComponent {
     const file = input.files?.[0];
     input.value = '';
     if (!file) return;
-    this.notice.set('');
     if (!['image/jpeg', 'image/png'].includes(file.type) || file.size > 2 * 1024 * 1024 || !file.size) {
       this.error.show('Choose a JPG or PNG photo up to 2 MB.');
       return;
@@ -68,19 +68,16 @@ export class ProfileComponent {
     this.clearPendingPhoto();
     this.removePhoto.set(!!this.profile()?.photo);
     this.error.clear();
-    this.notice.set('');
   }
 
   reset(): void {
     const profile = this.profile();
     if (profile) this.setProfile(profile);
     this.error.clear();
-    this.notice.set('');
   }
 
   save(): void {
     if (this.saving()) return;
-    this.notice.set('');
     this.error.clear();
     if (this.form.invalid) {
       this.form.markAllAsTouched();
@@ -102,7 +99,7 @@ export class ProfileComponent {
     ).subscribe({
       next: profile => {
         this.setProfile(profile);
-        this.notice.set('Profile updated.');
+        this.successToast.show('Profile updated.');
       },
       error: response => this.error.show(response.error?.message || 'Could not save your profile. Please try again.')
     });

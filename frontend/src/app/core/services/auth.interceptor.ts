@@ -1,6 +1,6 @@
-import { HttpInterceptorFn, HttpErrorResponse } from '@angular/common/http';
+import { HttpInterceptorFn, HttpErrorResponse, HttpResponse } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { catchError, throwError } from 'rxjs';
+import { catchError, tap, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from './auth.service';
 
@@ -17,10 +17,19 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   if (req.url.endsWith('/api/auth/login')) return next(apiReq);
 
   const sessionId = authService.getSessionId();
+  const updateIdleDeadline = (response: HttpResponse<unknown> | HttpErrorResponse) => {
+    const [responseSession, deadline] = response.headers.get('X-Session-Idle-Expiry')?.split(':') ?? [];
+    if (sessionId && responseSession === sessionId) authService.updateIdleDeadline(sessionId, Number(deadline));
+  };
   return next(apiReq).pipe(
+    tap(event => {
+      if (event instanceof HttpResponse) updateIdleDeadline(event);
+    }),
     catchError((error: HttpErrorResponse) => {
       if (error.status === 401 && sessionId) {
         authService.expireSession(sessionId);
+      } else {
+        updateIdleDeadline(error);
       }
       return throwError(() => error);
     })

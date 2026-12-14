@@ -36,7 +36,7 @@
       }
     </section>
 
-    <section class="workflow-panel" aria-labelledby="sequence-title">
+    <section class="workflow-panel" aria-labelledby="sequence-title" data-required-scope>
       <header class="sequence-header">
         <div>
           <h2 id="sequence-title">{{ &quot;Approval order&quot; | tr }}</h2>
@@ -50,7 +50,6 @@
       </header>
 
       <div class="sequence-body">
-        @if (success()) { <p class="feedback feedback-success" role="status">{{ (success()) | tr }}</p> }
 
         @if (loadingLists() || (busy() && !ready())) {
           <p class="empty-state" role="status">{{ &quot;Loading&quot; | tr }} {{ (loadingLists() ? 'employees and approvers' : 'approval order') | tr }}…</p>
@@ -72,7 +71,7 @@
                   <div class="level-content">
                     <div class="level-field">
                       <label [for]="'workflow-level-' + i">{{ &quot;Level&quot; | tr }} {{ i + 1 }} {{ &quot;approver&quot; | tr }}</label>
-                      <select [id]="'workflow-level-' + i" [ngModel]="userId" (ngModelChange)="setLevel(i, $event)"
+                      <select [id]="'workflow-level-' + i" required [ngModel]="userId" (ngModelChange)="setLevel(i, $event)"
                         [disabled]="busy()">
                         <option value="">{{ &quot;Select an approver&quot; | tr }}</option>
                         @if (userId && !eligibleIds().has(userId)) {
@@ -125,7 +124,7 @@
             @if (dirty()) {
               <button type="button" class="btn btn-secondary" (click)="discard()" [disabled]="busy()">{{ &quot;Discard changes&quot; | tr }}</button>
             }
-            <button type="button" class="btn btn-primary" (click)="save()" [disabled]="busy() || !dirty() || !canSave()">
+            <button type="button" class="btn btn-primary" data-check-required (click)="save()" [disabled]="busy() || !dirty()">
               {{ (busy() ? 'Saving…' : 'Save hierarchy') | tr }}
             </button>
           </div>

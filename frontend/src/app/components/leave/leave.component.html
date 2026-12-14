@@ -21,12 +21,6 @@
   </div>
 
   <!-- Notifications -->
-  @if (successMsg()) {
-    <div class="alert alert-success">
-      <i class="pi pi-check-circle"></i>
-      <span>{{ (successMsg()) | tr }}</span>
-    </div>
-  }
 
 
 
@@ -45,7 +39,7 @@
               <div class="form-group">
                 <label>{{ &quot;Employee *&quot; | tr }}</label>
                 @if (authService.isAdmin()) {
-                  <select [ngModel]="selectedEmpNo" name="empNo" (ngModelChange)="changeApplyEmployee($event)">
+                  <select [ngModel]="selectedEmpNo" name="empNo" (ngModelChange)="changeApplyEmployee($event)" required>
                     @for (emp of employees(); track emp.empNo) {
                       <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
                     }
@@ -59,7 +53,7 @@
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Leave Type *&quot; | tr }}</label>
-                <select [(ngModel)]="selectedLeaveTypeId" name="leaveTypeId">
+                <select [(ngModel)]="selectedLeaveTypeId" name="leaveTypeId" required>
                   @for (t of applicationLeaveTypes(); track t.leaveTypeId) {
                     <option [ngValue]="t.leaveTypeId">{{ language.language() === 'ar' && t.leaveNameAr ? t.leaveNameAr : (t.leaveName | tr) }} ({{ t.leaveCode }})</option>
                   }
@@ -238,25 +232,25 @@
             (change)="changeBalanceYear($event)" />
         </div>
         @if (authService.isFullAdmin()) {
-          <div class="balance-actions">
+          <div class="balance-actions" data-required-scope>
             @if (annualLeaveType(); as annualType) {
               <div class="balance-accrual-rate">
                 <label for="leave-accrual-rate">{{ 'Monthly accrual (days)' | tr }}</label>
                 <div>
                   <input id="leave-accrual-rate" type="number" min="0.01" max="90" step="0.01"
-                         [(ngModel)]="accrualRateDraft" [disabled]="isAccruing() || savingAccrualRate()" />
+                         [(ngModel)]="accrualRateDraft" data-required-for="rate" [disabled]="isAccruing() || savingAccrualRate()" />
                   <button type="button" class="btn btn-secondary"
                           [disabled]="isAccruing() || savingAccrualRate() || accrualRateDraft === annualType.monthlyAccrualDays"
-                          (click)="saveAccrualRate()">{{ 'Save rate' | tr }}</button>
+                          data-check-required="rate" (click)="saveAccrualRate()">{{ 'Save rate' | tr }}</button>
                 </div>
               </div>
             }
             <div class="balance-accrual-month">
               <label for="leave-accrual-month">{{ 'Accrual month' | tr }}</label>
-              <input id="leave-accrual-month" type="month" [max]="currentAccrualMonth" [(ngModel)]="accrualMonth"
+              <input id="leave-accrual-month" type="month" [max]="currentAccrualMonth" [(ngModel)]="accrualMonth" data-required-for="month"
                      [disabled]="isAccruing()" />
             </div>
-            <button type="button" class="btn btn-secondary" (click)="onRunMonthlyAccrual()" [disabled]="isAccruing() || savingAccrualRate()">
+            <button type="button" class="btn btn-secondary" data-check-required="month" (click)="onRunMonthlyAccrual()" [disabled]="isAccruing() || savingAccrualRate()">
               <i class="pi pi-calendar-plus" aria-hidden="true"></i>
               <span>{{ (isAccruing() ? 'Running accrual…' : 'Run monthly accrual') | tr }}</span>
             </button>
@@ -397,37 +391,30 @@
 
   <!-- TAB 3: APPROVALS INBOX (LEAVES & RESUMPTIONS) -->
   @if (activeTab() === 'approve') {
-    <!-- SECTION 1: PENDING LEAVE APPLICATIONS -->
-    <div class="card">
-      <div class="card-header">
-        <h3 class="card-title">{{ &quot;Pending Leave Requests&quot; | tr }}</h3>
-        <span class="badge badge-warning">{{ pendingApprovals().length }} {{ &quot;Pending&quot; | tr }}</span>
-      </div>
-
-      <div class="card-body p-0">
-        <div class="table-container">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>{{ &quot;Doc #&quot; | tr }}</th>
-                <th>{{ &quot;Employee&quot; | tr }}</th>
-                <th>{{ &quot;Department&quot; | tr }}</th>
-                <th>{{ &quot;Leave Type&quot; | tr }}</th>
-                <th>{{ &quot;Duration&quot; | tr }}</th>
-                <th>{{ &quot;Days&quot; | tr }}</th>
-                <th>{{ &quot;Reason&quot; | tr }}</th>
-                <th>{{ &quot;Action&quot; | tr }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (pendingApprovals().length === 0) {
+    <div class="approval-inbox" [class.no-pending]="!pendingApprovals().length && !pendingResumptions().length">
+      <section class="card approval-queue" aria-labelledby="pending-leave-title">
+        <header class="card-header">
+          <h2 class="card-title" id="pending-leave-title">{{ 'Pending Leave Requests' | tr }}</h2>
+          <span class="approval-count" [class.has-pending]="pendingApprovals().length > 0">
+            <bdi>{{ pendingApprovals().length }}</bdi> {{ 'Pending' | tr }}
+          </span>
+        </header>
+        @if (pendingApprovals().length) {
+          <div class="table-container" role="region" aria-labelledby="pending-leave-title" tabindex="0">
+            <table class="table" aria-labelledby="pending-leave-title">
+              <thead>
                 <tr>
-                  <td colspan="8" class="text-center text-muted p-4">
-                    <i class="pi pi-check-circle text-success" style="font-size: 1.5rem; display: block; margin-bottom: 0.5rem;"></i>
-                    {{ &quot;No pending leave requests requiring approval.&quot; | tr }}
-                  </td>
+                  <th scope="col">{{ &quot;Doc #&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Employee&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Department&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Leave Type&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Duration&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Days&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Reason&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Action&quot; | tr }}</th>
                 </tr>
-              } @else {
+              </thead>
+              <tbody>
                 @for (app of pendingApprovals(); track app.leaveAppId) {
                   <tr>
                     <td>
@@ -457,42 +444,38 @@
                     </td>
                   </tr>
                 }
-              }
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <!-- SECTION 2: PENDING DUTY RESUMPTIONS -->
-    <div class="card mt-4">
-      <div class="card-header">
-        <h3 class="card-title">{{ &quot;Pending Duty Resumptions&quot; | tr }}</h3>
-        <span class="badge badge-info">{{ pendingResumptions().length }} {{ &quot;Pending Resumptions&quot; | tr }}</span>
-      </div>
-
-      <div class="card-body p-0">
-        <div class="table-container">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>{{ &quot;Doc #&quot; | tr }}</th>
-                <th>{{ &quot;Employee&quot; | tr }}</th>
-                <th>{{ &quot;Leave Type&quot; | tr }}</th>
-                <th>{{ &quot;Scheduled Dates&quot; | tr }}</th>
-                <th>{{ &quot;Resumed On&quot; | tr }}</th>
-                <th>{{ &quot;Remarks&quot; | tr }}</th>
-                <th>{{ &quot;Action&quot; | tr }}</th>
-              </tr>
-            </thead>
-            <tbody>
-              @if (pendingResumptions().length === 0) {
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="approval-empty">
+            <i class="pi pi-check-circle" aria-hidden="true"></i>
+            <span>{{ 'No pending leave requests requiring approval.' | tr }}</span>
+          </p>
+        }
+      </section>
+      <section class="card approval-queue" aria-labelledby="pending-resumptions-title">
+        <header class="card-header">
+          <h2 class="card-title" id="pending-resumptions-title">{{ 'Pending Duty Resumptions' | tr }}</h2>
+          <span class="approval-count" [class.has-pending]="pendingResumptions().length > 0">
+            <bdi>{{ pendingResumptions().length }}</bdi> {{ 'Pending' | tr }}
+          </span>
+        </header>
+        @if (pendingResumptions().length) {
+          <div class="table-container" role="region" aria-labelledby="pending-resumptions-title" tabindex="0">
+            <table class="table" aria-labelledby="pending-resumptions-title">
+              <thead>
                 <tr>
-                  <td colspan="7" class="text-center text-muted p-4">
-                    {{ &quot;No pending duty resumptions to approve.&quot; | tr }}
-                  </td>
+                  <th scope="col">{{ &quot;Doc #&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Employee&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Leave Type&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Scheduled Dates&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Resumed On&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Remarks&quot; | tr }}</th>
+                  <th scope="col">{{ &quot;Action&quot; | tr }}</th>
                 </tr>
-              } @else {
+              </thead>
+              <tbody>
                 @for (res of pendingResumptions(); track res.leaveAppId) {
                   <tr>
                     <td>
@@ -518,11 +501,16 @@
                     </td>
                   </tr>
                 }
-              }
-            </tbody>
-          </table>
-        </div>
-      </div>
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="approval-empty">
+            <i class="pi pi-check-circle" aria-hidden="true"></i>
+            <span>{{ 'No pending duty resumptions to approve.' | tr }}</span>
+          </p>
+        }
+      </section>
     </div>
   }
 
@@ -656,7 +644,7 @@
   <!-- MODAL: UPDATE EMPLOYEE LEAVE INITIALLY / ADJUST LEAVE BALANCE (KUWAIT LABOUR LAW) -->
   @if (showBalanceModal()) {
     <div class="modal-backdrop" (click)="closeBalanceModal()">
-      <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-card" data-required-scope (click)="$event.stopPropagation()">
         <div class="modal-header">
           <h3>{{ &quot;Update Employee Leave Initially / Adjust Balance&quot; | tr }}</h3>
           <button class="close-btn" (click)="closeBalanceModal()"><i class="pi pi-times"></i></button>
@@ -674,14 +662,14 @@
 
             <div class="form-group">
               <label>{{ &quot;Leave Year *&quot; | tr }}</label>
-              <input type="number" [(ngModel)]="balanceForm.leaveYear" />
+              <input type="number" [(ngModel)]="balanceForm.leaveYear" required />
             </div>
           </div>
 
           <div class="form-row">
             <div class="form-group">
               <label>{{ &quot;Employee *&quot; | tr }}</label>
-              <select [(ngModel)]="balanceForm.empNo">
+              <select [(ngModel)]="balanceForm.empNo" required>
                 @for (emp of employees(); track emp.empNo) {
                   <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
                 }
@@ -690,7 +678,7 @@
 
             <div class="form-group">
               <label>{{ &quot;Leave Type *&quot; | tr }}</label>
-              <select [(ngModel)]="balanceForm.leaveTypeId">
+              <select [(ngModel)]="balanceForm.leaveTypeId" required>
                 @for (t of leaveTypes(); track t.leaveTypeId) {
                   <option [ngValue]="t.leaveTypeId">{{ (t.leaveName) | tr }} ({{ t.leaveCode }})</option>
                 }
@@ -701,12 +689,12 @@
           <div class="form-row">
             <div class="form-group">
               <label>{{ &quot;Initial / Opening Accumulated Days *&quot; | tr }}</label>
-              <input type="number" step="0.5" [(ngModel)]="balanceForm.openingBalance" />
+              <input type="number" step="0.5" [(ngModel)]="balanceForm.openingBalance" required />
             </div>
 
             <div class="form-group">
               <label>{{ (isAnnualBalanceForm() ? 'Annual target (reference only)' : 'Annual Entitled Days *') | tr }}</label>
-              <input type="number" step="0.5" [(ngModel)]="balanceForm.entitledDays" />
+              <input type="number" step="0.5" [(ngModel)]="balanceForm.entitledDays" [required]="!isAnnualBalanceForm()" />
             </div>
           </div>
 
@@ -748,7 +736,7 @@
 
         <div class="modal-footer">
           <button class="btn btn-secondary" (click)="closeBalanceModal()">{{ &quot;Cancel&quot; | tr }}</button>
-          <button class="btn btn-primary" (click)="saveBalance()" [disabled]="!leaveTypes().length">{{ &quot;Save Initial / Updated Leave&quot; | tr }}</button>
+          <button class="btn btn-primary" data-check-required (click)="saveBalance()" [disabled]="!leaveTypes().length">{{ &quot;Save Initial / Updated Leave&quot; | tr }}</button>
         </div>
       </div>
     </div>
@@ -795,7 +783,7 @@
   <!-- MODAL: SUBMIT DUTY RESUMPTION -->
   @if (showResumptionModal()) {
     <div class="modal-backdrop" (click)="closeResumptionModal()">
-      <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-card" data-required-scope (click)="$event.stopPropagation()">
         <div class="modal-header">
           <h3>{{ &quot;Leave Resumption (Return to Duty)&quot; | tr }}</h3>
           <button class="close-btn" (click)="closeResumptionModal()"><i class="pi pi-times"></i></button>
@@ -819,7 +807,7 @@
 
         <div class="modal-footer">
           <button class="btn btn-secondary" (click)="closeResumptionModal()">{{ &quot;Cancel&quot; | tr }}</button>
-          <button class="btn btn-primary" (click)="submitResumption()">{{ &quot;Submit Resumption for Approval&quot; | tr }}</button>
+          <button class="btn btn-primary" data-check-required (click)="submitResumption()">{{ &quot;Submit Resumption for Approval&quot; | tr }}</button>
         </div>
       </div>
     </div>
@@ -828,7 +816,7 @@
   <!-- MODAL: REJECT REMARKS -->
   @if (showRejectModal()) {
     <div class="modal-backdrop" (click)="closeRejectModal()">
-      <div class="modal-card" (click)="$event.stopPropagation()">
+      <div class="modal-card" data-required-scope (click)="$event.stopPropagation()">
         <div class="modal-header">
           <h3>{{ &quot;Reject Leave Request #&quot; | tr }}{{ rejectDocNo || rejectAppId }}</h3>
           <button class="close-btn" (click)="closeRejectModal()"><i class="pi pi-times"></i></button>
@@ -841,7 +829,7 @@
         </div>
         <div class="modal-footer">
           <button class="btn btn-secondary" (click)="closeRejectModal()">{{ &quot;Cancel&quot; | tr }}</button>
-          <button class="btn btn-danger" (click)="confirmReject()">{{ &quot;Confirm Rejection&quot; | tr }}</button>
+          <button class="btn btn-danger" data-check-required (click)="confirmReject()">{{ &quot;Confirm Rejection&quot; | tr }}</button>
         </div>
       </div>
     </div>

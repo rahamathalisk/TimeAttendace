@@ -10,6 +10,7 @@ public class JwtAuthResponse {
     private String roleName;
     private String sessionId;
     private Long expiresAtMs;
+    private Long idleExpiresAtMs;
 
     public JwtAuthResponse() {}
 
@@ -96,5 +97,13 @@ public class JwtAuthResponse {
 
     public void setExpiresAtMs(Long expiresAtMs) {
         this.expiresAtMs = expiresAtMs;
+    }
+
+    public Long getIdleExpiresAtMs() {
+        return idleExpiresAtMs;
+    }
+
+    public void setIdleExpiresAtMs(Long idleExpiresAtMs) {
+        this.idleExpiresAtMs = idleExpiresAtMs;
     }
 }

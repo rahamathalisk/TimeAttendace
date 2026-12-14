@@ -1,3 +1,4 @@
+import { SuccessToastService } from '../../core/services/success-toast.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 ﻿import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { Component, OnInit, signal, inject } from '@angular/core';
@@ -13,7 +14,6 @@ import { DialogService } from '../../core/services/dialog.service';
   imports: [TranslatePipe, FormsModule, DdMmYyyyDateInputDirective, DdMmYyyyPipe],
   template: `
     <div class="page-header page-artwork page-artwork--holiday"><h1 class="page-title">{{ &quot;Holiday Master&quot; | tr }}</h1></div>
-    @if (success()) { <p class="alert alert-success" role="status">{{ (success()) | tr }}</p> }
     <section class="card">
       <div class="card-header"><h2 class="card-title">{{ (editing() ? 'Edit Holiday' : 'Add Holiday') | tr }}</h2></div>
       <form class="card-body holiday-form" (ngSubmit)="save()">
@@ -32,7 +32,7 @@ import { DialogService } from '../../core/services/dialog.service';
         <div class="wide-field holiday-actions">
           <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ &quot;Save Holiday&quot; | tr }}</button>
           @if (editing()) {
-            <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="clearForm()">{{ &quot;Cancel&quot; | tr }}</button>
+            <button type="button" class="btn btn-secondary" [disabled]="busy()" data-clear-required (click)="clearForm()">{{ &quot;Cancel&quot; | tr }}</button>
           }
         </div>
       </form>
@@ -79,7 +79,7 @@ export class HolidayMasterComponent implements OnInit {
   readonly editing = signal<string | null>(null);
   readonly busy = signal(false);
   private readonly error = createErrorToast();
-  readonly success = signal('');
+  private readonly successToast = inject(SuccessToastService);
   draft: Holiday = { date: '', name: '', notes: '' };
 
   constructor(private api: ApiService, private dialog: DialogService) {}
@@ -100,7 +100,6 @@ export class HolidayMasterComponent implements OnInit {
     this.editing.set(holiday.date);
     this.draft = { ...holiday };
     this.error.clear();
-    this.success.set('');
   }
 
   clearForm(): void {
@@ -111,7 +110,6 @@ export class HolidayMasterComponent implements OnInit {
 
   save(): void {
     if (this.busy()) return;
-    this.success.set('');
     this.error.clear();
     if (!this.draft.date || !this.draft.name.trim()) {
       this.fail('Enter the holiday date and name.');
@@ -119,7 +117,7 @@ export class HolidayMasterComponent implements OnInit {
     }
     this.busy.set(true);
     this.api.saveHoliday(this.draft, this.editing()).subscribe({
-      next: () => { this.clearForm(); this.success.set('Holiday saved.'); this.load(); },
+      next: () => { this.clearForm(); this.successToast.show('Holiday saved.'); this.load(); },
       error: err => this.fail(err.error?.message || 'Could not save the holiday.')
     });
   }
@@ -132,11 +130,10 @@ export class HolidayMasterComponent implements OnInit {
     if (!confirmed) return;
     this.busy.set(true);
     this.error.clear();
-    this.success.set('');
     this.api.removeHoliday(holiday.date).subscribe({
       next: () => {
         if (this.editing() === holiday.date) this.clearForm();
-        this.success.set('Holiday removed.');
+        this.successToast.show('Holiday removed.');
         this.load();
       },
       error: () => this.fail('Could not remove the holiday.')

@@ -12,12 +12,6 @@
       <p class="brand-subtitle">{{ &quot;Time Attendance &amp; Leave Management Portal&quot; | tr }}</p>
     </div>
 
-    @if (passwordChanged) {
-      <div class="success-banner" role="status">
-        <i class="pi pi-check-circle" aria-hidden="true"></i>
-        <span>{{ 'Password changed. Sign in with your new password.' | tr }}</span>
-      </div>
-    }
     @if (!passwordMode) {
     <form (ngSubmit)="onLogin()" class="login-form">
       <div class="form-group">

@@ -11,7 +11,6 @@
   </div>
 }
 
-@if (success()) { <p class="alert alert-success" role="status">{{ success() | tr }}</p> }
 
 @if (!queue()) {
   <section class="card" aria-labelledby="punch-request-heading">
@@ -84,10 +83,10 @@
       <h3>{{ 'Review request' | tr }} · {{ row.employeeName }} <bdi>#{{ row.employeeNumber }}</bdi></h3>
       <p>{{ row.date | ddmmyyyy }} · {{ (row.direction === 'IN' ? 'Missed IN' : 'Missed OUT') | tr }} <bdi>{{ row.time.slice(0, 5) }}</bdi></p>
       <label for="correction-review-note">{{ 'Decision note (required for rejection)' | tr }}</label>
-      <textarea id="correction-review-note" dir="auto" name="note" [(ngModel)]="note" rows="2" maxlength="500" [disabled]="busy()"></textarea>
+      <textarea id="correction-review-note" dir="auto" name="note" data-required-for="reject" [(ngModel)]="note" rows="2" maxlength="500" [disabled]="busy()"></textarea>
       <div class="view-actions">
         <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="selected.set(null)">{{ 'Cancel' | tr }}</button>
-        <button type="button" class="btn btn-secondary" [disabled]="busy()" (click)="decide(row, false)">{{ 'Reject' | tr }}</button>
+        <button type="button" class="btn btn-secondary" [disabled]="busy()" data-check-required="reject" (click)="decide(row, false)">{{ 'Reject' | tr }}</button>
         <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ 'Approve' | tr }}</button>
       </div>
     </form>

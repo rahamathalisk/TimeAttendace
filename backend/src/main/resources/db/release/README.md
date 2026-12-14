@@ -35,7 +35,7 @@ Run [05-holiday-master.sql](05-holiday-master.sql) and give the app account read
 
 ### Sign-in sessions
 
-Run [06-auth-sessions.sql](06-auth-sessions.sql) before starting the updated app. Grant the app account `SELECT`, `INSERT` and `DELETE` on `ta_auth_session`. Users must sign in again after deployment so the app can register their sessions. Existing accounts and passwords stay in place.
+Run [06-auth-sessions.sql](06-auth-sessions.sql) before starting the updated app. Grant the app account `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `ta_auth_session`. Authenticated requests extend the idle window (default 15 minutes via `SESSION_IDLE_TIMEOUT_MS`) up to the sign-in deadline (default 4 hours via `JWT_EXPIRATION_MS`). Update any existing 24-hour environment override when deploying. Users must sign in again after deployment so the app can register their sessions. Existing accounts and passwords stay in place.
 
 Run [07-user-profile.sql](07-user-profile.sql) before deploying My Profile. Grant the app account `SELECT`, `INSERT`, `UPDATE` and `DELETE` on `ta_user_profile_photo`. The migration creates storage for account avatars and leaves existing accounts and employee photos intact.
 

@@ -140,6 +140,58 @@
   }
 }
 
+.dashboard-approvals > .card-header { gap: 0.5rem; flex-wrap: wrap; }
+
+.dashboard-approval-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @media (max-width: 720px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+.dashboard-approval-queue {
+  min-width: 0;
+  padding: 0.8rem 1rem;
+
+  & + & { border-inline-start: 1px solid #e2e8f0; }
+  @media (max-width: 720px) {
+    & + & { border-inline-start: 0; border-block-start: 1px solid #e2e8f0; }
+  }
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0 0 0.4rem;
+    font-size: 0.92rem;
+  }
+}
+
+.dashboard-approval-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-block: 0.45rem;
+    color: #334155;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+
+    & + li { border-block-start: 1px solid #e2e8f0; }
+  }
+}
+
+.approval-reference, .approval-note {
+  color: #475569;
+  font-size: 0.8rem;
+}
+
+.approval-reference bdi { white-space: nowrap; }
+strong + bdi.approval-reference { margin-inline-start: 0.4rem; }
+.approval-note { margin: 0; }
+.approval-more { display: inline-block; margin-block-start: 0.35rem; }
+
 .department-card {
   .progress-col {
     min-width: 160px;

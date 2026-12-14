@@ -22,6 +22,7 @@ export interface AuthResponse {
   tokenType?: string;
   sessionId: string;
   expiresAtMs: number;
+  idleExpiresAtMs?: number;
   userId: string;
   empNo: string;
   name: string;
@@ -38,6 +39,7 @@ export interface User {
   /** Non-secret session identifier used to tell sessions apart across tabs. */
   sessionId: string;
   expiresAt: number;
+  idleExpiresAt?: number;
 }
 
 export interface UserProfile {

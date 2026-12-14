@@ -23,12 +23,6 @@
         </div>
 
         <div class="card-body">
-          @if (successMessage()) {
-            <div class="success-banner">
-              <i class="pi pi-check-circle"></i>
-              <span>{{ (successMessage()) | tr }}</span>
-            </div>
-          }
 
 
           <form (ngSubmit)="submitManualEntry()" class="form-grid">
@@ -235,12 +229,6 @@
       </div>
 
       <div class="card-body p-0">
-        @if (successMessage()) {
-          <div class="success-banner" style="margin: 1rem;">
-            <i class="pi pi-check-circle"></i>
-            <span>{{ (successMessage()) | tr }}</span>
-          </div>
-        }
         <div class="table-container">
           <table class="table">
             <thead>

@@ -1,3 +1,4 @@
+import { SuccessToastService } from '../../core/services/success-toast.service';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
@@ -34,7 +35,7 @@ export class AttendanceComponent implements OnInit {
   isSubmitting = signal<boolean>(false);
   readonly loadingPin = signal(false);
   readonly updatingPunchAccess = signal(false);
-  successMessage = signal<string>('');
+  private readonly successToast = inject(SuccessToastService);
   private readonly errorMessage = createErrorToast();
 
   viewDevicePin(empNo: string): void {
@@ -184,10 +185,15 @@ export class AttendanceComponent implements OnInit {
     this.apiService.saveManualEntry(payload).subscribe({
       next: () => {
         this.isSubmitting.set(false);
-        this.successMessage.set('Attendance adjustment recorded successfully!');
+        this.successToast.show('Attendance adjustment recorded successfully!');
+        this.entryDate = this.getLocalDateStr();
+        this.entryType = 'IN';
+        this.entryTime = '08:00';
+        this.entryTimeTo = '10:00';
+        this.noOfHrs = 2;
         this.reason = '';
         this.workLocation = '';
-        setTimeout(() => this.successMessage.set(''), 4000);
+
         this.apiService.getManualEntries().subscribe(d => this.entries.set(d));
       },
       error: (err) => {
@@ -212,8 +218,8 @@ export class AttendanceComponent implements OnInit {
 
     this.apiService.deleteManualEntry(id).subscribe({
       next: () => {
-        this.successMessage.set(this.language.message("Adjustment entry #{0} deleted.", id));
-        setTimeout(() => this.successMessage.set(''), 4000);
+        this.successToast.show(this.language.message("Adjustment entry #{0} deleted.", id));
+
         this.apiService.getManualEntries().subscribe(d => this.entries.set(d));
       },
       error: (err) => {
@@ -243,7 +249,8 @@ export class AttendanceComponent implements OnInit {
     ).subscribe({
       next: () => {
         this.mobRegs.update(rows => rows.map(row => row.empNo === empNo ? { ...row, punchesStopped: stopped } : row));
-        this.successMessage.set(stopped ? 'Mobile punches stopped.' : 'Mobile punches resumed.');
+        this.deviceResetReason = '';
+        this.successToast.show(stopped ? 'Mobile punches stopped.' : 'Mobile punches resumed.');
       },
       error: error => this.errorMessage.show(error.error?.message || 'Could not change mobile punch access.')
     });
@@ -263,8 +270,9 @@ export class AttendanceComponent implements OnInit {
     if (confirmed) {
       this.apiService.resetMobileRegistration(id, this.deviceResetReason || 'Admin Reset').subscribe({
         next: () => {
-          this.successMessage.set(this.language.message("Device registration for Employee #{0} reset and logged.", m.empNo));
-          setTimeout(() => this.successMessage.set(''), 4000);
+          this.deviceResetReason = '';
+          this.successToast.show(this.language.message("Device registration for Employee #{0} reset and logged.", m.empNo));
+
           this.loadMobileRegistrations();
         },
         error: (err) => {
@@ -287,8 +295,9 @@ export class AttendanceComponent implements OnInit {
     if (confirmed) {
       this.apiService.deleteMobileRegistration(empNo, this.deviceResetReason || 'Admin Deletion').subscribe({
         next: () => {
-          this.successMessage.set(this.language.message("Mobile registration for Employee #{0} deleted and logged.", empNo));
-          setTimeout(() => this.successMessage.set(''), 4000);
+          this.deviceResetReason = '';
+          this.successToast.show(this.language.message("Mobile registration for Employee #{0} deleted and logged.", empNo));
+
           this.loadMobileRegistrations();
         },
         error: (err: any) => {
