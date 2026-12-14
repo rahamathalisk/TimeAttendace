@@ -166,7 +166,9 @@ public class PunchCorrectionService {
                 .orElseThrow(() -> new AccessDeniedException("An active employee record is required."));
     }
 
-    private Integer reviewerDepartment(UserPrincipal reviewer) {
+    Integer reviewerDepartment(UserPrincipal reviewer) {
+        requireReviewer(reviewer);
+        if (reviewer.isAdminRole()) return null;
         TAEmployee manager = linkedEmployee(reviewer);
         if (manager.getDeptCode() == null || !"A".equalsIgnoreCase(manager.getStatus())) {
             throw new AccessDeniedException("An active employee record with a department is required.");

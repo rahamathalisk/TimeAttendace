@@ -4,6 +4,8 @@ import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import {
+  AttendanceException,
+  YearEndRow,
   Company,
   Department,
   Location,
@@ -310,6 +312,16 @@ export class ApiService {
     return this.http.get(`${this.baseUrl}/leave/${id}/attachment`, { responseType: 'blob' });
   }
 
+  getYearEndReview(year: number): Observable<YearEndRow[]> {
+    return this.http.get<YearEndRow[]>(`${this.baseUrl}/leave/year-end`, { params: { year } });
+  }
+
+  approveYearEnd(row: YearEndRow, reason: string): Observable<void> {
+    const { year, employeeId, sourceId, sourceVersion, targetId, targetVersion, difference } = row;
+    return this.http.post<void>(`${this.baseUrl}/leave/year-end/approve`,
+      { year, employeeId, sourceId, sourceVersion, targetId, targetVersion, difference, reason });
+  }
+
   getLeaveBalances(empNo?: string, year?: number): Observable<LeaveBalance[]> {
     let params = new HttpParams();
     if (empNo) params = params.set('empNo', empNo);
@@ -461,9 +473,15 @@ export class ApiService {
     return this.http.get<AttendanceReport>(`${this.baseUrl}/reports/attendance`, { params: { ...filters, type } });
   }
 
-  downloadAttendanceReport(type: AttendanceReportType, filters: Record<string, string>, format: 'pdf' | 'excel'): Observable<Blob> {
-    return this.http.get(`${this.baseUrl}/reports/attendance/${format}`, {
-      params: format === 'pdf' ? filters : { ...filters, type, lang: this.language.language() }, responseType: 'blob'
+  getAttendanceExceptions(fromDate: string, toDate: string): Observable<AttendanceException[]> {
+    return this.http.get<AttendanceException[]>(`${this.baseUrl}/reports/attendance/exceptions`,
+      { params: { fromDate, toDate } });
+  }
+
+  downloadAttendanceReport(type: AttendanceReportType, filters: Record<string, string>,
+                           format: 'pdf' | 'excel', employeeIds: number[]): Observable<Blob> {
+    return this.http.post(`${this.baseUrl}/reports/attendance/${format}`, employeeIds, {
+      params: { ...filters, type, lang: this.language.language() }, responseType: 'blob'
     });
   }
 

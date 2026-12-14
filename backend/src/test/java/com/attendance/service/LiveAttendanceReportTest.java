@@ -103,4 +103,41 @@ class LiveAttendanceReportTest {
         assertEquals(480, row.scheduled());
         assertEquals(0, row.shortage());
     }
+
+    @Test
+    void exceptionsIdentifyConflictsButDoNotFlagPlannedLeaveOrAnOpenShift() {
+        assertEquals(List.of("Missing punch", "Shortage"), calculate(DAY, List.of(in(8,0))).exceptions());
+        assertEquals(List.of("No shift"), calculate(null, List.of()).exceptions());
+        assertEquals(List.of("Unusual hours"), calculate(DAY, List.of(in(8,0), out(18,0))).exceptions());
+        for (boolean half : List.of(false, true)) {
+            var row = LiveAttendanceReport.calculate(DATE, DATE.atTime(18,0), DAY,
+                    new LiveAttendanceReport.Leave(DATE, DATE, "ANNUAL", half), null,
+                    List.of(in(8,0), out(12,0)), List.of(), null, List.of());
+            assertEquals(!half, row.exceptions().contains("Punch during leave"));
+        }
+        var open = LiveAttendanceReport.calculate(DATE, DATE.atTime(10,0), DAY, null, null,
+                List.of(in(8,0)), List.of(), null, List.of());
+        assertEquals(List.of(), open.exceptions());
+    }
+
+    @Test
+    void combinedPdfKeepsFullPeriodForShortageEmployeesOnlyAndRejectsChangedScope() {
+        var full = calculate(DAY, List.of(in(8,0), out(16,0)));
+        var absent = calculate(DAY, List.of());
+        var none = new LiveAttendanceReport.Totals(0,0,0,0,0);
+        var group1 = new LiveAttendanceReport.EmployeeReport(new LiveAttendanceReport.Employee(
+                1,"X","First",null,null,null,null,null,null,null), List.of(full, absent), none);
+        var group2 = new LiveAttendanceReport.EmployeeReport(new LiveAttendanceReport.Employee(
+                2,"Y","Second",null,null,null,null,null,null,null), List.of(full), none);
+        var report = new LiveAttendanceReport.Report(LiveAttendanceReport.Type.DETAIL, DATE, DATE,
+                List.of(group1,group2), none);
+        var pdf = LiveAttendanceReport.forExport(report, LiveAttendanceReport.Type.SHORTAGE, List.of(1));
+        assertEquals(List.of(group1), pdf.employees());
+        assertEquals(480, pdf.totals().attended());
+        assertEquals(480, pdf.totals().shortage());
+        for (var ids : List.of(List.of(2), List.of(1,2), List.of(1,1))) {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                    () -> LiveAttendanceReport.forExport(report, LiveAttendanceReport.Type.SHORTAGE, ids));
+        }
+    }
 }

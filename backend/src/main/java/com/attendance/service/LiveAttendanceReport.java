@@ -36,7 +36,8 @@ public class LiveAttendanceReport {
     public record Day(LocalDate date, String shift, String inTime, String outTime, String firstOut, String secondIn,
                       String secondOut, String inLocation, String outLocation, int scheduled, int attended,
                       int late, int authorized, int shortage, int graceWaived, String status, String outageCause, String remarks,
-                      List<ApprovedCorrection> approvedCorrections) {}
+                      List<ApprovedCorrection> approvedCorrections,
+                      @com.fasterxml.jackson.annotation.JsonIgnore List<String> exceptions) {}
     public record ApprovedCorrection(String direction, String time) {}
     public record Totals(int scheduled, int attended, int late, int authorized, int shortage) {}
     public record EmployeeReport(Employee employee, List<Day> days, Totals totals) {}
@@ -222,11 +223,33 @@ public class LiveAttendanceReport {
                 var outage = outageDays.getOrDefault(key, outageDays.get(new EmployeeDay(null, day)));
                 Day row = calculate(day, now, shift, leave, holidayNames.get(day), punches.getOrDefault(key, List.of()),
                         adjustments.getOrDefault(key, List.of()), outage, corrections.getOrDefault(key, List.of()));
-                if (type == Type.DETAIL || row.shortage() > 0 || outage != null || !row.approvedCorrections().isEmpty()) rows.add(row);
+                if (type == Type.DETAIL || inShortageReport(row)) rows.add(row);
             }
             if (!rows.isEmpty()) results.add(new EmployeeReport(employee, rows, sum(rows)));
         }
         return new Report(type, from, to, results, sum(results.stream().flatMap(e -> e.days().stream()).toList()));
+    }
+
+    private static boolean inShortageReport(Day day) {
+        return day.shortage() > 0 || day.outageCause() != null || !day.approvedCorrections().isEmpty();
+    }
+
+    // The combined PDF includes the full period, but only for employees in the screen results.
+    public static Report forExport(Report report, Type screen, List<Integer> expectedIds) {
+        var groups = report.employees();
+        if (screen == Type.SHORTAGE && report.type() == Type.DETAIL) {
+            groups = groups.stream().filter(group -> group.days().stream()
+                    .anyMatch(LiveAttendanceReport::inShortageReport)).toList();
+        }
+        if (expectedIds != null) {
+            var ids = new java.util.HashSet<>(expectedIds);
+            if (ids.isEmpty() || ids.size() != expectedIds.size() || groups.size() != ids.size()
+                    || groups.stream().anyMatch(group -> !ids.contains(group.employee().id()))) {
+                throw new IllegalStateException("The employee list changed. Refresh the report before downloading.");
+            }
+        }
+        return groups == report.employees() ? report : new Report(report.type(), report.from(), report.to(), groups,
+                sum(groups.stream().flatMap(group -> group.days().stream()).toList()));
     }
 
     private static Shift shiftOn(List<Shift> shifts, LocalDate day) {
@@ -281,10 +304,19 @@ public class LiveAttendanceReport {
             secondIn = CLOCK.format(first.intervals().get(1).from());
             secondOut = clock(lastOut);
         }
+        List<String> exceptions = new ArrayList<>();
+        if (outage == null && !stillScheduled) {
+            if (first.incomplete() || second.incomplete()) exceptions.add("Missing punch");
+            if ("No shift".equals(status)) exceptions.add("No shift");
+            if ("Absent".equals(status)) exceptions.add("Absent");
+            if (shortage > 0) exceptions.add("Shortage");
+            if (attended > 0 && (scheduled == 0 || attended >= scheduled + 120)) exceptions.add("Unusual hours");
+        }
+        if (leave != null && !leave.halfDay() && !punches.isEmpty()) exceptions.add("Punch during leave");
         return new Day(date, shiftLabel(morning, afternoon), clock(firstIn), clock(lastOut), firstOut, secondIn,
                 secondOut, firstIn == null ? null : firstIn.location(), lastOut == null ? null : lastOut.location(),
                 scheduled, attended, late, authorized, shortage, graceWaived, status,
-                outage == null ? null : outage.cause().label(), outage == null ? null : outage.remarks(), List.copyOf(corrections));
+                outage == null ? null : outage.cause().label(), outage == null ? null : outage.remarks(), List.copyOf(corrections), List.copyOf(exceptions));
     }
 
     private static String status(boolean stillScheduled, boolean holiday, String holidayName, boolean rest, Leave leave,

@@ -164,19 +164,23 @@ public class LeaveService {
             if (next == null || !next.isAutoCarry()) break;
             BigDecimal opening = source.getBalanceDays().max(BigDecimal.ZERO);
             if (opening.compareTo(next.getOpeningBalance()) == 0) break;
-            var original = audit.before(ManualAudit.RecordType.LEAVE_BALANCE, next.getBalanceId());
-            var before = next.accumulatedDays();
-            next.setOpeningBalance(opening);
-            var requested = next.accumulatedDays();
-            var ignored = enforceKuwait90DayCapOnBalance(next);
-            next.setUpdBy(actor);
-            next.setUpdDt(new Date());
-            leaveBalanceRepository.save(next);
-            String reason = "Opening balance reconciled with " + source.getLeaveYear() + " closing balance";
-            writeSetupLog(next, "CARRY_FORWARD", before, requested, ignored, actor, reason);
-            audit.savedWithReason(ManualAudit.RecordType.LEAVE_BALANCE, original, reason, next.getBalanceId());
+            updateCarriedOpening(next, opening, actor, "Opening balance reconciled with " + source.getLeaveYear() + " closing balance");
             source = next;
         }
+    }
+
+    void updateCarriedOpening(TALeaveBalance next, BigDecimal opening, String actor, String reason) {
+        if (!next.isAutoCarry() || !next.usesAnnualAccrual()) throw new IllegalStateException("Protected opening");
+        var original = audit.before(ManualAudit.RecordType.LEAVE_BALANCE, next.getBalanceId());
+        var before = next.accumulatedDays();
+        next.setOpeningBalance(opening);
+        var requested = next.accumulatedDays();
+        var ignored = enforceKuwait90DayCapOnBalance(next);
+        next.setUpdBy(actor);
+        next.setUpdDt(new Date());
+        leaveBalanceRepository.save(next);
+        writeSetupLog(next, "CARRY_FORWARD", before, requested, ignored, actor, reason);
+        audit.savedWithReason(ManualAudit.RecordType.LEAVE_BALANCE, original, reason, next.getBalanceId());
     }
 
     /**

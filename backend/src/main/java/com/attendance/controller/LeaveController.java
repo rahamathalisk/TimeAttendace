@@ -11,6 +11,7 @@ import com.attendance.entity.TALeaveBalance;
 import com.attendance.entity.TALeaveType;
 import com.attendance.security.UserPrincipal;
 import com.attendance.service.LeaveService;
+import com.attendance.service.YearEndLeaveReview;
 import com.attendance.service.LeaveBalanceHistory;
 import com.attendance.service.LeaveRequestDetailsService;
 import com.attendance.service.LeaveWorkflowService;
@@ -36,6 +37,8 @@ public class LeaveController {
 
     @Autowired
     private LeaveService leaveService;
+    @Autowired
+    private YearEndLeaveReview yearEnd;
     @Autowired
     private LeaveRequestDetailsService requestDetails;
     @Autowired
@@ -110,7 +113,32 @@ public class LeaveController {
                 .body(attachment.bytes());
     }
 
-    // Get Employee Leave Balances
+
+
+    @GetMapping("/year-end")
+    public ResponseEntity<?> yearEnd(@RequestParam int year, @AuthenticationPrincipal UserPrincipal user) {
+        if (!isAdmin(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        try {
+            return ResponseEntity.ok(yearEnd.list(year));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    @PostMapping("/year-end/approve")
+    public ResponseEntity<?> approveDifference(@RequestBody YearEndLeaveReview.Decision decision,
+                                                @AuthenticationPrincipal UserPrincipal user) {
+        if (!isAdmin(user)) return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+        try {
+            yearEnd.approve(decision, user.getUsername());
+            return ResponseEntity.noContent().build();
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", ex.getMessage()));
+        }
+    }
+
     @GetMapping("/balances")
     public List<TALeaveBalance> getBalancesQuery(
             @RequestParam(required = false) String empNo,

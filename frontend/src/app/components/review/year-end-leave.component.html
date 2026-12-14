@@ -1,0 +1,82 @@
+<div class="page-header page-artwork page-artwork--balances">
+  <h1 class="page-title">{{ 'Year-End Leave Review' | tr }}</h1>
+</div>
+<section class="card">
+  <div class="review-bar">
+    <form class="review-filters" (ngSubmit)="load()">
+      <label>{{ 'Closing year' | tr }}
+        <input type="number" min="1900" [max]="current" name="year" required [(ngModel)]="year"
+               (ngModelChange)="rows.set(null)" [disabled]="busy()" />
+      </label>
+      <label>{{ 'Employee' | tr }}
+        <input type="search" name="search" [ngModel]="query()" (ngModelChange)="query.set($event)" [placeholder]="'Name or employee no.' | tr" />
+      </label>
+      <button type="submit" class="btn btn-primary" [disabled]="busy()"><i class="pi pi-refresh"></i>{{ 'Refresh' | tr }}</button>
+    </form>
+    @if (rows()) { <strong>{{ 'Annual Leave' | tr }} · <bdi>{{ year }} → {{ year + 1 }}</bdi></strong> }
+  </div>
+  <p class="review-note"><i class="pi pi-lock"></i>
+    {{ 'Only system openings after a completed year can be corrected here. Imported and manual openings are protected.' | tr }}
+  </p>
+  @if (rows()) {
+    <div class="review-tags" role="group" [attr.aria-label]="'Review status' | tr">
+      @for (group of groups(); track group.title) {
+        <button type="button" (click)="filter.set(group.title)" [attr.aria-pressed]="filter() === group.title">
+          {{ group.title | tr }} <strong>{{ group.rows.length }}</strong>
+        </button>
+      }
+    </div>
+    @if (visible().length) {
+      <div class="scroll-area">
+        <table>
+          <thead><tr>
+            <th>{{ 'Employee' | tr }}</th>
+            <th>{{ year }} · {{ 'Closing' | tr }}</th>
+            <th>{{ year + 1 }} · {{ 'Opening' | tr }}</th>
+            <th>{{ 'Difference' | tr }}</th>
+            <th>{{ 'Pending days' | tr }}</th>
+            <th>{{ 'Pending returns' | tr }}</th>
+            <th>{{ 'Held Fridays' | tr }}</th>
+            <th>{{ 'Review status' | tr }}</th>
+          </tr></thead>
+          <tbody>
+            @for (row of visible(); track row.sourceId) {
+              <tr>
+                <td class="person"><strong>{{ row.name }}</strong><small><bdi>#{{ row.number }}</bdi></small></td>
+                <td>{{ row.closing | number:'1.2-2' }}</td>
+                <td>
+                  @if (row.opening !== null) {
+                    {{ row.opening | number:'1.2-2' }}
+                    <small>{{ (row.automatic ? 'System opening' : 'Manual or imported') | tr }}</small>
+                  } @else { — }
+                </td>
+                <td [class.emphasis]="row.difference">
+                  @if (row.difference !== null) {
+                    <bdi>{{ row.difference > 0 ? '+' : '' }}{{ row.difference | number:'1.2-2' }}</bdi>
+                  } @else { — }
+                </td>
+                <td>{{ row.pending | number:'1.0-2' }}</td>
+                <td>{{ row.returnsDue }}</td>
+                <td>{{ row.heldFridays }}</td>
+                <td>
+                  @if (row.state === 'Ready to review') {
+                    <button type="button" class="btn btn-sm btn-primary" (click)="approve(row)" [disabled]="busy()">
+                      {{ 'Approve difference' | tr }}
+                    </button>
+                  } @else {
+                    <span class="issue" [class.info]="row.state === 'No opening yet'" [class.ok]="row.state === 'Matched'">{{ row.state | tr }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="review-note">{{ 'Closing is the available annual balance after reservations, limited to 0–90 days. Difference equals closing minus opening.' | tr }}</p>
+    } @else {
+      <p class="message" role="status">{{ 'No annual balances match these filters.' | tr }}</p>
+    }
+  } @else {
+    <p class="message" role="status">{{ (busy() ? 'Loading...' : 'Select Refresh to review the period.') | tr }}</p>
+  }
+</section>

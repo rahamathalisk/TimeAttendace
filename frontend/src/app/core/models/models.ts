@@ -583,3 +583,35 @@ export interface AttendanceReport {
     totals: AttendanceReportTotals;
   }[];
 }
+
+export interface AttendanceException {
+  number: string;
+  name: string;
+  date: string;
+  shift: string | null;
+  inTime: string | null;
+  outTime: string | null;
+  attended: number | null;
+  shortage: number | null;
+  issues: string[];
+  requests: number[];
+}
+
+export interface YearEndRow {
+  year: number;
+  employeeId: number;
+  number: string;
+  name: string;
+  sourceId: number;
+  sourceVersion: number;
+  targetId: number | null;
+  targetVersion: number | null;
+  closing: number;
+  opening: number | null;
+  difference: number | null;
+  automatic: boolean;
+  pending: number;
+  returnsDue: number;
+  heldFridays: number;
+  state: string;
+}

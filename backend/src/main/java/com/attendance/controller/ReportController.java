@@ -15,6 +15,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Date;
 import java.util.Map;
+import java.util.List;
+import com.attendance.service.AttendanceExceptions;
 
 @RestController
 @RequestMapping("/api")
@@ -22,6 +24,22 @@ public class ReportController {
 
     @Autowired
     private ReportService reportService;
+    @Autowired
+    private AttendanceExceptions exceptions;
+
+    @GetMapping("/reports/attendance/exceptions")
+    public ResponseEntity<?> exceptions(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date fromDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) Date toDate,
+            @AuthenticationPrincipal UserPrincipal user) {
+        if (user == null || user.isEmployeeScoped()) throw new AccessDeniedException("Reviewer access is required.");
+        try {
+            return ResponseEntity.ok(exceptions.list(user, fromDate, toDate));
+        } catch (IllegalArgumentException ex) {
+            return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));
+        }
+    }
+
 
     private String resolveEffectiveEmpNo(String requestedEmpNo, UserPrincipal user) {
         if (user == null || user.isEmployeeScoped()) {
@@ -71,8 +89,11 @@ public class ReportController {
     }
 
     // Attendance Landscape Report PDF
-    @GetMapping({"/reports/attendance/pdf", "/reports/summary/pdf"})
+    @RequestMapping(path = {"/reports/attendance/pdf", "/reports/summary/pdf"},
+            method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<byte[]> printAttendancePdf(
+            @RequestBody(required = false) List<Integer> employeeIds,
+            @RequestParam(defaultValue = "DETAIL") LiveAttendanceReport.Type type,
             @RequestParam(required = false) String empNo,
             @RequestParam(required = false) Integer deptCode,
             @RequestParam(required = false) Integer locCode,
@@ -86,12 +107,15 @@ public class ReportController {
             String targetEmpNo = resolveEffectiveEmpNo(empNo, user);
             var report = reportService.attendanceReport(LiveAttendanceReport.Type.DETAIL, targetEmpNo, deptCode, locCode, jrsrInd,
                     startDate != null ? startDate : fromDate, endDate != null ? endDate : toDate);
+            report = LiveAttendanceReport.forExport(report, type, employeeIds);
             byte[] pdf = reportService.generateAttendancePdf(report);
             String fileLabel = report.from() + "_" + report.to();
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"Attendance_" + fileLabel + ".pdf\"")
                     .contentType(MediaType.APPLICATION_PDF)
                     .body(pdf);
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(409).build();
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().build();
         } catch (AccessDeniedException ex) {
@@ -102,8 +126,10 @@ public class ReportController {
     }
 
     // Attendance Report Excel Export
-    @GetMapping({"/reports/attendance/excel", "/reports/summary/excel"})
+    @RequestMapping(path = {"/reports/attendance/excel", "/reports/summary/excel"},
+            method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<byte[]> exportAttendanceExcel(
+            @RequestBody(required = false) List<Integer> employeeIds,
             @RequestParam(defaultValue = "en") String lang,
             @RequestParam(defaultValue = "DETAIL") LiveAttendanceReport.Type type,
             @RequestParam(required = false) String empNo,
@@ -119,12 +145,15 @@ public class ReportController {
             String targetEmpNo = resolveEffectiveEmpNo(empNo, user);
             var report = reportService.attendanceReport(type, targetEmpNo, deptCode, locCode, jrsrInd,
                     startDate != null ? startDate : fromDate, endDate != null ? endDate : toDate);
+            report = LiveAttendanceReport.forExport(report, type, employeeIds);
             byte[] excel = reportService.exportAttendanceToExcel(report, lang);
             String fileLabel = type.name() + "_" + report.from() + "_" + report.to();
             return ResponseEntity.ok()
                     .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"Attendance_" + fileLabel + ".xlsx\"")
                     .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                     .body(excel);
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(409).build();
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().build();
         } catch (AccessDeniedException ex) {

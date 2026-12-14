@@ -1,8 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { Employee } from '../../core/models/models';
 import { of, Subject } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AttendanceReport } from '../../core/models/models';
+import { AttendanceReport, Employee } from '../../core/models/models';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ReportsComponent } from './reports.component';
@@ -30,6 +29,35 @@ describe('Attendance report filters', () => {
     page.onDeptChange();
     expect(selections).toEqual(['A', '', '', '']);
     expect(page.selectedLocCode).toBeNull();
+  });
+
+  it('exports the active tab by default and clears all-employees scope on every query', () => {
+    const report = {
+      type: 'DETAIL', from: '2026-12-01', to: '2026-12-03',
+      employees: [100, 108].map(id => ({ employee: { id, number: String(id) } }))
+    } as AttendanceReport;
+    const requests: Array<{ ids: number[]; empNo?: string }> = [];
+    const api = {
+      getAttendanceReport: () => of(report),
+      downloadAttendanceReport: (_type: string, filters: Record<string,string>, _format: string, ids: number[]) => {
+        requests.push({ids, empNo: filters['empNo']});
+        return of();
+      }
+    };
+    TestBed.configureTestingModule({
+      providers: [{ provide: ApiService, useValue: api }, { provide: AuthService, useValue: { isAdmin: () => true } }]
+    });
+    const page = TestBed.createComponent(ReportsComponent).componentInstance;
+    page.runEnquiry();
+    page.selectedReportEmployeeId.set(108);
+    page.exportReport('pdf');
+    page.isExporting.set(false);
+    page.exportAll.set(true);
+    page.exportReport('excel');
+    expect(requests).toEqual([{ ids: [108], empNo: '108' }, { ids: [100, 108], empNo: undefined }]);
+    page.runEnquiry();
+    expect(page.exportAll()).toBe(false);
+    expect(page.exportGroups().length).toBe(1);
   });
 });
 

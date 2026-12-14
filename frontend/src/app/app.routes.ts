@@ -118,6 +118,16 @@ export const routes: Routes = [
         title: 'Leave Approval Hierarchy'
       },
       {
+        path: 'attendance-exceptions',
+        loadComponent: () => import('./components/review/attendance-exceptions.component').then(m => m.AttendanceExceptionsComponent),
+        canActivate: [adminOrManagerGuard],
+      },
+      {
+        path: 'year-end-leave',
+        loadComponent: () => import('./components/review/year-end-leave.component').then(m => m.YearEndLeaveComponent),
+        canActivate: [adminGuard],
+      },
+      {
         path: 'reports',
         component: ReportsComponent,
         title: 'Attendance Reports — Union of Automobile Agents'

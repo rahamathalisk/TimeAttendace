@@ -1,4 +1,10 @@
 export const ARABIC_HELP: Readonly<Record<string, string>> = {
+  "Choose a closing year and select Refresh. Search by employee name or number and compare annual closing days with the next opening.": "اختر سنة الإقفال واضغط تحديث. ابحث باسم الموظف أو رقمه وقارن رصيد الإجازة السنوية الختامي برصيد أول السنة التالية.",
+  "Check pending days, returns and held Fridays. Review missing and protected openings without changing them.": "تحقق من الأيام المعلقة والمباشرات وأيام الجمعة المحجوزة. راجع الأرصدة الافتتاحية المفقودة والمحمية دون تغييرها.",
+  "For completed years, select Ready to review. Check the difference, choose Approve difference and enter a reason. Verify the adjustment in the accrual log and Audit Logs.": "للسنوات المنتهية، اختر جاهز للمراجعة وتحقق من الفرق ثم اختر اعتماد الفرق وأدخل السبب. تحقق من التعديل في سجل الاستحقاق وسجلات التدقيق.",
+  "Set the dates and select Refresh. Filter by employee or exception type. A day can have several flags.": "حدد التواريخ واضغط تحديث. صفِّ حسب الموظف أو نوع الاستثناء. قد يسجل أكثر من استثناء في اليوم الواحد.",
+  "Choose View day to see the original report. Choose Review request to open a pending correction for a decision.": "اختر عرض اليوم للاطلاع على التقرير الأصلي أو مراجعة الطلب لاتخاذ قرار بشأن تصحيح معلق.",
+  "Select an employee tab. Check the employee number and dates before exporting. Choose All matching employees to include everyone in the results.": "حدد تبويب الموظف وتحقق من رقمه والتواريخ قبل التصدير. اختر جميع الموظفين المطابقين لتصدير كل النتائج.",
   "Sign in and sign out": "تسجيل الدخول والخروج",
   "Enter your User ID or Employee No and password on the sign-in screen. Select Sign In.": "أدخل معرّف المستخدم أو رقم الموظف وكلمة المرور في شاشة تسجيل الدخول، ثم اختر تسجيل الدخول.",
   "If you cannot sign in, check the account ID and ask your administrator to reset the password if needed.": "إذا تعذّر الدخول، تحقّق من معرّف الحساب واطلب من المسؤول إعادة تعيين كلمة المرور عند الحاجة.",

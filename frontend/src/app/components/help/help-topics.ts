@@ -71,6 +71,15 @@ export const HELP_SECTIONS: HelpSection[] = [
         ]
       },
       {
+        title: 'Year-End Leave Review', menu: 'Leave Administration → Year-End Leave Review',
+        route: '/year-end-leave', access: 'admin',
+        steps: [
+          'Choose a closing year and select Refresh. Search by employee name or number and compare annual closing days with the next opening.',
+          'Check pending days, returns and held Fridays. Review missing and protected openings without changing them.',
+          'For completed years, select Ready to review. Check the difference, choose Approve difference and enter a reason. Verify the adjustment in the accrual log and Audit Logs.'
+        ]
+      },
+      {
         title: 'Enter opening leave balances', menu: 'Leave Administration → Update Initial Leave',
         route: '/leave', params: { tab: 'balance' }, access: 'admin',
         steps: [
@@ -133,12 +142,21 @@ export const HELP_SECTIONS: HelpSection[] = [
         ]
       },
       {
+        title: 'Attendance Exceptions', menu: 'Time Attendance → Attendance Exceptions',
+        route: '/attendance-exceptions', access: 'supervisory',
+        steps: [
+          'Set the dates and select Refresh. Filter by employee or exception type. A day can have several flags.',
+          'Choose View day to see the original report. Choose Review request to open a pending correction for a decision.'
+        ]
+      },
+      {
         title: 'Reports & Attendance Enquiry', menu: 'Time Attendance → Reports & Attendance Enquiry / My Attendance Enquiry',
         route: '/reports',
         steps: [
           'Set the From Date and To Date. If available, filter by department, location, level or employee.',
           'Choose Detail Report for daily attendance or Shortage Report for shortages and recorded outages. Choose IN / OUT, Official / Outside Duties or Permissions to see those transaction records.',
           'Select Filter Records. Review the daily rows and totals. Shortage is shown in hours and minutes.',
+          'Select an employee tab. Check the employee number and dates before exporting. Choose All matching employees to include everyone in the results.',
           'Download PDF includes attendance detail and shortage in one bilingual report. Select Export Excel for the selected report type when it is available for your role.'
         ],
         note: 'Breaks between OUT and IN are excluded. Approved permission and outside duty offset shortage, even outside shift hours. OUT grace waives eligible early departure minutes without increasing attended time.'

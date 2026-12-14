@@ -1,0 +1,74 @@
+<div class="page-header page-artwork page-artwork--attendance">
+  <h1 class="page-title">{{ 'Attendance Exceptions' | tr }}</h1>
+</div>
+<section class="card">
+  <div class="review-bar">
+    <form class="review-filters" (ngSubmit)="load()">
+      <label>{{ 'From Date' | tr }}
+        <input type="date" name="from" [(ngModel)]="from" (ngModelChange)="records.set(null)" [max]="today" [disabled]="loading()" required />
+      </label>
+      <label>{{ 'To Date' | tr }}
+        <input type="date" name="to" [(ngModel)]="to" (ngModelChange)="records.set(null)" [max]="today" [disabled]="loading()" required />
+      </label>
+      <label>{{ 'Employee' | tr }}
+        <input type="search" name="search" [ngModel]="query()" (ngModelChange)="query.set($event)" [placeholder]="'Name or employee no.' | tr" />
+      </label>
+      <button type="submit" class="btn btn-primary" [disabled]="loading()"><i class="pi pi-refresh"></i>{{ 'Refresh' | tr }}</button>
+    </form>
+    <a class="btn btn-secondary btn-sm" routerLink="/punch-corrections">{{ 'Approval queue' | tr }}</a>
+  </div>
+  @if (records()) {
+    <div class="review-tags" role="group" [attr.aria-label]="'Exception type' | tr">
+      @for (tag of counts(); track tag.issue) {
+        <button type="button" [attr.aria-pressed]="issue() === tag.issue" (click)="issue.set(tag.issue)">
+          {{ tag.issue | tr }} <strong>{{ tag.count }}</strong>
+        </button>
+      }
+    </div>
+    <p class="review-note"><i class="pi pi-info-circle"></i>
+      {{ 'One row per employee and day. Unusual hours flag work on a day off or at least two hours above schedule.' | tr }}
+    </p>
+    @if (visible().length) {
+      <div class="scroll-area">
+        <table>
+          <thead><tr>
+            <th>{{ 'Date' | tr }}</th><th>{{ 'Employee' | tr }}</th><th>{{ 'Exception type' | tr }}</th>
+            <th>{{ 'Shift' | tr }}</th><th>{{ 'IN' | tr }} / {{ 'OUT' | tr }}</th>
+            <th>{{ 'Attended' | tr }}</th><th>{{ 'Shortage' | tr }}</th><th>{{ 'Action' | tr }}</th>
+          </tr></thead>
+          <tbody>
+            @for (row of visible(); track row.number + '/' + row.date) {
+              <tr>
+                <td><bdi>{{ row.date | ddmmyyyy }}</bdi></td>
+                <td class="person"><strong>{{ row.name }}</strong><small><bdi>#{{ row.number }}</bdi></small></td>
+                <td>@for (item of row.issues; track item) {
+                  <span class="issue" [class.info]="item === 'Pending correction'">{{ item | tr }}</span>
+                }</td>
+                <td><bdi>{{ row.shift || '—' }}</bdi></td>
+                <td class="numeric" dir="ltr">{{ row.inTime || '—' }} / {{ row.outTime || '—' }}</td>
+                <td><bdi>{{ hours(row.attended) }}</bdi></td>
+                <td [class.emphasis]="row.shortage"><bdi>{{ hours(row.shortage) }}</bdi></td>
+                <td><div class="review-actions">
+                  @if (row.attended !== null) {
+                    <a class="btn btn-secondary btn-sm" routerLink="/reports" [queryParams]="{ empNo: row.number, day: row.date }">
+                      {{ 'View day' | tr }}
+                    </a>
+                  }
+                  @for (request of row.requests; track request) {
+                    <a class="btn btn-primary btn-sm" routerLink="/punch-corrections" [queryParams]="{ request }">
+                      {{ 'Review request' | tr }} <bdi>#{{ request }}</bdi>
+                    </a>
+                  }
+                </div></td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <p class="message" role="status">{{ 'No exceptions match these filters.' | tr }}</p>
+    }
+  } @else {
+    <p class="message" role="status">{{ (loading() ? 'Loading...' : 'Select Refresh to review the period.') | tr }}</p>
+  }
+</section>

@@ -1,3 +1,4 @@
+import { ActivatedRoute } from '@angular/router';
 import { createErrorToast } from '../../core/services/error-toast.service';
 import { LanguageService, TranslatePipe } from '../../core/i18n';
 import { DdMmYyyyDateInputDirective } from '../../core/date/dd-mm-yyyy-date-input.directive';
@@ -44,6 +45,12 @@ export class ReportsComponent implements OnInit {
   private enquiry?: Subscription;
   readonly selectedReportEmployee = computed(() =>
     this.report()?.employees.find(group => group.employee.id === this.selectedReportEmployeeId()));
+  private readonly route = inject(ActivatedRoute, { optional: true });
+  readonly exportAll = signal(false);
+  readonly exportGroups = computed(() => {
+    const selected = this.selectedReportEmployee();
+    return this.exportAll() && this.isAdminOrManager() ? this.report()?.employees ?? [] : selected ? [selected] : [];
+  });
   transactionResults = signal<AttendanceTransactionItem[]>([]);
   isLoading = signal<boolean>(false);
   isExporting = signal<boolean>(false);
@@ -84,6 +91,12 @@ export class ReportsComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const query = this.route?.snapshot.queryParamMap;
+    const day = query?.get('day');
+    if (this.isAdminOrManager() && query?.get('empNo') && day && /^\d{4}-\d{2}-\d{2}$/.test(day)) {
+      this.selectedEmpNo = query.get('empNo')!;
+      this.fromDate = this.toDate = day;
+    }
     if (this.authService.isEmployee()) {
       this.selectedEmpNo = this.authService.currentUser()?.empNo || '';
     }
@@ -184,6 +197,7 @@ export class ReportsComponent implements OnInit {
       this.enquiry?.unsubscribe();
       this.errorMessage.clear();
       this.report.set(null);
+      this.exportAll.set(false);
       this.transactionResults.set([]);
       this.isLoading.set(false);
     }
@@ -194,6 +208,11 @@ export class ReportsComponent implements OnInit {
     const enquiry: Observable<unknown> = reportType
       ? this.apiService.getAttendanceReport(reportType, background ? { ...this.filters(), background: 'true' } : this.filters()).pipe(
         tap(report => {
+          const previous = this.report();
+          if (background && previous && (previous.employees.length !== report.employees.length ||
+              report.employees.some((group, i) => group.employee.id !== previous.employees[i]?.employee.id))) {
+            this.exportAll.set(false);
+          }
           if (!report.employees.some(group => group.employee.id === this.selectedReportEmployeeId())) {
             this.selectedReportEmployeeId.set(report.employees[0]?.employee.id ?? null);
           }
@@ -265,12 +284,16 @@ export class ReportsComponent implements OnInit {
 
   exportReport(format: 'pdf' | 'excel'): void {
     const type = this.reportType;
-    if (!type || !this.datesValid()) return;
+    const report = this.report();
+    const groups = this.exportGroups();
+    if (this.isExporting() || !type || !groups.length || !report || !this.datesValid()) return;
+    const filters: Record<string, string> = { ...this.filters(), fromDate: report.from, toDate: report.to };
+    if (groups.length === 1) filters['empNo'] = groups[0].employee.number;
     const reportName = format === 'pdf' ? 'attendance' : `attendance_${type.toLowerCase()}`;
-    const filename = `${reportName}_${this.fromDate}_${this.toDate}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
+    const filename = `${reportName}_${groups.length === 1 ? groups[0].employee.number : 'all'}_${report.from}_${report.to}.${format === 'pdf' ? 'pdf' : 'xlsx'}`;
     this.isExporting.set(true);
     this.errorMessage.clear();
-    this.apiService.downloadAttendanceReport(type, this.filters(), format).subscribe({
+    this.apiService.downloadAttendanceReport(type, filters, format, groups.map(g => g.employee.id)).subscribe({
       next: blob => {
         const url = URL.createObjectURL(blob);
         const link = document.createElement('a');
@@ -280,9 +303,10 @@ export class ReportsComponent implements OnInit {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         this.isExporting.set(false);
       },
-      error: () => {
+      error: response => {
         this.isExporting.set(false);
-        this.errorMessage.show('Could not download the attendance report.');
+        this.errorMessage.show(response.status === 409 ? 'The employee list changed. Refresh the report before downloading.'
+          : 'Could not download the attendance report.');
       }
     });
   }

@@ -1,3 +1,4 @@
+import { ActivatedRoute } from '@angular/router';
 import { SuccessToastService } from '../../core/services/success-toast.service';
 import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -36,6 +37,7 @@ export class PunchCorrectionsComponent implements OnInit {
   draft: PunchCorrectionDraft = {date: this.today, time: '', direction: 'IN', reason: ''};
   note = '';
   private loadVersion = 0;
+  private requestedId = Number(inject(ActivatedRoute, { optional: true })?.snapshot.queryParamMap.get('request'));
 
   ngOnInit(): void {
     this.setView(this.auth.isAdmin());
@@ -56,6 +58,12 @@ export class PunchCorrectionsComponent implements OnInit {
       next: rows => {
         if (version !== this.loadVersion) return;
         this.rows.set(rows);
+        if (this.queue() && this.requestedId) {
+          const request = rows.find(row => row.id === this.requestedId);
+          this.requestedId = 0;
+          if (request) this.review(request);
+          else this.error.show('This request is no longer in your queue.');
+        }
         this.loading.set(false);
       },
       error: response => {

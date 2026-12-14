@@ -148,13 +148,28 @@
       </div>
       @if (reportType) {
         <div class="report-export-actions">
+          @if (report(); as results) {
+            @if (isAdminOrManager() && results.employees.length > 1) {
+              <select class="export-scope" [attr.aria-label]="'Export scope' | tr" [disabled]="isExporting()"
+                      [ngModel]="exportAll()" (ngModelChange)="exportAll.set($event)">
+                <option [ngValue]="false">{{ 'Selected employee' | tr }}</option>
+                <option [ngValue]="true">{{ 'All matching employees' | tr }}</option>
+              </select>
+            }
+            <span class="export-preview" aria-live="polite">
+              <strong>{{ exportGroups().length }} {{ (exportGroups().length === 1 ? 'Employee' : 'employees') | tr }}
+                @if (exportGroups().length === 1) { <bdi>#{{ exportGroups()[0].employee.number }}</bdi> }
+              </strong>
+              <bdi>{{ results.from | ddmmyyyy }} – {{ results.to | ddmmyyyy }}</bdi>
+            </span>
+          }
           @if (isAdminOrManager()) {
-            <button type="button" class="btn btn-secondary" (click)="exportReport('excel')" [disabled]="isExporting()">
+            <button type="button" class="btn btn-secondary" (click)="exportReport('excel')" [disabled]="isExporting() || !exportGroups().length">
               <i class="pi pi-file-excel text-success"></i>
               <span>{{ &quot;Export Excel&quot; | tr }}</span>
             </button>
           }
-          <button type="button" class="btn btn-primary" (click)="exportReport('pdf')" [disabled]="isExporting()">
+          <button type="button" class="btn btn-primary" (click)="exportReport('pdf')" [disabled]="isExporting() || !exportGroups().length">
             <i class="pi pi-file-pdf"></i>
             <span>{{ &quot;Download PDF&quot; | tr }}</span>
           </button>
