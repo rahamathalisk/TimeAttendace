@@ -1,11 +1,13 @@
 package com.attendance.service;
 
 import com.attendance.entity.TALeaveApply;
+import com.attendance.security.UserPrincipal;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -20,6 +22,9 @@ public class LeaveWorkflowService {
 
     public record Approver(String userId, String empNo, String name) {}
     public record ApprovalLevel(int level, String empNo, String name, String nameAr, boolean available) {}
+    public record RequestApprovalStep(int level, String empNo, String name, String nameAr,
+                                      String status, LocalDateTime decidedAt) {}
+    private record AssignedApproval(String approverId, RequestApprovalStep step) {}
     private record Step(int number, String approver, String status) {}
     private record InboxStep(String approver, Integer number, int total) {}
 
@@ -61,6 +66,28 @@ public class LeaveWorkflowService {
                 ORDER BY w.STEP_NO
                 """, (row, index) -> new ApprovalLevel(row.getInt("STEP_NO"), row.getString("EMPNO"),
                 row.getString("approver_name"), row.getString("ArEmpName"), row.getBoolean("available")), employeeId);
+    }
+
+    public List<RequestApprovalStep> getRequestApprovalChain(int applicationId, Type type, UserPrincipal user) {
+        List<AssignedApproval> steps = jdbc.query("""
+                SELECT w.STEP_NO, w.APPROVER_USER_ID, r.EMPNO, w.STEP_STATUS, w.DECIDED_AT,
+                       COALESCE(NULLIF(e.EmpName, ''), NULLIF(r.NAME, ''), w.APPROVER_USER_ID) AS approver_name,
+                       e.ArEmpName
+                FROM ta_leave_workflow_step w
+                LEFT JOIN ta_app_reg r ON r.USER_ID = w.APPROVER_USER_ID
+                LEFT JOIN ta_employee e ON e.EmpNo = r.EMPNO
+                WHERE w.LEAVE_APP_ID = ? AND w.WORKFLOW_TYPE = ?
+                ORDER BY w.STEP_NO
+                """, (row, index) -> new AssignedApproval(row.getString("APPROVER_USER_ID"),
+                new RequestApprovalStep(row.getInt("STEP_NO"), row.getString("EMPNO"),
+                        row.getString("approver_name"), row.getString("ArEmpName"),
+                        row.getString("STEP_STATUS"), row.getObject("DECIDED_AT", LocalDateTime.class))),
+                applicationId, type.name());
+        if (!user.isAdminRole() && steps.stream().noneMatch(step -> step.approverId().equalsIgnoreCase(user.getUsername()))
+                && !steps.isEmpty()) {
+            throw new AccessDeniedException("Access denied to this approval chain.");
+        }
+        return steps.stream().map(AssignedApproval::step).toList();
     }
 
     @Transactional

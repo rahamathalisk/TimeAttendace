@@ -32,20 +32,51 @@
 
         <div class="card-body">
           <form (ngSubmit)="onSubmitApplication()" class="form-grid">
-            <div class="form-row">
+            <div class="form-row apply-employee-row">
               <div class="form-group">
-                <label>{{ &quot;Employee *&quot; | tr }}</label>
+                <label for="apply-employee">{{ &quot;Employee *&quot; | tr }}</label>
                 @if (authService.isAdmin()) {
-                  <select [ngModel]="selectedEmpNo" name="empNo" (ngModelChange)="changeApplyEmployee($event)" required>
+                  <select id="apply-employee" [ngModel]="selectedEmpNo" name="empNo" (ngModelChange)="changeApplyEmployee($event)" required>
                     @for (emp of employees(); track emp.empNo) {
                       <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
                     }
                   </select>
                 } @else {
-                  <input type="text" [value]="authService.currentUser()?.name || ''" readonly />
+                  <input id="apply-employee" type="text" [value]="authService.currentUser()?.name || ''" readonly />
                 }
               </div>
+              @if (upcomingLeave().length) {
+                <button type="button" class="btn btn-secondary btn-sm upcoming-leave-toggle"
+                  aria-controls="upcoming-leave-list" [attr.aria-expanded]="showUpcomingLeave()"
+                  (click)="showUpcomingLeave.update(open => !open)">
+                  <i class="pi pi-calendar" aria-hidden="true"></i>
+                  {{ 'Upcoming Leave' | tr }}
+                  <span class="badge badge-info">{{ upcomingLeave().length }}</span>
+                </button>
+              }
             </div>
+            @if (upcomingLeave().length) {
+              <ul id="upcoming-leave-list" class="upcoming-leave-list" [hidden]="!showUpcomingLeave()"
+                [attr.aria-label]="'Upcoming Leave' | tr">
+                @for (app of upcomingLeave(); track app.leaveAppId) {
+                  <li>
+                    <strong>{{ getAppLeaveName(app) | tr }}</strong>
+                    <span>
+                      <bdi>{{ app.fromDate | ddmmyyyy }}</bdi>
+                      @if (app.fromDate !== app.toDate) {
+                        {{ 'to' | tr }} <bdi>{{ app.toDate | ddmmyyyy }}</bdi>
+                      }
+                      <span aria-hidden="true"> · </span>{{ app.totalDays }} {{ (app.totalDays === 1 ? 'day' : 'days') | tr }}
+                    </span>
+                    <span class="badge" [class.badge-success]="app.approvalStatus === 'APPROVED'"
+                      [class.badge-warning]="app.approvalStatus === 'PENDING'">
+                      {{ (app.approvalStatus === 'APPROVED' ? 'Approved' : 'Pending Approval') | tr }}
+                    </span>
+                    @if (app.docNo) { <bdi class="text-muted">#{{ app.docNo }}</bdi> }
+                  </li>
+                }
+              </ul>
+            }
             <h4 class="leave-request-section">{{ 'Leave Request' | tr }}</h4>
             <div class="form-row">
               <div class="form-group">
@@ -434,6 +465,9 @@
                         <button type="button" class="btn btn-sm btn-secondary" (click)="showRequestDetails(app.leaveAppId!)">
                           {{ 'Request Details' | tr }}
                         </button>
+                        <button type="button" class="btn btn-sm btn-secondary" (click)="showRequestApprovalChain(app, 'LEAVE')">
+                          <i class="pi pi-sitemap" aria-hidden="true"></i> {{ 'Approval Chain' | tr }}
+                        </button>
                         <button class="btn btn-sm btn-success" (click)="onApprove(app.leaveAppId!, app.docNo)" [title]="&quot;Approve current level&quot; | tr">
                           <i class="pi pi-check"></i> {{ &quot;Approve&quot; | tr }}
                         </button>
@@ -494,6 +528,9 @@
                     <td class="approval-comment" dir="auto">{{ res.resumptionRemarks || ('Duty resumed' | tr) }}</td>
                     <td>
                       <div class="action-btn-group">
+                        <button type="button" class="btn btn-sm btn-secondary" (click)="showRequestApprovalChain(res, 'RESUMPTION')">
+                          <i class="pi pi-sitemap" aria-hidden="true"></i> {{ 'Approval Chain' | tr }}
+                        </button>
                         <button class="btn btn-sm btn-success" (click)="onApproveResumption(res.leaveAppId!, res.docNo)">
                           <i class="pi pi-check"></i> {{ &quot;Approve Resumption&quot; | tr }}
                         </button>
@@ -645,7 +682,7 @@
   }
 
   <!-- MODAL: UPDATE EMPLOYEE LEAVE INITIALLY / ADJUST LEAVE BALANCE (KUWAIT LABOUR LAW) -->
-  @if (showBalanceModal()) {
+  @if (authService.isFullAdmin() && showBalanceModal()) {
     <div class="modal-backdrop" (click)="closeBalanceModal()">
       <div class="modal-card" data-required-scope (click)="$event.stopPropagation()">
         <div class="modal-header">
@@ -776,6 +813,52 @@
             <button type="button" class="btn btn-secondary" (click)="downloadAttachment(request.id, name)">
               <i class="pi pi-download" aria-hidden="true"></i> {{ name }}
             </button>
+          }
+        </div>
+      </section>
+    </div>
+  }
+
+  @if (requestApprovalChain(); as chain) {
+    <div class="modal-backdrop" (click)="requestApprovalChain.set(null)">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="request-approval-title"
+        (click)="$event.stopPropagation()" (keydown.escape)="requestApprovalChain.set(null)">
+        <div class="modal-header">
+          <h3 class="approval-heading" id="request-approval-title">
+            <i class="pi pi-sitemap approval-heading-icon" aria-hidden="true"></i>
+            {{ (chain.type === 'LEAVE' ? 'Leave Approval Chain' : 'Resumption Approval Chain') | tr }}
+            <bdi>#{{ chain.docNo }}</bdi>
+          </h3>
+          <button type="button" class="close-btn" (click)="requestApprovalChain.set(null)" [attr.aria-label]="'Close' | tr">
+            <i class="pi pi-times" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          @if (chain.steps === null) {
+            <p role="status">{{ 'Loading approval chain…' | tr }}</p>
+          } @else {
+            <ol class="request-approval-steps">
+              @for (step of chain.steps; track step.level) {
+                <li [class.current]="step.status === 'PENDING'" [attr.aria-current]="step.status === 'PENDING' ? 'step' : null">
+                  <span class="request-approval-level">{{ 'Level' | tr }} <bdi>{{ step.level }}</bdi></span>
+                  <span class="request-approver">
+                    <strong>{{ (language.language() === 'ar' ? step.nameAr : null) || step.name }}</strong>
+                    @if (step.empNo) { <bdi class="text-muted">#{{ step.empNo }}</bdi> }
+                  </span>
+                  <span class="badge" [class.badge-success]="step.status === 'APPROVED'"
+                    [class.badge-warning]="step.status === 'PENDING'" [class.badge-danger]="step.status === 'REJECTED'"
+                    [class.badge-info]="step.level === nextRequestApprovalLevel()"
+                    [class.badge-secondary]="step.status !== 'APPROVED' && step.status !== 'PENDING' && step.status !== 'REJECTED' && step.level !== nextRequestApprovalLevel()">
+                    @if (step.level === nextRequestApprovalLevel()) { {{ 'Next Approver' | tr }} }
+                    @else if (step.status === 'PENDING') { {{ (nextRequestApprovalLevel() ? 'Current Approver' : 'Final Approver') | tr }} }
+                    @else { {{ step.status | tr }} }
+                  </span>
+                  @if (step.decidedAt) { <bdi class="request-decision-date">{{ step.decidedAt | ddmmyyyy }}</bdi> }
+                </li>
+              } @empty {
+                <li>{{ 'Shared approval inbox' | tr }}</li>
+              }
+            </ol>
           }
         </div>
       </section>

@@ -7,24 +7,14 @@
   <div class="workflow-grid">
     <section class="workflow-panel employee-panel" aria-labelledby="employee-title">
       <h2 id="employee-title">{{ &quot;Employee&quot; | tr }}</h2>
-      <label for="workflow-search">{{ &quot;Find an employee&quot; | tr }}</label>
-      <div class="search-field">
-        <i class="pi pi-search" aria-hidden="true"></i>
-        <input id="workflow-search" type="search" [placeholder]="&quot;Name or employee no.&quot; | tr"
-          [ngModel]="employeeSearch()" (ngModelChange)="employeeSearch.set($event)"
-          [disabled]="!listsReady() || busy()" />
-      </div>
-      <label for="workflow-employee">{{ &quot;Configure workflow for&quot; | tr }}</label>
-      <select id="workflow-employee" [ngModel]="selectedEmployee()" (ngModelChange)="open($event)"
-        [disabled]="!listsReady() || busy()">
-        <option [ngValue]="null">{{ &quot;Select an employee&quot; | tr }}</option>
-        @for (employee of employeeOptions(); track employee.empSeq) {
-          <option [ngValue]="employee.empSeq">{{ employee.empName }} · #{{ employee.empNo }}</option>
-        }
-      </select>
-      @if (listsReady() && !matchingEmployees().length) {
-        <p class="helper" role="status">{{ &quot;No employees match your search.&quot; | tr }}</p>
-      }
+      <label id="workflow-employee-label" for="workflow-employee">{{ 'Configure workflow for' | tr }}</label>
+      <p-select inputId="workflow-employee" ariaLabelledBy="workflow-employee-label"
+        [options]="employeeOptions()" optionLabel="label" optionValue="empSeq"
+        [ngModel]="selectedEmployee()" (ngModelChange)="open($event)" [disabled]="!listsReady() || busy()"
+        [placeholder]="'Select an employee' | tr" [filter]="true" filterBy="empName,arEmpName,empNo"
+        [filterPlaceholder]="'Name or employee no.' | tr" [ariaFilterLabel]="'Find an employee' | tr"
+        [emptyFilterMessage]="'No employees match your search.' | tr" [resetFilterOnHide]="true"
+        [showClear]="selectedEmployee() !== null" />
       @if (ready()) {
         <div class="routing">
           <i class="pi" [class.pi-sitemap]="levels().length > 0" [class.pi-inbox]="levels().length === 0" aria-hidden="true"></i>

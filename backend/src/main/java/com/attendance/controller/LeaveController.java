@@ -12,6 +12,7 @@ import com.attendance.entity.TALeaveType;
 import com.attendance.security.UserPrincipal;
 import com.attendance.service.LeaveService;
 import com.attendance.service.LeaveRequestDetailsService;
+import com.attendance.service.LeaveWorkflowService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ContentDisposition;
@@ -36,6 +37,8 @@ public class LeaveController {
     private LeaveService leaveService;
     @Autowired
     private LeaveRequestDetailsService requestDetails;
+    @Autowired
+    private LeaveWorkflowService workflow;
 
     private boolean isManagerOrAdmin(UserPrincipal userPrincipal) {
         if (userPrincipal == null) return false;
@@ -82,6 +85,16 @@ public class LeaveController {
     public LeaveRequestDetailsService.Details requestDetails(@PathVariable Integer leaveAppId,
             @AuthenticationPrincipal UserPrincipal user) {
         return requestDetails.details(leaveService.getLeaveApplication(leaveAppId, user));
+    }
+
+    @GetMapping("/{leaveAppId}/approval-chain")
+    public List<LeaveWorkflowService.RequestApprovalStep> requestApprovalChain(@PathVariable Integer leaveAppId,
+            @RequestParam LeaveWorkflowService.Type type, @AuthenticationPrincipal UserPrincipal user) {
+        if (!isManagerOrAdmin(user)) {
+            throw new AccessDeniedException("Manager or administrator access is required.");
+        }
+        leaveService.getLeaveApplication(leaveAppId, user);
+        return workflow.getRequestApprovalChain(leaveAppId, type, user);
     }
 
     @GetMapping("/{leaveAppId}/attachment")

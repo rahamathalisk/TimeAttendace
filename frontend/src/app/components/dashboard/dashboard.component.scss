@@ -154,15 +154,17 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
 
-  @media (max-width: 720px) { grid-template-columns: minmax(0, 1fr); }
+  @media (max-width: 880px) { grid-template-columns: minmax(0, 1fr); }
 }
 
 .dashboard-approval-queue {
   min-width: 0;
   padding: 0.8rem 1rem;
+  container-type: inline-size;
 
   & + & { border-inline-start: 1px solid #e2e8f0; }
-  @media (max-width: 720px) {
+
+  @media (max-width: 880px) {
     & + & { border-inline-start: 0; border-block-start: 1px solid #e2e8f0; }
   }
 
@@ -188,9 +190,7 @@
   list-style: none;
 
   li {
-    display: grid;
-    gap: 0.18rem;
-    padding: 0.55rem 0.6rem;
+    padding: 0.45rem 0.65rem;
     border: 1px solid #e3eaf3;
     border-radius: 0.5rem;
     background: #fff;
@@ -199,6 +199,16 @@
     overflow-wrap: anywhere;
 
     & + li { margin-block-start: 0.35rem; }
+  }
+
+  .approval-request-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(13rem, 1.55fr) minmax(0, 0.75fr) max-content;
+    align-items: baseline;
+    gap: 0.2rem 0.85rem;
+
+    @container (max-width: 34rem) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); }
+    @container (max-width: 22rem) { grid-template-columns: minmax(0, 1fr); }
   }
 
   .approval-queue-empty {
@@ -215,12 +225,12 @@
 .approval-request-employee strong { color: #102f50; }
 
 .approval-request-note {
-  display: -webkit-box;
-  overflow: hidden;
+  min-inline-size: 0;
   margin: 0;
+  overflow: hidden;
   color: #475569;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .approval-reference, .approval-note {

@@ -18,6 +18,8 @@ import {
   ApplicationLeaveType,
   LeaveEmployeeDetails,
   LeaveRequestDetails,
+  LeaveApprovalWorkflow,
+  LeaveRequestApprovalStep,
   LeaveBalance,
   LeaveBalanceRequest,
   LeaveAccrualLog,
@@ -297,6 +299,10 @@ export class ApiService {
 
   getLeaveRequestDetails(id: number): Observable<LeaveRequestDetails> {
     return this.http.get<LeaveRequestDetails>(`${this.baseUrl}/leave/${id}/request-details`);
+  }
+
+  getLeaveRequestApprovalChain(id: number, type: LeaveApprovalWorkflow): Observable<LeaveRequestApprovalStep[]> {
+    return this.http.get<LeaveRequestApprovalStep[]>(`${this.baseUrl}/leave/${id}/approval-chain`, { params: { type } });
   }
 
   getLeaveAttachment(id: number): Observable<Blob> {

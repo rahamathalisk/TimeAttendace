@@ -16,6 +16,8 @@ import {
   ApplicationLeaveType,
   LeaveEmployeeDetails,
   LeaveRequestDetails,
+  LeaveApprovalWorkflow,
+  LeaveRequestApprovalStep,
   LeaveBalance,
   LeaveBalanceRequest,
   LeaveAccrualLog,
@@ -26,6 +28,11 @@ import {
 } from '../../core/models/models';
 
 type LeaveTab = 'apply' | 'balance' | 'approve' | 'history';
+interface RequestApprovalChain {
+  type: LeaveApprovalWorkflow;
+  docNo: number;
+  steps: LeaveRequestApprovalStep[] | null;
+}
 
 @Component({
   selector: 'app-leave',
@@ -37,9 +44,10 @@ type LeaveTab = 'apply' | 'balance' | 'approve' | 'history';
 export class LeaveComponent implements OnInit {
   readonly language = inject(LanguageService);
   readonly today = new Date();
-  readonly currentAccrualMonth = new Intl.DateTimeFormat('en-CA', {
+  private readonly kuwaitDate = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Kuwait', year: 'numeric', month: '2-digit', day: '2-digit'
-  }).format(this.today).slice(0, 7);
+  });
+  readonly currentAccrualMonth = this.kuwaitDate.format(this.today).slice(0, 7);
   accrualMonth = this.currentAccrualMonth;
   activeTab = signal<LeaveTab>('apply');
   isLoading = signal<boolean>(false);
@@ -64,6 +72,16 @@ export class LeaveComponent implements OnInit {
   balances = signal<LeaveBalance[]>([]);
   accrualLogs = signal<LeaveAccrualLog[]>([]);
   applications = signal<LeaveApply[]>([]);
+  readonly showUpcomingLeave = signal(false);
+  readonly upcomingLeave = computed(() => {
+    const today = this.kuwaitDate.format(new Date());
+    return this.applications()
+      .filter(app => app.empNo === this.getEffectiveEmpNo()
+        && app.fromDate.slice(0, 10) >= today
+        && (app.status == null || app.status === 'A')
+        && (app.approvalStatus === 'PENDING' || app.approvalStatus === 'APPROVED'))
+      .sort((first, second) => first.fromDate.localeCompare(second.fromDate));
+  });
   pendingApprovals = signal<LeaveApply[]>([]);
   pendingResumptions = signal<LeaveApply[]>([]);
   employees = signal<Employee[]>([]);
@@ -77,6 +95,12 @@ export class LeaveComponent implements OnInit {
   contactPhone = '';
   employeeDetails = signal<LeaveEmployeeDetails | null>(null);
   requestDetails = signal<{ id: number; details: LeaveRequestDetails } | null>(null);
+  readonly requestApprovalChain = signal<RequestApprovalChain | null>(null);
+  readonly nextRequestApprovalLevel = computed(() => {
+    const steps = this.requestApprovalChain()?.steps;
+    return steps?.some(step => step.status === 'PENDING')
+      ? steps.find(step => step.status === 'WAITING')?.level : undefined;
+  });
   travellingAbroad = false;
   contactAddress = '';
   contactEmail = '';
@@ -150,7 +174,7 @@ export class LeaveComponent implements OnInit {
         this.loadApplicationLeaveTypes();
       }
 
-      if (actionParam && this.authService.isAdmin()) {
+      if (actionParam === 'initial-setup' || actionParam === 'monthly-accrual') {
         // Clear the one-shot action parameter from the URL so page refresh doesn't re-trigger
         // and clicking the same top-menu option again always fires
         this.router.navigate([], {
@@ -160,13 +184,15 @@ export class LeaveComponent implements OnInit {
           replaceUrl: true
         });
 
+        if (!this.authService.isFullAdmin()) return;
+
         if (actionParam === 'initial-setup') {
           if (this.balances().length > 0 && !this.isLoading()) {
             this.openBalanceModal('INITIAL_SETUP');
           } else {
             this.pendingOpenInitialModal = true;
           }
-        } else if (actionParam === 'monthly-accrual') {
+        } else {
           this.setTab('balance');
           setTimeout(() => document.getElementById('leave-accrual-month')?.focus());
         }
@@ -178,7 +204,10 @@ export class LeaveComponent implements OnInit {
     if (this.authService.isEmployee() && tab === 'approve') {
       return;
     }
+    const previousTab = this.activeTab();
     this.activeTab.set(tab);
+    if (tab !== 'apply') this.showUpcomingLeave.set(false);
+    if (tab !== 'approve') this.requestApprovalChain.set(null);
     this.errorMsg.clear();
     this.showMissingLeaveTypes();
     if (tab === 'approve' && this.authService.isAdmin()) {
@@ -200,6 +229,7 @@ export class LeaveComponent implements OnInit {
       this.loadEmployeeDetails();
       this.loadHolidayDates();
       this.loadBalances();
+      if (previousTab !== 'apply') this.loadApplications();
     }
   }
 
@@ -273,6 +303,7 @@ export class LeaveComponent implements OnInit {
 
   changeApplyEmployee(empNo: string): void {
     this.selectedEmpNo = empNo;
+    this.showUpcomingLeave.set(false);
     this.contactPhone = '';
     this.contactAddress = '';
     this.travellingAbroad = false;
@@ -315,6 +346,22 @@ export class LeaveComponent implements OnInit {
     this.apiService.getLeaveRequestDetails(id).subscribe({
       next: details => this.requestDetails.set({ id, details }),
       error: () => this.errorMsg.show('Could not load leave request details.')
+    });
+  }
+
+  showRequestApprovalChain(app: LeaveApply, type: LeaveApprovalWorkflow): void {
+    if (!this.authService.isAdmin() || !app.leaveAppId) return;
+    const request: RequestApprovalChain = { type, docNo: app.docNo ?? app.leaveAppId, steps: null };
+    this.requestApprovalChain.set(request);
+    this.apiService.getLeaveRequestApprovalChain(app.leaveAppId, type).subscribe({
+      next: steps => {
+        if (this.requestApprovalChain() === request) this.requestApprovalChain.set({ ...request, steps });
+      },
+      error: () => {
+        if (this.requestApprovalChain() !== request) return;
+        this.requestApprovalChain.set(null);
+        this.errorMsg.show('Could not load the approval chain.');
+      }
     });
   }
 
@@ -634,6 +681,7 @@ export class LeaveComponent implements OnInit {
 
   // --- 3. INITIAL EMPLOYEE LEAVE SETUP / ADJUST LEAVE BALANCE & KUWAIT LABOUR LAW ---
   openBalanceModal(mode: 'INITIAL_SETUP' | 'MANUAL_ADJUST' = 'INITIAL_SETUP'): void {
+    if (!this.authService.isFullAdmin()) return;
     const currentEmp = this.selectedEmpNo || (this.employees()[0]?.empNo || '101');
     const existingAnnual = this.balances().find(b => this.getLeaveCode(b) === 'ANNUAL');
     this.balanceForm = {
@@ -686,7 +734,7 @@ export class LeaveComponent implements OnInit {
   }
 
   saveBalance(): void {
-    if (!this.balanceForm.empNo || !this.balanceForm.leaveTypeId) return;
+    if (!this.authService.isFullAdmin() || !this.balanceForm.empNo || !this.balanceForm.leaveTypeId) return;
 
     const targetEmp = this.balanceForm.empNo;
     const ignored = this.getModalIgnoredAbove90();

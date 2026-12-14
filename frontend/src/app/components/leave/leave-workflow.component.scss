@@ -34,20 +34,12 @@
   h2 { margin-bottom: 1rem; }
 }
 
-.search-field {
-  position: relative;
-  margin-bottom: 0.9rem;
-
-  i {
-    position: absolute;
-    inset-inline-start: 0.8rem;
-    top: 50%;
-    transform: translateY(-50%);
-    color: #52637b;
-    pointer-events: none;
-  }
-
-  input { padding-inline-start: 2.2rem; }
+p-select {
+  display: flex;
+  min-block-size: 2.6rem;
+  inline-size: 100%;
+  --p-select-border-radius: 0.5rem;
+  --p-select-border-color: #cbd5e1;
 }
 
 .routing {

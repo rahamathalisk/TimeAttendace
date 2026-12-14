@@ -72,7 +72,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       },
       {
         title: 'Enter opening leave balances', menu: 'Leave Administration → Update Initial Leave',
-        route: '/leave', params: { tab: 'balance' }, access: 'supervisory',
+        route: '/leave', params: { tab: 'balance' }, access: 'admin',
         steps: [
           'Choose a cutover date and collect each employee’s closing balance by leave type. Record the last month already accrued in the old system.',
           'In Leave Tracking & Balances, select the employee and year, then choose Set up or adjust balance and Initial Employee Leave Setup.',
@@ -84,7 +84,7 @@ export const HELP_SECTIONS: HelpSection[] = [
       },
       {
         title: 'Run Monthly Leave Accrual', menu: 'Leave Administration → Run Monthly Leave Accrual',
-        route: '/leave', params: { tab: 'balance' }, access: 'supervisory',
+        route: '/leave', params: { tab: 'balance' }, access: 'admin',
         steps: [
           'Confirm the current month is the next month due. Start regular accrual with the first month excluded from the old system closing balance.',
           'Select the current or missed accrual month, choose Run monthly accrual, and confirm. Check the Annual Leave balance for that year and the MONTHLY_ACCRUAL entries.',

@@ -91,27 +91,30 @@
             } @else if (queue.rows(); as rows) {
               <ul class="dashboard-approval-list">
                 @for (request of rows.slice(0, 4); track request.leaveAppId) {
-                  <li>
+                  <li class="approval-request-row">
                     <div class="approval-request-employee">
                       @if (request.empName) { <strong dir="auto">{{ request.empName }}</strong> }
                       <bdi class="approval-reference">#{{ request.empNo }}</bdi>
                     </div>
-                    <div>
+                    <div class="approval-request-period">
                       <span>{{ (request.leaveName || request.leaveCode || 'Leave') | tr }}</span>
                       <span aria-hidden="true"> · </span>
                       @if (queue.resumption) {
                         <span>{{ 'Resumed On' | tr }} <bdi>{{ request.resumptionDate | ddmmyyyy }}</bdi></span>
                       } @else {
                         <bdi>{{ request.fromDate | ddmmyyyy }}</bdi>
-                        {{ 'to' | tr }}
-                        <bdi>{{ request.toDate | ddmmyyyy }}</bdi>
+                        @if (request.toDate !== request.fromDate) {
+                          {{ 'to' | tr }}
+                          <bdi>{{ request.toDate | ddmmyyyy }}</bdi>
+                        }
                         <span aria-hidden="true"> · </span>
-                        <span>{{ request.totalDays }} {{ 'days' | tr }}</span>
+                        <span>{{ request.totalDays }} {{ (request.totalDays === 1 ? 'day' : 'days') | tr }}</span>
                       }
                     </div>
-                    @if (queue.resumption ? request.resumptionRemarks : request.reason) {
-                      <p class="approval-request-note" dir="auto">{{ queue.resumption ? request.resumptionRemarks : request.reason }}</p>
-                    }
+                    <p class="approval-request-note" dir="auto"
+                       [attr.title]="(queue.resumption ? request.resumptionRemarks : request.reason) || null">
+                      {{ (queue.resumption ? request.resumptionRemarks : request.reason) || '—' }}
+                    </p>
                     <div class="approval-reference">
                       <span>{{ 'Doc #' | tr }} <bdi>{{ request.docNo || request.leaveAppId }}</bdi></span>
                       @if (request.workflowStep) {

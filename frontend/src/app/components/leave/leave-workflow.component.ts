@@ -3,6 +3,9 @@ import { createErrorToast } from '../../core/services/error-toast.service';
 import { TranslatePipe } from '../../core/i18n';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import Aura from '@primeng/themes/aura';
+import { PrimeNG } from 'primeng/config';
+import { SelectModule } from 'primeng/select';
 import { forkJoin } from 'rxjs';
 import { Employee } from '../../core/models/models';
 import { ApiService, LeaveWorkflowApprover } from '../../core/services/api.service';
@@ -10,14 +13,13 @@ import { ApiService, LeaveWorkflowApprover } from '../../core/services/api.servi
 @Component({
   selector: 'app-leave-workflow',
   standalone: true,
-  imports: [TranslatePipe, FormsModule],
+  imports: [TranslatePipe, FormsModule, SelectModule],
   templateUrl: './leave-workflow.component.html',
   styleUrl: './leave-workflow.component.scss'
 })
 export class LeaveWorkflowComponent implements OnInit {
   readonly employees = signal<Employee[]>([]);
   readonly approvers = signal<LeaveWorkflowApprover[]>([]);
-  readonly employeeSearch = signal('');
   readonly selectedEmployee = signal<number | null>(null);
   readonly levels = signal<string[]>([]);
   private readonly savedLevels = signal<string[]>([]);
@@ -29,15 +31,10 @@ export class LeaveWorkflowComponent implements OnInit {
   private readonly error = createErrorToast();
   private readonly successToast = inject(SuccessToastService);
   readonly employee = computed(() => this.employees().find(e => e.empSeq === this.selectedEmployee()));
-  readonly matchingEmployees = computed(() => {
-    const query = this.employeeSearch().trim().toLowerCase();
-    return this.employees().filter(e => e.empNo.toLowerCase().includes(query) || e.empName?.toLowerCase().includes(query));
-  });
-  readonly employeeOptions = computed(() => {
-    const matches = this.matchingEmployees();
-    const selected = this.employee();
-    return selected && !matches.includes(selected) ? [selected, ...matches] : matches;
-  });
+  readonly employeeOptions = computed(() => this.employees().map(employee => ({
+    ...employee,
+    label: `${employee.empName} · #${employee.empNo}`
+  })));
   readonly eligibleApprovers = computed(() => {
     const employee = this.employee();
     return this.approvers().filter(a => a.empNo.toLowerCase() !== employee?.empNo.toLowerCase());
@@ -54,7 +51,9 @@ export class LeaveWorkflowComponent implements OnInit {
     return this.levels().length !== saved.length || this.levels().some((id, index) => id !== saved[index]);
   });
 
-  constructor(private api: ApiService) {}
+  constructor(private api: ApiService) {
+    inject(PrimeNG).setConfig({ theme: { preset: Aura, options: { darkModeSelector: false } } });
+  }
 
   ngOnInit(): void {
     this.loadOptions();

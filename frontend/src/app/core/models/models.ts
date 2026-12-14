@@ -269,6 +269,17 @@ export interface LeaveEmployeeDetails {
   approvalChain: { level: number; empNo?: string; name: string; nameAr?: string; available: boolean }[];
 }
 
+export type LeaveApprovalWorkflow = 'LEAVE' | 'RESUMPTION';
+
+export interface LeaveRequestApprovalStep {
+  level: number;
+  empNo: string | null;
+  name: string;
+  nameAr: string | null;
+  status: 'APPROVED' | 'PENDING' | 'WAITING' | 'REJECTED' | 'CANCELLED' | 'SKIPPED';
+  decidedAt: string | null;
+}
+
 export interface LeaveRequestDetails {
   extensionDocumentNo?: number;
   travellingAbroad: boolean;
