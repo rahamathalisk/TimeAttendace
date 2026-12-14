@@ -14,6 +14,25 @@ public class LeaveApplyRequest {
     private String reason;
     private String contactAddress;
     private String contactPhone;
+    private Integer extensionOf;
+    private boolean travellingAbroad;
+    private String contactEmail;
+    private String contactMobile;
+    private String delegateEmpNo;
+    private String comments;
+
+    public Integer getExtensionOf() { return extensionOf; }
+    public void setExtensionOf(Integer extensionOf) { this.extensionOf = extensionOf; }
+    public boolean isTravellingAbroad() { return travellingAbroad; }
+    public void setTravellingAbroad(boolean travellingAbroad) { this.travellingAbroad = travellingAbroad; }
+    public String getContactEmail() { return contactEmail; }
+    public void setContactEmail(String contactEmail) { this.contactEmail = contactEmail; }
+    public String getContactMobile() { return contactMobile; }
+    public void setContactMobile(String contactMobile) { this.contactMobile = contactMobile; }
+    public String getDelegateEmpNo() { return delegateEmpNo; }
+    public void setDelegateEmpNo(String delegateEmpNo) { this.delegateEmpNo = delegateEmpNo; }
+    public String getComments() { return comments; }
+    public void setComments(String comments) { this.comments = comments; }
 
     public String getEmpNo() {
         return empNo;

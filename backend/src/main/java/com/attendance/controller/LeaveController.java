@@ -11,13 +11,19 @@ import com.attendance.entity.TALeaveBalance;
 import com.attendance.entity.TALeaveType;
 import com.attendance.security.UserPrincipal;
 import com.attendance.service.LeaveService;
+import com.attendance.service.LeaveRequestDetailsService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +34,8 @@ public class LeaveController {
 
     @Autowired
     private LeaveService leaveService;
+    @Autowired
+    private LeaveRequestDetailsService requestDetails;
 
     private boolean isManagerOrAdmin(UserPrincipal userPrincipal) {
         if (userPrincipal == null) return false;
@@ -62,6 +70,31 @@ public class LeaveController {
     @GetMapping("/application-types")
     public List<LeaveService.ApplicationLeaveType> getApplicationLeaveTypes() {
         return leaveService.getApplicationLeaveTypes();
+    }
+
+    @GetMapping("/application-context")
+    public LeaveRequestDetailsService.EmployeeDetails applicationContext(@RequestParam(required = false) String empNo,
+            @AuthenticationPrincipal UserPrincipal user) {
+        return requestDetails.employeeDetails(resolveEffectiveEmpNo(empNo, user));
+    }
+
+    @GetMapping("/{leaveAppId}/request-details")
+    public LeaveRequestDetailsService.Details requestDetails(@PathVariable Integer leaveAppId,
+            @AuthenticationPrincipal UserPrincipal user) {
+        return requestDetails.details(leaveService.getLeaveApplication(leaveAppId, user));
+    }
+
+    @GetMapping("/{leaveAppId}/attachment")
+    public ResponseEntity<byte[]> downloadAttachment(@PathVariable Integer leaveAppId,
+            @AuthenticationPrincipal UserPrincipal user) {
+        leaveService.getLeaveApplication(leaveAppId, user);
+        var attachment = requestDetails.attachment(leaveAppId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(attachment.name(), StandardCharsets.UTF_8).build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .contentType(MediaType.parseMediaType(attachment.type()))
+                .body(attachment.bytes());
     }
 
     // Get Employee Leave Balances
@@ -154,14 +187,21 @@ public class LeaveController {
     }
 
     // Apply for Leave
-    @PostMapping("/apply")
+    @PostMapping(value = "/apply", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> applyForLeave(
             @RequestBody LeaveApplyRequest req,
+            @AuthenticationPrincipal UserPrincipal userPrincipal) {
+        return applyForLeave(req, null, userPrincipal);
+    }
+
+    @PostMapping(value = "/apply", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<?> applyForLeave(@RequestPart("request") LeaveApplyRequest req,
+            @RequestPart(value = "attachment", required = false) MultipartFile attachment,
             @AuthenticationPrincipal UserPrincipal userPrincipal) {
         try {
             String username = userPrincipal != null ? userPrincipal.getUsername() : "SYSTEM";
             req.setEmpNo(resolveEffectiveEmpNo(req.getEmpNo(), userPrincipal));
-            TALeaveApply app = leaveService.applyLeave(req, username);
+            TALeaveApply app = leaveService.applyLeave(req, username, attachment);
             return ResponseEntity.ok(app);
         } catch (Exception ex) {
             return ResponseEntity.badRequest().body(Map.of("message", ex.getMessage()));

@@ -79,6 +79,12 @@ In **Master Setup → Parameters**, select **Leave Type (LVTY)**. The descriptio
 
 The catalog covers the day-based categories in the [Kuwait private-sector labour law](https://www.manpower.gov.kw/docs/LaborLaw/Labor_Law_Eng.pdf), with additional maternity categories from the [Child Rights Law](https://www.nspc.org.kw/uploads/2024-Sep-30--03--39--07pm-7TA1E-Law%20No.%20%7B21%20%202015%29%20on%20the%20Protection%20of%20Children%27s%20Rights.pdf#page=48) and the [disability law](https://www.pada.gov.kw/en/authority-law/law-enforcement-article-no-7). HR reviews eligibility, supporting documents, case-specific limits and pay bands during approval. The new policies have no automatic accrual, and the existing attendance day-count rules still apply. Public holidays are managed in Holiday Master. The substitute day option is for approved time off earned by working on a public holiday.
 
+### Approved leave types and request form
+
+Apply [14-leave-request-form.sql](14-leave-request-form.sql) after migration 13. It activates the six types in the approved company catalog and deactivates the other Kuwait entries while retaining their IDs and history. Grant the app account `SELECT` and `INSERT` on `ta_leave_request_details`. The new table stores optional contact and extension details plus one attachment per request. The application serves these files through the same access check as the leave record.
+
+Annual Leave retains the existing accrual and available-balance calculation. The other active types use the configured yearly limits. Pending and approved Hajj requests count toward the once-in-service check. The request preview estimates the last working day and expected return using the attendance calendar and shows the current balance for the selected leave year.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.

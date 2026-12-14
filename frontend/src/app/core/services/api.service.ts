@@ -16,6 +16,8 @@ import {
   LiveDeptStatus,
   LeaveType,
   ApplicationLeaveType,
+  LeaveEmployeeDetails,
+  LeaveRequestDetails,
   LeaveBalance,
   LeaveBalanceRequest,
   LeaveAccrualLog,
@@ -289,6 +291,18 @@ export class ApiService {
     return this.http.get<ApplicationLeaveType[]>(`${this.baseUrl}/leave/application-types`);
   }
 
+  getLeaveEmployeeDetails(empNo: string): Observable<LeaveEmployeeDetails> {
+    return this.http.get<LeaveEmployeeDetails>(`${this.baseUrl}/leave/application-context`, { params: { empNo } });
+  }
+
+  getLeaveRequestDetails(id: number): Observable<LeaveRequestDetails> {
+    return this.http.get<LeaveRequestDetails>(`${this.baseUrl}/leave/${id}/request-details`);
+  }
+
+  getLeaveAttachment(id: number): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/leave/${id}/attachment`, { responseType: 'blob' });
+  }
+
   getLeaveBalances(empNo?: string, year?: number): Observable<LeaveBalance[]> {
     let params = new HttpParams();
     if (empNo) params = params.set('empNo', empNo);
@@ -318,8 +332,12 @@ export class ApiService {
     return this.http.put<LeaveWorkflowConfiguration>(`${this.baseUrl}/leave/workflow/employees/${empSeq}`, { approverUserIds });
   }
 
-  applyLeave(application: Partial<LeaveApply>): Observable<LeaveApply> {
-    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/apply`, application);
+  applyLeave(application: Partial<LeaveApply>, attachment: File | null = null): Observable<LeaveApply> {
+    if (!attachment) return this.http.post<LeaveApply>(`${this.baseUrl}/leave/apply`, application);
+    const form = new FormData();
+    form.append('request', new Blob([JSON.stringify(application)], { type: 'application/json' }));
+    form.append('attachment', attachment);
+    return this.http.post<LeaveApply>(`${this.baseUrl}/leave/apply`, form);
   }
 
   approveLeave(id: number, comments?: string): Observable<LeaveApply> {

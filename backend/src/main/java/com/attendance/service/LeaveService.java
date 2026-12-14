@@ -4,6 +4,7 @@ import com.attendance.security.UserPrincipal;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.multipart.MultipartFile;
 
 import com.attendance.dto.LeaveActionRequest;
 import com.attendance.dto.LeaveApplyRequest;
@@ -23,6 +24,7 @@ import java.text.SimpleDateFormat;
 import java.time.YearMonth;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
@@ -39,9 +41,7 @@ public class LeaveService {
     private static final Pattern ACCRUAL_MONTH = Pattern.compile("(?!0000)[0-9]{4}-(0[1-9]|1[0-2])");
     private static final ZoneId KUWAIT = ZoneId.of("Asia/Kuwait");
     static final String LEAVE_PARAMETER_TYPE = "LVTY";
-    private static final Set<String> APPROVAL_MANAGED_LEAVE_CODES = Set.of(
-            "SICK", "MATERNITY", "STUDY", "HAJJ", "BEREAVE", "WIDOW_M", "WIDOW_NM", "LABOUR_EVT",
-            "MAT_EXT", "DIS_PREG", "DIS_CARE", "HOL_COMP");
+    private static final Set<String> FIXED_YEARLY_LEAVE_CODES = Set.of("SICK", "CASUAL", "HAJJ", "MATERNITY", "UNPAID");
 
     @Autowired
     private TALeaveTypeRepository leaveTypeRepository;
@@ -70,6 +70,8 @@ public class LeaveService {
     private LeaveWorkflowService workflow;
     @Autowired
     private HolidayService holidays;
+    @Autowired
+    private LeaveRequestDetailsService requestDetails;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -346,7 +348,8 @@ public class LeaveService {
         return leaveTypeRepository.findByStatus("A");
     }
 
-    public record ApplicationLeaveType(Integer leaveTypeId, String leaveCode, String leaveName, String leaveNameAr) {}
+    public record ApplicationLeaveType(Integer leaveTypeId, String leaveCode, String leaveName, String leaveNameAr,
+                                       String allowHalfDay, String isPaid, BigDecimal maxDaysPerYear) {}
 
     @Transactional(readOnly = true)
     public List<ApplicationLeaveType> getApplicationLeaveTypes() {
@@ -373,7 +376,8 @@ public class LeaveService {
         String arabicName = parameter == null ? null : parameter.getLngDesc1();
         return new ApplicationLeaveType(type.getLeaveTypeId(), type.getLeaveCode(),
                 name == null || name.isBlank() ? type.getLeaveName() : name,
-                arabicName == null || arabicName.isBlank() ? type.getLeaveNameAr() : arabicName);
+                arabicName == null || arabicName.isBlank() ? type.getLeaveNameAr() : arabicName,
+                type.getAllowHalfDay(), type.getIsPaid(), type.getMaxDaysPerYear());
     }
 
     private static String normalizedCode(String code) {
@@ -390,17 +394,15 @@ public class LeaveService {
     }
 
     private Date normalizeToMidnight(Date d) {
-        Calendar cal = Calendar.getInstance();
-        cal.setTime(d);
-        cal.set(Calendar.HOUR_OF_DAY, 0);
-        cal.set(Calendar.MINUTE, 0);
-        cal.set(Calendar.SECOND, 0);
-        cal.set(Calendar.MILLISECOND, 0);
-        return cal.getTime();
+        return java.sql.Date.valueOf(HolidayService.calendarDate(d));
     }
 
     // Apply for Leave
     public TALeaveApply applyLeave(LeaveApplyRequest req, String username) {
+        return applyLeave(req, username, null);
+    }
+
+    public TALeaveApply applyLeave(LeaveApplyRequest req, String username, MultipartFile attachment) {
         if (req.getEmpNo() == null || req.getEmpNo().trim().isEmpty()) {
             throw new RuntimeException("Employee number is required.");
         }
@@ -449,6 +451,26 @@ public class LeaveService {
         if (halfDay && "N".equalsIgnoreCase(leaveType.getAllowHalfDay())) {
             throw new IllegalArgumentException("The selected leave type does not allow half-day requests.");
         }
+        String halfDayPeriod = normalizedCode(req.getHalfDayPeriod());
+        if (halfDay && !Set.of("AM", "PM").contains(halfDayPeriod)) {
+            throw new IllegalArgumentException("Select morning or afternoon for a half-day request.");
+        }
+        String leaveCode = normalizedCode(leaveType.getLeaveCode());
+        if ("HAJJ".equals(leaveCode) &&
+                leaveApplyRepository.existsByEmpSeqAndLeaveType_LeaveCodeIgnoreCaseAndStatusAndApprovalStatusIn(
+                        emp.getEmpSeq(), leaveCode, "A", List.of("PENDING", "APPROVED", "RESUMED"))) {
+            throw new IllegalArgumentException("Hajj Leave is available once in service.");
+        }
+        if (req.getExtensionOf() != null) {
+            var original = leaveApplyRepository.findById(req.getExtensionOf())
+                    .filter(app -> emp.getEmpSeq().equals(app.getEmpSeq()) && "A".equals(app.getStatus())
+                            && "APPROVED".equals(app.getApprovalStatus())
+                            && app.getLeaveType().getLeaveTypeId().equals(leaveType.getLeaveTypeId())
+                            && from.isAfter(HolidayService.calendarDate(app.getToDate())));
+            if (original.isEmpty()) {
+                throw new IllegalArgumentException("Select an approved leave of the same type that ends before the extension.");
+            }
+        }
 
         // Check for overlapping PENDING, APPROVED, or RESUMED leave applications
         List<TALeaveApply> overlapping = leaveApplyRepository.findOverlappingActiveLeaves(emp.getEmpNo(), fromDate, toDate);
@@ -460,16 +482,20 @@ public class LeaveService {
         }
 
         // Calculate leave year
-        Calendar cal = Calendar.getInstance();
-        cal.setTime(fromDate);
-        int leaveYear = cal.get(Calendar.YEAR);
+        int leaveYear = from.getYear();
 
         // Fetch or initialize balance
         TALeaveBalance balance = getOrCreateEmployeeBalance(emp, leaveType, leaveYear, username);
 
         // Validate remaining balance for paid leave, or maxDaysPerYear limit for unpaid leave
-        boolean managedByApproval = APPROVAL_MANAGED_LEAVE_CODES.contains(normalizedCode(leaveType.getLeaveCode()));
-        if ("Y".equalsIgnoreCase(leaveType.getIsPaid()) && !managedByApproval) {
+        BigDecimal yearlyLimit = leaveType.getMaxDaysPerYear();
+        if (FIXED_YEARLY_LEAVE_CODES.contains(leaveCode) && yearlyLimit != null && yearlyLimit.signum() > 0) {
+            BigDecimal remaining = yearlyLimit.subtract(Objects.requireNonNullElse(balance.getUsedDays(), BigDecimal.ZERO))
+                    .subtract(Objects.requireNonNullElse(balance.getPendingDays(), BigDecimal.ZERO));
+            if (remaining.compareTo(totalDays) < 0) {
+                throw new IllegalArgumentException("Requested days exceed the annual limit for this leave type.");
+            }
+        } else if ("Y".equalsIgnoreCase(leaveType.getIsPaid())) {
             if (balance.getBalanceDays().compareTo(totalDays) < 0) {
                 throw new RuntimeException("Insufficient leave balance. Remaining: " + balance.getBalanceDays() + ", Requested: " + totalDays);
             }
@@ -492,16 +518,17 @@ public class LeaveService {
         app.setToDate(toDate);
         app.setTotalDays(totalDays);
         app.setIsHalfDay(halfDay ? "Y" : "N");
-        app.setHalfDayPeriod(halfDay ? req.getHalfDayPeriod() : null);
-        app.setReason(req.getReason());
-        app.setContactAddress(req.getContactAddress());
-        app.setContactPhone(req.getContactPhone());
+        app.setHalfDayPeriod(halfDay ? halfDayPeriod : null);
+        app.setReason(LeaveRequestDetailsService.limited(req.getReason(), 500));
+        app.setContactAddress(LeaveRequestDetailsService.limited(req.getContactAddress(), 300));
+        app.setContactPhone(LeaveRequestDetailsService.limited(req.getContactPhone(), 20));
         app.setApprovalStatus("PENDING");
         app.setStatus("A");
         app.setCreBy(username);
         app.setCreDt(new Date());
 
         TALeaveApply savedApp = leaveApplyRepository.saveAndFlush(app);
+        requestDetails.save(savedApp, req, emp.getDeptCode(), attachment);
         workflow.start(savedApp, LeaveWorkflowService.Type.LEAVE);
 
         // Update pending balance
@@ -580,9 +607,7 @@ public class LeaveService {
             logWorkflowApproval(app, "STEP_APPROVE", approverId, approverName, req.getComments());
             return enrichLeaveApplication(app);
         }
-        Calendar cal = Calendar.getInstance();
-        cal.setTime(app.getFromDate());
-        int leaveYear = cal.get(Calendar.YEAR);
+        int leaveYear = HolidayService.calendarDate(app.getFromDate()).getYear();
 
         TALeaveBalance balance = leaveBalanceRepository
                 .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(app.getEmpSeq(), app.getLeaveType().getLeaveTypeId(), leaveYear, "A")
@@ -777,6 +802,9 @@ public class LeaveService {
         }
 
         String action = (req.getAction() != null) ? req.getAction().toUpperCase() : "APPROVE";
+        if ("APPROVE".equals(action) && req.getActualDays() != null && req.getActualDays().signum() < 0) {
+            throw new IllegalArgumentException("Actual days cannot be negative.");
+        }
         workflow.lockEmployee(app.getEmpSeq());
         if (!workflow.decide(leaveAppId, LeaveWorkflowService.Type.RESUMPTION, approverId, action)) {
             logWorkflowApproval(app, "RESUMPTION_STEP", approverId, approverName, req.getRemarks());
@@ -797,12 +825,13 @@ public class LeaveService {
                 var from = HolidayService.calendarDate(app.getFromDate());
                 var to = HolidayService.calendarDate(app.getToDate());
                 var resume = HolidayService.calendarDate(app.getResumptionDate());
-                if (resume.isBefore(to)) {
-                    actualDays = BigDecimal.valueOf(holidays.chargeableDays(from, resume.minusDays(1)))
+                var through = leaveThroughDate(to, resume, "Y".equalsIgnoreCase(app.getIsHalfDay()));
+                if (through.isBefore(to)) {
+                    actualDays = BigDecimal.valueOf(holidays.chargeableDays(from, through))
                             .min(app.getTotalDays());
                 } else {
                     actualDays = app.getTotalDays().add(BigDecimal.valueOf(
-                            holidays.chargeableDays(to.plusDays(1), resume.minusDays(1))));
+                            holidays.chargeableDays(to.plusDays(1), through)));
                 }
             } else if (actualDays == null) {
                 actualDays = app.getTotalDays();
@@ -813,9 +842,7 @@ public class LeaveService {
             // Adjust usedDays if actualDays differs from previouslyCharged (early return refunds; late return deducts)
             BigDecimal delta = actualDays.subtract(previouslyCharged);
             if (delta.compareTo(BigDecimal.ZERO) != 0) {
-                Calendar cal = Calendar.getInstance();
-                cal.setTime(app.getFromDate());
-                int leaveYear = cal.get(Calendar.YEAR);
+                int leaveYear = HolidayService.calendarDate(app.getFromDate()).getYear();
 
                 TALeaveBalance balance = leaveBalanceRepository
                         .findByEmpSeqAndLeaveType_LeaveTypeIdAndLeaveYearAndStatus(app.getEmpSeq(), app.getLeaveType().getLeaveTypeId(), leaveYear, "A")
@@ -887,6 +914,11 @@ public class LeaveService {
             }
         }
         return apps;
+    }
+
+    static LocalDate leaveThroughDate(LocalDate plannedEnd, LocalDate returnDate, boolean halfDay) {
+        // A same-day return can follow a half-day leave. Full-day leave ends before the day of return.
+        return halfDay && returnDate.equals(plannedEnd) ? plannedEnd : returnDate.minusDays(1);
     }
 
     // Get Pending Approvals for Manager/Admin Inbox

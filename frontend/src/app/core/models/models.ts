@@ -249,7 +249,34 @@ export interface LeaveType {
   status: string;
 }
 
-export type ApplicationLeaveType = Pick<LeaveType, 'leaveTypeId' | 'leaveCode' | 'leaveName' | 'leaveNameAr'>;
+export type ApplicationLeaveType = Pick<LeaveType, 'leaveTypeId' | 'leaveCode' | 'leaveName' | 'leaveNameAr' |
+  'allowHalfDay' | 'isPaid' | 'maxDaysPerYear'>;
+
+export interface LeaveEmployeeDetails {
+  empNo: string;
+  name: string;
+  nameAr?: string;
+  joiningDate?: string;
+  grade?: string;
+  title?: string;
+  department?: string;
+  location?: string;
+  email?: string;
+  mobile?: string;
+  delegates: { empNo: string; name: string }[];
+}
+
+export interface LeaveRequestDetails {
+  extensionDocumentNo?: number;
+  travellingAbroad: boolean;
+  email?: string;
+  mobile?: string;
+  address?: string;
+  phone?: string;
+  delegate?: string;
+  comments?: string;
+  attachmentName?: string;
+}
 
 export interface LeaveAccrualSchedule {
   monthlyCron: string;
@@ -294,6 +321,14 @@ export interface LeaveApply {
   totalDays: number;
   isHalfDay: string;
   halfDayType?: string;
+  halfDayPeriod?: string;
+  extensionOf?: number;
+  travellingAbroad?: boolean;
+  contactEmail?: string;
+  contactMobile?: string;
+  contactAddress?: string;
+  delegateEmpNo?: string;
+  comments?: string;
   reason: string;
   contactPhone?: string;
   attachmentPath?: string;

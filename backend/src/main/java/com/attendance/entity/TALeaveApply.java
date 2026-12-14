@@ -1,8 +1,14 @@
 package com.attendance.entity;
 
+import com.fasterxml.jackson.core.JsonGenerator;
+import com.fasterxml.jackson.databind.JsonSerializer;
+import com.fasterxml.jackson.databind.SerializerProvider;
+import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import jakarta.persistence.*;
+import java.io.IOException;
 import java.io.Serializable;
 import java.math.BigDecimal;
+import java.time.ZoneId;
 import java.util.Date;
 
 @Entity
@@ -41,10 +47,12 @@ public class TALeaveApply implements Serializable {
 
     @Temporal(TemporalType.DATE)
     @Column(name = "FROM_DATE", nullable = false)
+    @JsonSerialize(using = CalendarDateSerializer.class)
     private Date fromDate;
 
     @Temporal(TemporalType.DATE)
     @Column(name = "TO_DATE", nullable = false)
+    @JsonSerialize(using = CalendarDateSerializer.class)
     private Date toDate;
 
     @Column(name = "TOTAL_DAYS", nullable = false)
@@ -73,7 +81,19 @@ public class TALeaveApply implements Serializable {
 
     @Temporal(TemporalType.DATE)
     @Column(name = "RESUMPTION_DATE")
+    @JsonSerialize(using = CalendarDateSerializer.class)
     private Date resumptionDate;
+
+    static final class CalendarDateSerializer extends JsonSerializer<Date> {
+        private static final ZoneId KUWAIT = ZoneId.of("Asia/Kuwait");
+
+        @Override
+        public void serialize(Date value, JsonGenerator output, SerializerProvider provider) throws IOException {
+            var day = value instanceof java.sql.Date date
+                    ? date.toLocalDate() : value.toInstant().atZone(KUWAIT).toLocalDate();
+            output.writeString(day.toString());
+        }
+    }
 
     @Column(name = "RESUMPTION_REMARKS", length = 500)
     private String resumptionRemarks;

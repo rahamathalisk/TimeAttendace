@@ -1,0 +1,62 @@
+-- Apply after 13. Preserve existing leave applications and balances.
+SET NAMES utf8mb4;
+
+CREATE TABLE IF NOT EXISTS ta_leave_request_details (
+    leave_app_id INT NOT NULL,
+    extension_of INT NULL,
+    travelling_abroad TINYINT(1) NOT NULL DEFAULT 0,
+    contact_email VARCHAR(254) NULL,
+    contact_mobile VARCHAR(25) NULL,
+    delegate_emp_no VARCHAR(10) NULL,
+    comments VARCHAR(1000) NULL,
+    attachment_name VARCHAR(255) NULL,
+    attachment_type VARCHAR(40) NULL,
+    attachment_bytes MEDIUMBLOB NULL,
+    PRIMARY KEY (leave_app_id),
+    CONSTRAINT fk_leave_request_details_app FOREIGN KEY (leave_app_id)
+        REFERENCES ta_leave_apply (LEAVE_APP_ID) ON DELETE CASCADE,
+    CONSTRAINT fk_leave_request_details_extension FOREIGN KEY (extension_of)
+        REFERENCES ta_leave_apply (LEAVE_APP_ID) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+START TRANSACTION;
+
+INSERT INTO ta_leave_type (
+    CNTRYCD, LEAVE_CODE, LEAVE_NAME, LEAVE_NAME_AR, MAX_DAYS_PER_YEAR, MONTHLY_ACCRUAL_DAYS,
+    IS_PAID, REQUIRES_ATTACHMENT, ALLOW_HALF_DAY, STATUS, CRE_BY, CRE_DT
+)
+SELECT 1, 'CASUAL', 'Casual / Emergency Leave', 'إجازة طارئة', 7, 0, 'Y', 'N', 'Y', 'A', 'RELEASE', CURRENT_TIMESTAMP
+WHERE NOT EXISTS (SELECT 1 FROM ta_leave_type WHERE CNTRYCD = 1 AND LEAVE_CODE = 'CASUAL');
+
+UPDATE ta_leave_type
+SET MAX_DAYS_PER_YEAR = CASE LEAVE_CODE
+        WHEN 'ANNUAL' THEN 30 WHEN 'SICK' THEN 15 WHEN 'CASUAL' THEN 7
+        WHEN 'HAJJ' THEN 21 WHEN 'MATERNITY' THEN 70 WHEN 'UNPAID' THEN 90 END,
+    IS_PAID = IF(LEAVE_CODE = 'UNPAID', 'N', 'Y'),
+    ALLOW_HALF_DAY = IF(LEAVE_CODE IN ('ANNUAL', 'CASUAL', 'UNPAID'), 'Y', 'N'), STATUS = 'A'
+WHERE CNTRYCD = 1 AND LEAVE_CODE IN ('ANNUAL', 'SICK', 'CASUAL', 'HAJJ', 'MATERNITY', 'UNPAID');
+
+UPDATE ta_leave_type SET STATUS = 'D'
+WHERE CNTRYCD = 1 AND LEAVE_CODE NOT IN ('ANNUAL', 'SICK', 'CASUAL', 'HAJJ', 'MATERNITY', 'UNPAID')
+  AND STATUS = 'A';
+
+INSERT INTO ta_paramtr (CNTRYCD, RECDID, PARMCD, LNG_DESC, LNG_DESC1, STRING1, STATUS, CRE_BY, CRE_DT)
+WITH RECURSIVE slots (slot) AS (
+    SELECT 1 UNION ALL SELECT slot + 1 FROM slots WHERE slot < 998
+)
+SELECT 1, 'LVTY', LPAD(slot, 3, '0'), 'Casual / Emergency Leave', 'إجازة طارئة', 'CASUAL', 'A', 'RELEASE', CURRENT_TIMESTAMP
+FROM slots
+WHERE NOT EXISTS (
+    SELECT 1 FROM ta_paramtr WHERE CNTRYCD = 1 AND RECDID = 'LVTY' AND PARMCD = LPAD(slot, 3, '0')
+) AND NOT EXISTS (
+    SELECT 1 FROM ta_paramtr WHERE CNTRYCD = 1 AND RECDID = 'LVTY' AND PARMCD <> '999'
+      AND UPPER(TRIM(STRING1)) = 'CASUAL'
+)
+ORDER BY slot LIMIT 1;
+
+UPDATE ta_paramtr
+SET STATUS = IF(UPPER(TRIM(STRING1)) IN ('ANNUAL', 'SICK', 'CASUAL', 'HAJJ', 'MATERNITY', 'UNPAID'), 'A', 'D')
+WHERE CNTRYCD = 1 AND RECDID = 'LVTY' AND PARMCD <> '999'
+  AND NOT (STATUS <=> IF(UPPER(TRIM(STRING1)) IN ('ANNUAL', 'SICK', 'CASUAL', 'HAJJ', 'MATERNITY', 'UNPAID'), 'A', 'D'));
+
+COMMIT;

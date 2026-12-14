@@ -13,6 +13,8 @@ import { DialogService } from '../../core/services/dialog.service';
 import {
   LeaveType,
   ApplicationLeaveType,
+  LeaveEmployeeDetails,
+  LeaveRequestDetails,
   LeaveBalance,
   LeaveBalanceRequest,
   LeaveAccrualLog,
@@ -53,6 +55,8 @@ export class LeaveComponent implements OnInit {
     .filter(type => type.leaveCode.toUpperCase() === 'ANNUAL')
     .sort((first, second) => first.leaveTypeId - second.leaveTypeId)[0]);
   private readonly leaveTypeCatalogLoaded = signal(false);
+  private balanceRequest = 0;
+  private applicationsRequest = 0;
   holidayDates = signal<ReadonlySet<string> | null>(null);
   balances = signal<LeaveBalance[]>([]);
   accrualLogs = signal<LeaveAccrualLog[]>([]);
@@ -68,6 +72,20 @@ export class LeaveComponent implements OnInit {
   toDate = toLocalIso(new Date());
   reason = '';
   contactPhone = '';
+  employeeDetails = signal<LeaveEmployeeDetails | null>(null);
+  requestDetails = signal<{ id: number; details: LeaveRequestDetails } | null>(null);
+  submittedDocumentNo: number | null = null;
+  halfDayPeriod: '' | 'AM' | 'PM' = '';
+  isExtension = false;
+  extensionOf: number | null = null;
+  travellingAbroad = false;
+  contactAddress = '';
+  contactEmail = '';
+  contactMobile = '';
+  delegateEmpNo = '';
+  comments = '';
+  attachment: File | null = null;
+  submitting = signal(false);
 
   // Enter / Adjust Initial Leave Balance Modal
   showBalanceModal = signal<boolean>(false);
@@ -184,6 +202,7 @@ export class LeaveComponent implements OnInit {
       }
     } else if (tab === 'apply') {
       this.loadApplicationLeaveTypes();
+      this.loadEmployeeDetails();
       this.loadHolidayDates();
       this.loadBalances();
     }
@@ -205,9 +224,10 @@ export class LeaveComponent implements OnInit {
     if (this.authService.isAdmin()) {
       this.apiService.getEmployees().subscribe(emps => {
         this.employees.set(emps);
-        if (emps.length > 0 && !this.selectedEmpNo) {
+        if (emps.length > 0 && !emps.some(emp => emp.empNo === this.selectedEmpNo)) {
           this.selectedEmpNo = emps[0].empNo;
         }
+        if (this.activeTab() === 'apply') this.loadEmployeeDetails();
         this.loadBalances();
         this.loadApplications();
       });
@@ -215,6 +235,7 @@ export class LeaveComponent implements OnInit {
       this.loadPendingResumptions();
     } else {
       this.selectedEmpNo = this.getEffectiveEmpNo();
+      if (this.activeTab() === 'apply') this.loadEmployeeDetails();
       this.loadBalances();
       this.loadApplications();
     }
@@ -232,6 +253,7 @@ export class LeaveComponent implements OnInit {
         this.applicationLeaveTypes.set(types);
         if (!types.some(type => type.leaveTypeId === this.selectedLeaveTypeId)) {
           this.selectedLeaveTypeId = types[0]?.leaveTypeId ?? null;
+          this.resetLeaveSelection();
         }
         if (!types.length && this.activeTab() === 'apply') {
           this.errorMsg.show('No active leave types are configured for this database.');
@@ -245,12 +267,106 @@ export class LeaveComponent implements OnInit {
     });
   }
 
+  selectedType(): ApplicationLeaveType | undefined {
+    return this.applicationLeaveTypes().find(type => type.leaveTypeId === this.selectedLeaveTypeId);
+  }
+
+  resetLeaveSelection(): void {
+    this.halfDayPeriod = '';
+    this.isExtension = false;
+    this.extensionOf = null;
+  }
+
+  changeFromDate(date: string): void {
+    if (this.fromDate.slice(0, 4) !== date.slice(0, 4)) this.balances.set([]);
+    this.fromDate = date;
+    this.extensionOf = null;
+    this.loadBalances();
+  }
+
+  changeApplyEmployee(empNo: string): void {
+    this.selectedEmpNo = empNo;
+    this.submittedDocumentNo = null;
+    this.delegateEmpNo = '';
+    this.contactPhone = '';
+    this.contactAddress = '';
+    this.travellingAbroad = false;
+    this.resetLeaveSelection();
+    this.balances.set([]);
+    this.applications.set([]);
+    this.loadEmployeeDetails();
+    this.loadBalances();
+    this.loadApplications();
+  }
+
+  private loadEmployeeDetails(): void {
+    const empNo = this.getEffectiveEmpNo();
+    if (!empNo || this.employeeDetails()?.empNo === empNo) return;
+    this.employeeDetails.set(null);
+    this.contactEmail = '';
+    this.contactMobile = '';
+    this.apiService.getLeaveEmployeeDetails(empNo).subscribe({
+      next: details => {
+        if (empNo !== this.getEffectiveEmpNo()) return;
+        this.employeeDetails.set(details);
+        this.contactEmail = details.email ?? '';
+        this.contactMobile = details.mobile ?? '';
+      },
+      error: () => {
+        if (empNo === this.getEffectiveEmpNo()) this.errorMsg.show('Could not load employee details.');
+      }
+    });
+  }
+
+  extensionOptions(): LeaveApply[] {
+    return this.applications().filter(app => app.empNo === this.getEffectiveEmpNo()
+      && app.leaveTypeId === this.selectedLeaveTypeId
+      && app.approvalStatus === 'APPROVED' && app.toDate.slice(0, 10) < this.fromDate);
+  }
+
+  selectFile(input: HTMLInputElement): void {
+    const file = input.files?.[0] ?? null;
+    if (file && file.size > 5 * 1024 * 1024) {
+      input.value = '';
+      this.attachment = null;
+      this.errorMsg.show('Choose an attachment up to 5 MB.');
+      return;
+    }
+    this.attachment = file;
+  }
+
+  showRequestDetails(id: number): void {
+    this.apiService.getLeaveRequestDetails(id).subscribe({
+      next: details => this.requestDetails.set({ id, details }),
+      error: () => this.errorMsg.show('Could not load leave request details.')
+    });
+  }
+
+  downloadAttachment(id: number, name: string): void {
+    this.apiService.getLeaveAttachment(id).subscribe({
+      next: blob => {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      },
+      error: () => this.errorMsg.show('Could not download the attachment.')
+    });
+  }
+
   loadBalances(): void {
+    const request = ++this.balanceRequest;
     const empNo = this.getEffectiveEmpNo();
     const year = this.activeTab() === 'balance' ? this.selectedLeaveYear : Number(this.fromDate.slice(0, 4));
-    if (!year) return;
+    if (!year) {
+      this.balances.set([]);
+      return;
+    }
     this.apiService.getLeaveBalances(empNo, year).subscribe({
       next: (bals) => {
+        if (request !== this.balanceRequest) return;
         this.balances.set(bals);
         this.isLoading.set(false);
         if (this.pendingOpenInitialModal) {
@@ -259,6 +375,8 @@ export class LeaveComponent implements OnInit {
         }
       },
       error: () => {
+        if (request !== this.balanceRequest) return;
+        this.balances.set([]);
         this.isLoading.set(false);
         this.pendingOpenInitialModal = false;
       }
@@ -293,9 +411,10 @@ export class LeaveComponent implements OnInit {
   }
 
   loadApplications(): void {
+    const request = ++this.applicationsRequest;
     const empNo = this.getEffectiveEmpNo();
     this.apiService.getLeaveApplications(empNo).subscribe(apps => {
-      this.applications.set(apps);
+      if (request === this.applicationsRequest) this.applications.set(apps);
     });
   }
 
@@ -314,22 +433,43 @@ export class LeaveComponent implements OnInit {
   }
 
   calculateDays(): number {
+    const { days, weeklyHolidays, officialHolidays } = this.leaveDayCounts();
+    const chargeable = days - weeklyHolidays - officialHolidays;
+    return this.halfDayPeriod ? (days === 1 && chargeable === 1 ? 0.5 : 0) : chargeable;
+  }
+
+  leaveDayCounts(): { days: number; weeklyHolidays: number; officialHolidays: number } {
+    const empty = { days: 0, weeklyHolidays: 0, officialHolidays: 0 };
     const holidays = this.holidayDates();
-    if (!this.fromDate || !this.toDate || !holidays) return 0;
-    const [sy, sm, sd] = this.fromDate.split('-').map(Number);
-    const [ey, em, ed] = this.toDate.split('-').map(Number);
-    const start = Date.UTC(sy, sm - 1, sd);
-    const end = Date.UTC(ey, em - 1, ed);
-    const diff = end - start;
-    if (diff < 0) return 0;
-    const dayMillis = 86_400_000;
-    const days = Math.round(diff / dayMillis) + 1;
-    const offsetToFriday = (5 - new Date(start).getUTCDay() + 7) % 7;
-    const fridays = Math.floor((days + 6 - offsetToFriday) / 7);
-    const otherHolidays = [...holidays].filter(date =>
-      date >= this.fromDate && date <= this.toDate && new Date(date).getUTCDay() !== 5
-    ).length;
-    return days - fridays - otherHolidays;
+    const start = Date.parse(this.fromDate);
+    const end = Date.parse(this.toDate);
+    if (!holidays || !Number.isFinite(start) || !Number.isFinite(end) || end < start) return empty;
+    const days = (end - start) / 86_400_000 + 1;
+    const untilFriday = (5 - new Date(start).getUTCDay() + 7) % 7;
+    return {
+      days,
+      weeklyHolidays: Math.floor((days + 6 - untilFriday) / 7),
+      officialHolidays: [...holidays].filter(date => date >= this.fromDate && date <= this.toDate
+        && new Date(date).getUTCDay() !== 5).length
+    };
+  }
+
+  nearestWorkingDay(value: string, step: -1 | 1): string {
+    const instant = Date.parse(value);
+    if (!Number.isFinite(instant) || !this.holidayDates()) return '';
+    const day = new Date(instant);
+    do {
+      day.setUTCDate(day.getUTCDate() + step);
+    } while ([5, 6].includes(day.getUTCDay()) || this.holidayDates()?.has(day.toISOString().slice(0, 10)));
+    return day.toISOString().slice(0, 10);
+  }
+
+  availableAtLeaveStart(): number | null {
+    const type = this.selectedType();
+    if (!type) return null;
+    const balance = this.selectedLeaveBalance();
+    if (type.leaveCode === 'ANNUAL') return balance?.balanceDays ?? 0;
+    return type.maxDaysPerYear - (balance?.usedDays ?? 0) - (balance?.pendingDays ?? 0);
   }
 
   getLeaveName(bal: any): string {
@@ -366,7 +506,8 @@ export class LeaveComponent implements OnInit {
   }
 
   // --- 1. SIMPLIFIED APPLY ---
-  onSubmitApplication(): void {
+  onSubmitApplication(attachmentInput?: HTMLInputElement): void {
+    if (this.submitting()) return;
     if (!this.selectedLeaveTypeId || !this.fromDate || !this.toDate || !this.reason.trim()) {
       this.errorMsg.show('Please fill in all required fields.');
       return;
@@ -374,6 +515,14 @@ export class LeaveComponent implements OnInit {
 
     if (this.toDate < this.fromDate) {
       this.errorMsg.show('To Date must be on or after From Date.');
+      return;
+    }
+    if (this.halfDayPeriod && this.fromDate !== this.toDate) {
+      this.errorMsg.show('A half-day leave request must start and end on the same date.');
+      return;
+    }
+    if (this.isExtension && !this.extensionOf) {
+      this.errorMsg.show('Select the approved leave to extend.');
       return;
     }
     const days = this.calculateDays();
@@ -392,24 +541,38 @@ export class LeaveComponent implements OnInit {
       fromDate: this.fromDate,
       toDate: this.toDate,
       totalDays: days,
-      isHalfDay: 'N',
-      halfDayType: undefined,
+      isHalfDay: this.halfDayPeriod ? 'Y' : 'N',
+      halfDayPeriod: this.halfDayPeriod || undefined,
+      extensionOf: this.isExtension ? this.extensionOf ?? undefined : undefined,
+      travellingAbroad: this.travellingAbroad,
+      contactAddress: this.contactAddress.trim() || undefined,
+      contactEmail: this.contactEmail.trim() || undefined,
+      contactMobile: this.contactMobile.trim() || undefined,
+      delegateEmpNo: this.delegateEmpNo || undefined,
+      comments: this.comments.trim() || undefined,
       reason: this.reason.trim(),
       contactPhone: this.contactPhone ? this.contactPhone.trim() : undefined
     };
 
-    this.apiService.applyLeave(payload).subscribe({
+    this.submitting.set(true);
+    this.apiService.applyLeave(payload, this.attachment).subscribe({
       next: (created) => {
+        this.submitting.set(false);
+        this.submittedDocumentNo = created.docNo ?? null;
         const docLabel = created?.docNo || created?.leaveAppId || '';
         this.successMsg.set(`Leave request ${docLabel ? '#' + docLabel + ' ' : ''}submitted successfully! Awaiting supervisor approval.`);
         this.errorMsg.clear();
         this.reason = '';
+        this.comments = '';
+        this.attachment = null;
+        if (attachmentInput) attachmentInput.value = '';
         this.loadBalances();
         this.loadApplications();
         this.loadPendingApprovals();
         setTimeout(() => this.successMsg.set(''), 5000);
       },
       error: (err) => {
+        this.submitting.set(false);
         this.errorMsg.show(err.error?.message || 'Error submitting leave request.');
       }
     });
@@ -634,12 +797,11 @@ export class LeaveComponent implements OnInit {
   openResumptionModal(app: LeaveApply): void {
     this.resumptionApp = app;
     const todayIso = toLocalIso(new Date());
-    // Default resumption date to app.toDate if today is before app.fromDate
-    if (app.fromDate && todayIso < app.fromDate) {
-      this.resumptionDate = app.toDate || app.fromDate;
-    } else {
-      this.resumptionDate = todayIso;
-    }
+    const start = app.fromDate.slice(0, 10);
+    const end = app.toDate.slice(0, 10);
+    const expected = app.isHalfDay === 'Y' && app.halfDayPeriod === 'AM'
+      ? end : this.nearestWorkingDay(end, 1);
+    this.resumptionDate = todayIso < start ? expected || start : todayIso;
     this.resumptionRemarks = 'Duty resumed on schedule';
     this.showResumptionModal.set(true);
   }
@@ -652,8 +814,9 @@ export class LeaveComponent implements OnInit {
   submitResumption(): void {
     if (!this.resumptionApp?.leaveAppId) return;
 
-    if (this.resumptionApp.fromDate && this.resumptionDate < this.resumptionApp.fromDate) {
-      this.errorMsg.show(this.language.message("Resumption date cannot be earlier than leave From Date ({0}).", this.resumptionApp.fromDate));
+    const start = this.resumptionApp.fromDate.slice(0, 10);
+    if (!this.resumptionDate || this.resumptionDate < start) {
+      this.errorMsg.show(this.language.message("Resumption date cannot be earlier than leave From Date ({0}).", start));
       return;
     }
 

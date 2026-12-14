@@ -27,6 +27,9 @@ public interface TALeaveApplyRepository extends JpaRepository<TALeaveApply, Inte
 
     Optional<TALeaveApply> findByDocNo(Integer docNo);
 
+    boolean existsByEmpSeqAndLeaveType_LeaveCodeIgnoreCaseAndStatusAndApprovalStatusIn(
+            Integer empSeq, String leaveCode, String status, List<String> approvalStatuses);
+
     @Query("SELECT MAX(a.docNo) FROM TALeaveApply a")
     Integer findMaxDocNo();
 

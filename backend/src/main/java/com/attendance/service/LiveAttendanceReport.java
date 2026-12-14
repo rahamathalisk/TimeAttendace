@@ -158,10 +158,11 @@ public class LiveAttendanceReport {
                 """, filters, rs -> {
             LocalDate until = date(rs, 3);
             LocalDate resume = date(rs, 4);
-            if (resume != null && !resume.equals(until) && "APPROVED".equals(rs.getString(5))) {
-                until = resume.minusDays(1);
+            boolean halfDay = "Y".equals(rs.getString(7));
+            if (resume != null && "APPROVED".equals(rs.getString(5))) {
+                until = LeaveService.leaveThroughDate(until, resume, halfDay);
             }
-            add(leaves, rs.getInt(1), new Leave(date(rs, 2), until, rs.getString(6), "Y".equals(rs.getString(7))));
+            add(leaves, rs.getInt(1), new Leave(date(rs, 2), until, rs.getString(6), halfDay));
         });
 
         Map<EmployeeDay, List<ApprovedCorrection>> corrections = new HashMap<>();

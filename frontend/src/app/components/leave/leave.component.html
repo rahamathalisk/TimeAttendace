@@ -40,36 +40,61 @@
         </div>
 
         <div class="card-body">
-          <form (ngSubmit)="onSubmitApplication()" class="form-grid">
+          <form (ngSubmit)="onSubmitApplication(attachmentInput)" class="form-grid">
+            <h4 class="leave-request-section">{{ 'Employee Details' | tr }}</h4>
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Employee *&quot; | tr }}</label>
                 @if (authService.isAdmin()) {
-                  <select [(ngModel)]="selectedEmpNo" name="empNo" (ngModelChange)="loadBalances(); loadApplications()">
+                  <select [ngModel]="selectedEmpNo" name="empNo" (ngModelChange)="changeApplyEmployee($event)">
                     @for (emp of employees(); track emp.empNo) {
                       <option [value]="emp.empNo">#{{ emp.empNo }} - {{ emp.empName }}</option>
                     }
                   </select>
                 } @else {
-                  <input type="text" [value]="'#' + (authService.currentUser()?.empNo || '101') + ' - ' + (authService.currentUser()?.name || 'Employee')" disabled readonly />
+                  <input type="text" [value]="authService.currentUser()?.name || ''" readonly />
                 }
               </div>
-
+            </div>
+            @if (employeeDetails(); as employee) {
+              <dl class="leave-field-grid">
+                <div><dt>{{ 'Application No.' | tr }}</dt><dd>{{ submittedDocumentNo ?? ('Assigned on submission' | tr) }}</dd></div>
+                <div><dt>{{ 'Employee No' | tr }}</dt><dd>{{ employee.empNo }}</dd></div>
+                <div><dt>{{ 'Employee Name' | tr }}</dt><dd>{{ (language.language() === 'ar' ? employee.nameAr : null) || employee.name }}</dd></div>
+                <div><dt>{{ 'Joining Date' | tr }}</dt><dd>{{ (employee.joiningDate | ddmmyyyy) || '—' }}</dd></div>
+                <div><dt>{{ 'Grade' | tr }}</dt><dd>{{ (employee.grade === 'S' ? 'Senior' : employee.grade === 'J' ? 'Junior' : employee.grade || '—') | tr }}</dd></div>
+                <div><dt>{{ 'Job Title' | tr }}</dt><dd>{{ employee.title || '—' }}</dd></div>
+                <div><dt>{{ 'Department' | tr }}</dt><dd>{{ employee.department || '—' }}</dd></div>
+                <div><dt>{{ 'Location' | tr }}</dt><dd>{{ employee.location || '—' }}</dd></div>
+              </dl>
+            }
+            <h4 class="leave-request-section">{{ 'Leave Request' | tr }}</h4>
+            <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Leave Type *&quot; | tr }}</label>
-                <select [(ngModel)]="selectedLeaveTypeId" name="leaveTypeId">
+                <select [(ngModel)]="selectedLeaveTypeId" name="leaveTypeId" (ngModelChange)="resetLeaveSelection()">
                   @for (t of applicationLeaveTypes(); track t.leaveTypeId) {
                     <option [ngValue]="t.leaveTypeId">{{ language.language() === 'ar' && t.leaveNameAr ? t.leaveNameAr : (t.leaveName | tr) }} ({{ t.leaveCode }})</option>
                   }
                 </select>
               </div>
+              @if (selectedType()?.allowHalfDay === 'Y') {
+                <div class="form-group">
+                  <label for="leave-duration">{{ 'Leave Duration' | tr }}</label>
+                  <select id="leave-duration" name="halfDayPeriod" [(ngModel)]="halfDayPeriod">
+                    <option value="">{{ 'Full Day' | tr }}</option>
+                    <option value="AM">{{ 'Half Day (Morning)' | tr }}</option>
+                    <option value="PM">{{ 'Half Day (Afternoon)' | tr }}</option>
+                  </select>
+                </div>
+              }
             </div>
 
             <!-- Date Range -->
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;From Date *&quot; | tr }}</label>
-                <input type="date" [(ngModel)]="fromDate" name="fromDate" (ngModelChange)="loadBalances()" required />
+                <input type="date" [ngModel]="fromDate" name="fromDate" (ngModelChange)="changeFromDate($event)" required />
               </div>
 
               <div class="form-group">
@@ -77,19 +102,75 @@
                 <input type="date" [(ngModel)]="toDate" name="toDate" required />
               </div>
             </div>
+            @let counts = leaveDayCounts();
+            @let available = availableAtLeaveStart();
+            <dl class="leave-field-grid">
+              <div><dt>{{ 'Last Working Day' | tr }}</dt><dd>{{ ((halfDayPeriod === 'PM' ? fromDate : nearestWorkingDay(fromDate, -1)) | ddmmyyyy) || '—' }}</dd></div>
+              <div><dt>{{ 'Leave Starts On' | tr }}</dt><dd>{{ (fromDate | ddmmyyyy) || '—' }}</dd></div>
+              <div><dt>{{ 'Leave Ends On' | tr }}</dt><dd>{{ (toDate | ddmmyyyy) || '—' }}</dd></div>
+              <div><dt>{{ 'Expected Resumption Date' | tr }}</dt><dd>{{ ((halfDayPeriod === 'AM' ? toDate : nearestWorkingDay(toDate, 1)) | ddmmyyyy) || '—' }}</dd></div>
+              <div><dt>{{ 'Weekly Holidays' | tr }}</dt><dd>{{ counts.weeklyHolidays }}</dd></div>
+              <div><dt>{{ 'Official Holidays' | tr }}</dt><dd>{{ counts.officialHolidays }}</dd></div>
+              <div><dt>{{ 'Paid Days' | tr }}</dt><dd>{{ selectedType()?.isPaid === 'Y' ? calculateDays() : 0 }}</dd></div>
+              <div><dt>{{ 'Unpaid Days' | tr }}</dt><dd>{{ selectedType()?.isPaid === 'N' ? calculateDays() : 0 }}</dd></div>
+              <div><dt>{{ 'Entitlement' | tr }}</dt><dd>{{ selectedType()?.maxDaysPerYear ?? '—' }}</dd></div>
+              <div><dt>{{ 'Balance at Leave Start' | tr }}</dt><dd>{{ available === null ? '—' : (available | number:'1.0-2') }}</dd></div>
+              <div><dt>{{ 'Balance After Request' | tr }}</dt><dd>{{ available === null ? '—' : (available - calculateDays() | number:'1.0-2') }}</dd></div>
+            </dl>
+            <label class="leave-request-check"><input type="checkbox" name="isExtension" [(ngModel)]="isExtension"
+              (ngModelChange)="extensionOf = null" /> {{ 'Leave Extension' | tr }}</label>
+            @if (isExtension) {
+              <div class="form-group">
+                <label for="leave-extension-of">{{ 'Leave Extension No.' | tr }}</label>
+                <select id="leave-extension-of" name="extensionOf" [(ngModel)]="extensionOf" required>
+                  <option [ngValue]="null">{{ 'Select approved leave' | tr }}</option>
+                  @for (app of extensionOptions(); track app.leaveAppId) {
+                    <option [ngValue]="app.leaveAppId">#{{ app.docNo }} · {{ app.fromDate | ddmmyyyy }} – {{ app.toDate | ddmmyyyy }}</option>
+                  }
+                </select>
+              </div>
+            }
 
             <div class="form-group">
               <label>{{ &quot;Reason for Leave *&quot; | tr }}</label>
-              <textarea [(ngModel)]="reason" name="reason" rows="3" [placeholder]="&quot;Specify reason for request...&quot; | tr" required></textarea>
+              <textarea [(ngModel)]="reason" name="reason" rows="2" maxlength="500" [placeholder]="&quot;Specify reason for request...&quot; | tr" required></textarea>
             </div>
 
+            <h4 class="leave-request-section">{{ 'Contact Information During Leave' | tr }}</h4>
+            <label class="leave-request-check"><input type="checkbox" name="travellingAbroad" [(ngModel)]="travellingAbroad" />
+              {{ 'Travelling Abroad' | tr }}</label>
             <div class="form-group">
-              <label>{{ &quot;Emergency Contact Phone&quot; | tr }}</label>
-              <input type="text" [(ngModel)]="contactPhone" name="contactPhone" placeholder="+9665..." />
+              <label for="leave-address">{{ 'Leave Address' | tr }}</label>
+              <textarea id="leave-address" rows="2" maxlength="300" name="contactAddress" [(ngModel)]="contactAddress" dir="auto"></textarea>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label for="leave-email">{{ 'Email' | tr }}</label>
+                <input id="leave-email" type="email" email maxlength="254" name="contactEmail" [(ngModel)]="contactEmail" /></div>
+              <div class="form-group"><label for="leave-mobile">{{ 'Mobile' | tr }}</label>
+                <input id="leave-mobile" type="tel" maxlength="25" name="contactMobile" [(ngModel)]="contactMobile" /></div>
+              <div class="form-group"><label for="leave-phone">{{ 'Phone' | tr }}</label>
+                <input id="leave-phone" type="tel" maxlength="20" name="contactPhone" [(ngModel)]="contactPhone" /></div>
+            </div>
+            <div class="form-row">
+              <div class="form-group"><label for="leave-delegate">{{ 'Delegated Employee' | tr }}</label>
+                <select id="leave-delegate" name="delegateEmpNo" [(ngModel)]="delegateEmpNo">
+                  <option value="">{{ 'Select' | tr }}</option>
+                  @for (person of employeeDetails()?.delegates ?? []; track person.empNo) {
+                    <option [value]="person.empNo">{{ person.name }} (#{{ person.empNo }})</option>
+                  }
+                </select></div>
+              <div class="form-group"><label for="leave-attachment">{{ 'Attachment' | tr }}</label>
+                <input #attachmentInput id="leave-attachment" type="file" accept="application/pdf,image/jpeg,image/png"
+                  (change)="selectFile(attachmentInput)" />
+                <small>{{ 'PDF, JPEG or PNG up to 5 MB' | tr }}</small></div>
+            </div>
+            <div class="form-group">
+              <label for="leave-comments">{{ 'Comments' | tr }}</label>
+              <textarea id="leave-comments" rows="2" maxlength="1000" name="comments" [(ngModel)]="comments" dir="auto"></textarea>
             </div>
 
             <small class="text-muted">{{ &quot;Fridays and registered holidays are excluded from the leave balance deduction.&quot; | tr }}</small>
-            <button type="submit" class="btn btn-primary submit-btn" [disabled]="!applicationLeaveTypes().length || !holidayDates()">
+            <button type="submit" class="btn btn-primary submit-btn" [disabled]="submitting() || !applicationLeaveTypes().length || !holidayDates()">
               <i class="pi pi-send"></i>
               <span>{{ &quot;Submit Application (&quot; | tr }}{{ calculateDays() }} {{ &quot;Days)&quot; | tr }}</span>
             </button>
@@ -418,6 +499,9 @@
                     <td>{{ app.reason }}</td>
                     <td>
                       <div class="action-btn-group">
+                        <button type="button" class="btn btn-sm btn-secondary" (click)="showRequestDetails(app.leaveAppId!)">
+                          {{ 'Request Details' | tr }}
+                        </button>
                         <button class="btn btn-sm btn-success" (click)="onApprove(app.leaveAppId!, app.docNo)" [title]="&quot;Approve current level&quot; | tr">
                           <i class="pi pi-check"></i> {{ &quot;Approve&quot; | tr }}
                         </button>
@@ -576,6 +660,9 @@
                       }
                     </td>
                     <td>
+                      <button type="button" class="btn btn-sm btn-secondary" (click)="showRequestDetails(app.leaveAppId!)">
+                        {{ 'Request Details' | tr }}
+                      </button>
                       @if (app.approvalStatus === 'APPROVED' || app.approvalStatus === 'RESUMED') {
                         <div class="leave-print-actions">
                           <button type="button" class="btn btn-sm btn-secondary" (click)="printLeaveSlip(app.leaveAppId!)">
@@ -722,6 +809,37 @@
     </div>
   }
 
+  @if (requestDetails(); as request) {
+    <div class="modal-backdrop" (click)="requestDetails.set(null)">
+      <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="request-details-title"
+        (click)="$event.stopPropagation()" (keydown.escape)="requestDetails.set(null)">
+        <div class="modal-header">
+          <h3 id="request-details-title">{{ 'Request Details' | tr }}</h3>
+          <button type="button" class="close-btn" (click)="requestDetails.set(null)" [attr.aria-label]="'Close' | tr">
+            <i class="pi pi-times" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="modal-body">
+          <dl class="leave-field-grid">
+            <div><dt>{{ 'Leave Extension No.' | tr }}</dt><dd>{{ request.details.extensionDocumentNo ?? '—' }}</dd></div>
+            <div><dt>{{ 'Travelling Abroad' | tr }}</dt><dd>{{ (request.details.travellingAbroad ? 'Yes' : 'No') | tr }}</dd></div>
+            <div><dt>{{ 'Leave Address' | tr }}</dt><dd>{{ request.details.address || '—' }}</dd></div>
+            <div><dt>{{ 'Email' | tr }}</dt><dd>{{ request.details.email || '—' }}</dd></div>
+            <div><dt>{{ 'Mobile' | tr }}</dt><dd>{{ request.details.mobile || '—' }}</dd></div>
+            <div><dt>{{ 'Phone' | tr }}</dt><dd>{{ request.details.phone || '—' }}</dd></div>
+            <div><dt>{{ 'Delegated Employee' | tr }}</dt><dd>{{ request.details.delegate || '—' }}</dd></div>
+            <div><dt>{{ 'Comments' | tr }}</dt><dd>{{ request.details.comments || '—' }}</dd></div>
+          </dl>
+          @if (request.details.attachmentName; as name) {
+            <button type="button" class="btn btn-secondary" (click)="downloadAttachment(request.id, name)">
+              <i class="pi pi-download" aria-hidden="true"></i> {{ name }}
+            </button>
+          }
+        </div>
+      </section>
+    </div>
+  }
+
   <!-- MODAL: SUBMIT DUTY RESUMPTION -->
   @if (showResumptionModal()) {
     <div class="modal-backdrop" (click)="closeResumptionModal()">
@@ -738,7 +856,7 @@
 
           <div class="form-group">
             <label>{{ &quot;Actual Resumption / Return Date *&quot; | tr }}</label>
-            <input type="date" [(ngModel)]="resumptionDate" [min]="resumptionApp?.fromDate || ''" required />
+            <input type="date" [(ngModel)]="resumptionDate" [min]="resumptionApp?.fromDate?.slice(0, 10) || ''" required />
           </div>
 
           <div class="form-group">
