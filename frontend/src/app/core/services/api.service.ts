@@ -13,9 +13,9 @@ import {
   Employee,
   Designation,
   NationalityItem,
-  OfficeLocPin,
   LiveDeptStatus,
   LeaveType,
+  ApplicationLeaveType,
   LeaveBalance,
   LeaveBalanceRequest,
   LeaveAccrualLog,
@@ -229,18 +229,6 @@ export class ApiService {
     return this.http.get<NationalityItem[]>(`${this.baseUrl}/masters/nationalities`);
   }
 
-  getOfficeLocPins(): Observable<OfficeLocPin[]> {
-    return this.http.get<OfficeLocPin[]>(`${this.baseUrl}/masters/office-loc-pins`);
-  }
-
-  saveOfficeLocPin(pin: Partial<OfficeLocPin>): Observable<OfficeLocPin> {
-    return this.http.post<OfficeLocPin>(`${this.baseUrl}/masters/office-loc-pins`, pin);
-  }
-
-  deleteOfficeLocPin(id: number): Observable<void> {
-    return this.http.delete<void>(`${this.baseUrl}/masters/office-loc-pins/${id}`);
-  }
-
   // --- ATTENDANCE ---
   getLiveDeptStatus(date?: string): Observable<LiveDeptStatus[]> {
     let params = new HttpParams();
@@ -295,6 +283,10 @@ export class ApiService {
   // --- LEAVE MODULE ---
   getLeaveTypes(): Observable<LeaveType[]> {
     return this.http.get<LeaveType[]>(`${this.baseUrl}/leave/types`);
+  }
+
+  getApplicationLeaveTypes(): Observable<ApplicationLeaveType[]> {
+    return this.http.get<ApplicationLeaveType[]>(`${this.baseUrl}/leave/application-types`);
   }
 
   getLeaveBalances(empNo?: string, year?: number): Observable<LeaveBalance[]> {

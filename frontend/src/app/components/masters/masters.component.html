@@ -7,8 +7,7 @@
     [class.page-artwork--locations]="activeTab() === 'locations'"
     [class.page-artwork--mappings]="activeTab() === 'dept-locations'"
     [class.page-artwork--shifts]="activeTab() === 'shifts'"
-    [class.page-artwork--parameters]="activeTab() === 'parameters' || activeTab() === 'parameter-types'"
-    [class.page-artwork--pins]="activeTab() === 'pins'">
+    [class.page-artwork--parameters]="activeTab() === 'parameters' || activeTab() === 'parameter-types'">
     <div>
       <h1 class="page-title">
         @switch (activeTab()) {
@@ -20,7 +19,6 @@
           @case ('shifts') { {{ &quot;Master Setup — Shifts&quot; | tr }} }
           @case ('parameters') { {{ &quot;Master Setup — Parameters&quot; | tr }} }
           @case ('parameter-types') { {{ 'Master Setup — Parameter Types' | tr }} }
-          @case ('pins') { {{ &quot;Master Setup — GPS Pins&quot; | tr }} }
         }
       </h1>
     </div>
@@ -688,72 +686,6 @@
       </div>
     }
 
-    <!-- 7. GPS PINS TAB -->
-    @if (activeTab() === 'pins') {
-      <div class="card-header">
-        <div class="search-box">
-          <i class="pi pi-search search-icon"></i>
-          <input
-            type="text"
-            [placeholder]="&quot;Search GPS pins...&quot; | tr"
-            [ngModel]="filterSearch()"
-            (ngModelChange)="filterSearch.set($event)"
-          />
-        </div>
-        <div class="total-counter">
-          {{ &quot;Total:&quot; | tr }} {{ filteredPins().length }} {{ &quot;Office Geo-Fence Pins&quot; | tr }}
-        </div>
-      </div>
-
-      <div class="table-container">
-        <table class="table">
-          <thead>
-            <tr>
-              <th style="width: 60px;">{{ &quot;Sr.No&quot; | tr }}</th>
-              <th style="width: 90px;">{{ &quot;Pin ID&quot; | tr }}</th>
-              <th>{{ &quot;Department&quot; | tr }}</th>
-              <th>{{ &quot;Location&quot; | tr }}</th>
-              <th style="width: 90px;">{{ &quot;Gate&quot; | tr }}</th>
-              <th>{{ &quot;Latitude&quot; | tr }}</th>
-              <th>{{ &quot;Longitude&quot; | tr }}</th>
-              <th>{{ &quot;Radius (meter)&quot; | tr }}</th>
-              <th style="width: 90px;">{{ &quot;Status&quot; | tr }}</th>
-              <th style="width: 110px;">{{ &quot;Actions&quot; | tr }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (pin of filteredPins(); track pin.id || pin.pinId; let idx = $index) {
-              <tr>
-                <td>{{ idx + 1 }}</td>
-                <td><code>#{{ pin.id || pin.pinId }}</code></td>
-                <td class="font-medium text-main">{{ pin.deptName || 'Dept ' + (pin.deptNo || pin.deptCode) }}</td>
-                <td>{{ pin.locName || 'Loc ' + (pin.location || pin.locCode) }}</td>
-                <td>{{ &quot;Gate&quot; | tr }} {{ pin.gate || 1 }}</td>
-                <td><code>{{ pin.latitude }}</code></td>
-                <td><code>{{ pin.longitude }}</code></td>
-                <td><span class="badge badge-info">{{ pin.radius || pin.radiusMeters || 500 }} {{ &quot;m&quot; | tr }}</span></td>
-                <td>
-                  <span class="badge" [ngClass]="pin.status === 'A' ? 'badge-success' : 'badge-danger'">
-                    {{ (pin.status === 'A' ? 'Active' : 'Inactive') | tr }}
-                  </span>
-                </td>
-                <td>
-                  <div class="action-buttons">
-                    <button class="btn-icon btn-edit" [title]="&quot;Edit GPS Pin&quot; | tr" (click)="openEditModal(pin)">
-                      <i class="pi pi-pen-to-square" aria-hidden="true"></i>
-                    </button>
-                    <button class="btn-icon btn-delete" [title]="&quot;Delete GPS Pin&quot; | tr" (click)="deleteItem('pins', pin)">
-                      <i class="pi pi-trash"></i>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    }
-
   </div>
 
   <!-- Dynamic Modal for Adding / Editing Masters -->
@@ -1121,6 +1053,12 @@
               <label for="parameter-description">{{ &quot;Parameter Description (Long Desc) *&quot; | tr }}</label>
               <input id="parameter-description" type="text" [(ngModel)]="newParam.lngDesc" [placeholder]="&quot;e.g. Senior Representative&quot; | tr" required />
             </div>
+            @if (newParam.recdId === 'LVTY') {
+              <div class="form-group">
+                <label for="leave-type-arabic-name">{{ 'Arabic Leave Type Name' | tr }}</label>
+                <input id="leave-type-arabic-name" type="text" dir="rtl" maxlength="40" [(ngModel)]="newParam.paraDescAr" />
+              </div>
+            }
             <div class="form-row">
               <div class="form-group">
                 <label>{{ &quot;Short Description&quot; | tr }}</label>
@@ -1136,8 +1074,9 @@
             </div>
             <div class="form-row">
               <div class="form-group">
-                <label>{{ &quot;String 1 (Optional)&quot; | tr }}</label>
-                <input type="text" [(ngModel)]="newParam.string1" [placeholder]="&quot;Additional text 1&quot; | tr" />
+                <label for="parameter-string-one">{{ (newParam.recdId === 'LVTY' ? 'Leave Policy Code *' : 'String 1 (Optional)') | tr }}</label>
+                <input id="parameter-string-one" type="text" [(ngModel)]="newParam.string1"
+                  [required]="newParam.recdId === 'LVTY'" [placeholder]="newParam.recdId === 'LVTY' ? 'ANNUAL' : ('Additional text 1' | tr)" />
               </div>
               <div class="form-group">
                 <label>{{ &quot;String 2 (Optional)&quot; | tr }}</label>
@@ -1172,48 +1111,6 @@
               <div class="form-group">
                 <label>{{ &quot;Shift 2 End / Time 4 (HH:mm)&quot; | tr }}</label>
                 <input type="time" [(ngModel)]="newParam.date4Str" />
-              </div>
-            </div>
-          }
-
-          <!-- GPS PINS FORM -->
-          @if (activeTab() === 'pins') {
-            <div class="form-row">
-              <div class="form-group">
-                <label>{{ &quot;Department *&quot; | tr }}</label>
-                <select [(ngModel)]="newPin.deptNo">
-                  @for (d of departments(); track d.deptCode) {
-                    <option [ngValue]="d.deptCode">{{ d.deptName }}</option>
-                  }
-                </select>
-              </div>
-              <div class="form-group">
-                <label>{{ &quot;Location *&quot; | tr }}</label>
-                <select [(ngModel)]="newPin.location">
-                  @for (l of locations(); track l.locCode) {
-                    <option [ngValue]="l.locCode">{{ l.locName || l.locDesc }}</option>
-                  }
-                </select>
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label>{{ &quot;Gate Number *&quot; | tr }}</label>
-                <input type="number" [(ngModel)]="newPin.gate" placeholder="1" required />
-              </div>
-              <div class="form-group">
-                <label>{{ &quot;Radius (meter) *&quot; | tr }}</label>
-                <input type="text" [(ngModel)]="newPin.radius" placeholder="500" required />
-              </div>
-            </div>
-            <div class="form-row">
-              <div class="form-group">
-                <label>{{ &quot;Latitude *&quot; | tr }}</label>
-                <input type="text" [(ngModel)]="newPin.latitude" [placeholder]="&quot;e.g. 29.386153&quot; | tr" required />
-              </div>
-              <div class="form-group">
-                <label>{{ &quot;Longitude *&quot; | tr }}</label>
-                <input type="text" [(ngModel)]="newPin.longitude" [placeholder]="&quot;e.g. 47.983688&quot; | tr" required />
               </div>
             </div>
           }

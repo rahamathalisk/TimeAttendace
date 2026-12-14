@@ -58,8 +58,8 @@
               <div class="form-group">
                 <label>{{ &quot;Leave Type *&quot; | tr }}</label>
                 <select [(ngModel)]="selectedLeaveTypeId" name="leaveTypeId">
-                  @for (t of leaveTypes(); track t.leaveTypeId) {
-                    <option [ngValue]="t.leaveTypeId">{{ (t.leaveName) | tr }} ({{ t.leaveCode }})</option>
+                  @for (t of applicationLeaveTypes(); track t.leaveTypeId) {
+                    <option [ngValue]="t.leaveTypeId">{{ language.language() === 'ar' && t.leaveNameAr ? t.leaveNameAr : (t.leaveName | tr) }} ({{ t.leaveCode }})</option>
                   }
                 </select>
               </div>
@@ -89,7 +89,7 @@
             </div>
 
             <small class="text-muted">{{ &quot;Fridays and registered holidays are excluded from the leave balance deduction.&quot; | tr }}</small>
-            <button type="submit" class="btn btn-primary submit-btn" [disabled]="!leaveTypes().length || !holidayDates()">
+            <button type="submit" class="btn btn-primary submit-btn" [disabled]="!applicationLeaveTypes().length || !holidayDates()">
               <i class="pi pi-send"></i>
               <span>{{ &quot;Submit Application (&quot; | tr }}{{ calculateDays() }} {{ &quot;Days)&quot; | tr }}</span>
             </button>

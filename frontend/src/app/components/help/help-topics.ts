@@ -196,7 +196,7 @@ export const HELP_SECTIONS: HelpSection[] = [
         'Select Add Entry or Edit Location on an existing row.',
         'Enter the location name, latitude, longitude, radius in meters and status. Save the record.',
         'Verify the list. Use Delete Location on the intended row if it should be removed.'
-      ]),
+      ], 'The radius is stored as location configuration. Attendance reports show the location saved with the punch or use the Location Master name if needed.'),
       master('Department Locations', 'dept-locations', [
         'Select Add Entry or Edit Mapping. Choose the department and location to link.',
         'Set the status, save and verify the relationship.',
@@ -212,11 +212,6 @@ export const HELP_SECTIONS: HelpSection[] = [
         'Review the short description, status and applicable string, number or time fields for that parameter.',
         'Save and verify the row. Use Delete Parameter on the intended row if it should be removed.'
       ]),
-      master('GPS Pins', 'pins', [
-        'Select Add Entry or Edit GPS Pin. Choose the department and location.',
-        'Enter the gate number, latitude, longitude and allowed radius in meters. Save and verify the pin.',
-        'Use Delete GPS Pin on the intended row if it should be removed.'
-      ]),
       {
         title: 'Holiday Master', menu: 'Master Setup → Holiday Master', route: '/holiday-master', access: 'admin',
         steps: [
@@ -225,6 +220,15 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Verify the date in the attendance report and the leave calculation.'
         ],
         note: 'Registered holidays appear in attendance reporting and are excluded from leave deductions.'
+      },
+      {
+        title: 'Audit Logs', menu: 'Master Setup → Audit Logs', route: '/audit-logs', access: 'admin',
+        steps: [
+          'Enter an employee number to look up their changes. Optionally set the date range, change type or action and select Apply filters.',
+          'Check the Changed by and Date and time columns. Select View to see the stored values before and after the change and any captured reason.',
+          'Use Previous and Next to browse results, or Clear to reset the filters.'
+        ],
+        note: 'Dates and times use Kuwait time. Leave the employee filter blank to include changes to records such as holidays and locations.'
       }
     ]
   },
@@ -254,15 +258,6 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Select Assign Role and choose the employee, or select the edit role action on an existing row.',
           'Choose User, Manager or Admin. Save the role and verify it in the list.'
         ]
-      },
-      {
-        title: 'Audit Logs', menu: 'User Management → Audit Logs', route: '/audit-logs', access: 'admin',
-        steps: [
-          'Enter an employee number to look up their changes. Optionally set the date range, change type or action and select Apply filters.',
-          'Check the Changed by and Date and time columns. Select View to see the stored values before and after the change and any captured reason.',
-          'Use Previous and Next to browse results, or Clear to reset the filters.'
-        ],
-        note: 'Dates and times use Kuwait time. Leave the employee filter blank to include changes to records such as holidays and locations.'
       }
     ]
   }

@@ -59,6 +59,11 @@ public class LeaveController {
         return leaveService.getActiveLeaveTypes();
     }
 
+    @GetMapping("/application-types")
+    public List<LeaveService.ApplicationLeaveType> getApplicationLeaveTypes() {
+        return leaveService.getApplicationLeaveTypes();
+    }
+
     // Get Employee Leave Balances
     @GetMapping("/balances")
     public List<TALeaveBalance> getBalancesQuery(

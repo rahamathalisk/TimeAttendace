@@ -47,6 +47,9 @@ public class MasterService {
     private TAParameterRepository parameterRepository;
 
     @Autowired
+    private TALeaveTypeRepository leaveTypeRepository;
+
+    @Autowired
     private TAEmployeeRepository employeeRepository;
 
     @Autowired
@@ -340,6 +343,13 @@ public class MasterService {
         }
         if (param.getStatus() == null || param.getStatus().isBlank()) {
             param.setStatus("A");
+        }
+        if (LeaveService.LEAVE_PARAMETER_TYPE.equals(recdId) && !TYPE_HEADER_CODE.equals(parmCd)) {
+            String leaveCode = param.getString1() == null ? "" : param.getString1().strip().toUpperCase(Locale.ROOT);
+            if (leaveCode.isEmpty() || !leaveTypeRepository.existsByCntryCdAndLeaveCodeIgnoreCase(1, leaveCode)) {
+                throw new IllegalArgumentException("Select an existing leave policy code.");
+            }
+            param.setString1(leaveCode);
         }
 
         return writeParameter(param, new TAParameterId(1, recdId, parmCd), false);

@@ -12,6 +12,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { DialogService } from '../../core/services/dialog.service';
 import {
   LeaveType,
+  ApplicationLeaveType,
   LeaveBalance,
   LeaveBalanceRequest,
   LeaveAccrualLog,
@@ -47,6 +48,7 @@ export class LeaveComponent implements OnInit {
   private readonly errorMsg = createErrorToast();
 
   leaveTypes = signal<LeaveType[]>([]);
+  applicationLeaveTypes = signal<ApplicationLeaveType[]>([]);
   annualLeaveType = computed(() => this.leaveTypes()
     .filter(type => type.leaveCode.toUpperCase() === 'ANNUAL')
     .sort((first, second) => first.leaveTypeId - second.leaveTypeId)[0]);
@@ -130,6 +132,8 @@ export class LeaveComponent implements OnInit {
         this.setTab('approve');
       } else if (tabParam === 'apply') {
         this.setTab('apply');
+      } else if (this.activeTab() === 'apply') {
+        this.loadApplicationLeaveTypes();
       }
 
       if (actionParam && this.authService.isAdmin()) {
@@ -179,6 +183,7 @@ export class LeaveComponent implements OnInit {
         });
       }
     } else if (tab === 'apply') {
+      this.loadApplicationLeaveTypes();
       this.loadHolidayDates();
       this.loadBalances();
     }
@@ -191,9 +196,6 @@ export class LeaveComponent implements OnInit {
       next: (types) => {
         this.leaveTypes.set(types);
         this.accrualRateDraft = this.annualLeaveType()?.monthlyAccrualDays ?? null;
-        if (types.length > 0 && !this.selectedLeaveTypeId) {
-          this.selectedLeaveTypeId = types[0].leaveTypeId;
-        }
         this.leaveTypeCatalogLoaded.set(true);
         this.showMissingLeaveTypes();
       },
@@ -219,10 +221,28 @@ export class LeaveComponent implements OnInit {
   }
 
   private showMissingLeaveTypes(): void {
-    if (this.leaveTypeCatalogLoaded() && !this.leaveTypes().length &&
-        (this.activeTab() === 'apply' || this.activeTab() === 'balance')) {
+    if (this.leaveTypeCatalogLoaded() && !this.leaveTypes().length && this.activeTab() === 'balance') {
       this.errorMsg.show('No active leave types are configured for this database.');
     }
+  }
+
+  private loadApplicationLeaveTypes(): void {
+    this.apiService.getApplicationLeaveTypes().subscribe({
+      next: types => {
+        this.applicationLeaveTypes.set(types);
+        if (!types.some(type => type.leaveTypeId === this.selectedLeaveTypeId)) {
+          this.selectedLeaveTypeId = types[0]?.leaveTypeId ?? null;
+        }
+        if (!types.length && this.activeTab() === 'apply') {
+          this.errorMsg.show('No active leave types are configured for this database.');
+        }
+      },
+      error: () => {
+        this.applicationLeaveTypes.set([]);
+        this.selectedLeaveTypeId = null;
+        this.errorMsg.show('Could not load leave types.');
+      }
+    });
   }
 
   loadBalances(): void {

@@ -12,6 +12,7 @@ import java.util.Optional;
 @Repository
 public interface TALeaveTypeRepository extends JpaRepository<TALeaveType, Integer> {
     List<TALeaveType> findByStatus(String status);
+    boolean existsByCntryCdAndLeaveCodeIgnoreCase(Integer cntryCd, String leaveCode);
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<TALeaveType> findFirstByLeaveCodeIgnoreCaseAndStatusOrderByLeaveTypeIdAsc(String leaveCode, String status);
 }

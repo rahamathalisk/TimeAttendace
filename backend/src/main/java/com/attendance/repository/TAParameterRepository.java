@@ -14,6 +14,9 @@ public interface TAParameterRepository extends JpaRepository<TAParameter, TAPara
 
     boolean existsByIdCntryCdAndIdRecdId(Integer cntryCd, String recdId);
 
+    List<TAParameter> findByIdCntryCdAndIdRecdIdAndStatusOrderByIdParmCd(
+            Integer cntryCd, String recdId, String status);
+
     @Query("SELECT p FROM TAParameter p WHERE p.id.recdId = :recdId AND p.id.parmCd <> '999' AND p.status = 'A' ORDER BY p.id.parmCd ASC")
     List<TAParameter> findActiveParametersByRecdId(@Param("recdId") String recdId);
 

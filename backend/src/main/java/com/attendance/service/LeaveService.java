@@ -38,9 +38,16 @@ public class LeaveService {
     public static final BigDecimal KUWAIT_MAX_ACCUMULATION_DAYS = new BigDecimal("90.00");
     private static final Pattern ACCRUAL_MONTH = Pattern.compile("(?!0000)[0-9]{4}-(0[1-9]|1[0-2])");
     private static final ZoneId KUWAIT = ZoneId.of("Asia/Kuwait");
+    static final String LEAVE_PARAMETER_TYPE = "LVTY";
+    private static final Set<String> APPROVAL_MANAGED_LEAVE_CODES = Set.of(
+            "SICK", "MATERNITY", "STUDY", "HAJJ", "BEREAVE", "WIDOW_M", "WIDOW_NM", "LABOUR_EVT",
+            "MAT_EXT", "DIS_PREG", "DIS_CARE", "HOL_COMP");
 
     @Autowired
     private TALeaveTypeRepository leaveTypeRepository;
+
+    @Autowired
+    private TAParameterRepository parameterRepository;
 
     @Autowired
     private TALeaveBalanceRepository leaveBalanceRepository;
@@ -339,6 +346,40 @@ public class LeaveService {
         return leaveTypeRepository.findByStatus("A");
     }
 
+    public record ApplicationLeaveType(Integer leaveTypeId, String leaveCode, String leaveName, String leaveNameAr) {}
+
+    @Transactional(readOnly = true)
+    public List<ApplicationLeaveType> getApplicationLeaveTypes() {
+        List<TALeaveType> activeTypes = getActiveLeaveTypes();
+        if (!parameterRepository.existsById(new TAParameterId(1, LEAVE_PARAMETER_TYPE, "999"))) {
+            return activeTypes.stream().map(type -> applicationType(type, null)).toList();
+        }
+        Map<String, TALeaveType> typesByCode = new HashMap<>();
+        activeTypes.stream().filter(type -> Integer.valueOf(1).equals(type.getCntryCd()))
+                .sorted(Comparator.comparing(TALeaveType::getLeaveTypeId))
+                .forEach(type -> typesByCode.putIfAbsent(normalizedCode(type.getLeaveCode()), type));
+        List<ApplicationLeaveType> options = new ArrayList<>();
+        for (TAParameter parameter : parameterRepository.findByIdCntryCdAndIdRecdIdAndStatusOrderByIdParmCd(
+                1, LEAVE_PARAMETER_TYPE, "A")) {
+            if ("999".equals(parameter.getParmCd())) continue;
+            TALeaveType type = typesByCode.remove(normalizedCode(parameter.getString1()));
+            if (type != null) options.add(applicationType(type, parameter));
+        }
+        return options;
+    }
+
+    private static ApplicationLeaveType applicationType(TALeaveType type, TAParameter parameter) {
+        String name = parameter == null ? null : parameter.getLngDesc();
+        String arabicName = parameter == null ? null : parameter.getLngDesc1();
+        return new ApplicationLeaveType(type.getLeaveTypeId(), type.getLeaveCode(),
+                name == null || name.isBlank() ? type.getLeaveName() : name,
+                arabicName == null || arabicName.isBlank() ? type.getLeaveNameAr() : arabicName);
+    }
+
+    private static String normalizedCode(String code) {
+        return code == null ? "" : code.strip().toUpperCase(Locale.ROOT);
+    }
+
     // Get Employee Leave Balances for Year
     public List<TALeaveBalance> getEmployeeBalances(String empNo, Integer year) {
         if (year == null) {
@@ -402,7 +443,7 @@ public class LeaveService {
 
         TALeaveType leaveType = leaveTypeRepository.findById(req.getLeaveTypeId())
                 .orElseThrow(() -> new RuntimeException("Invalid Leave Type ID: " + req.getLeaveTypeId()));
-        if (!"A".equalsIgnoreCase(leaveType.getStatus())) {
+        if (getApplicationLeaveTypes().stream().noneMatch(type -> type.leaveTypeId().equals(req.getLeaveTypeId()))) {
             throw new IllegalArgumentException("Select an active leave type.");
         }
         if (halfDay && "N".equalsIgnoreCase(leaveType.getAllowHalfDay())) {
@@ -427,7 +468,8 @@ public class LeaveService {
         TALeaveBalance balance = getOrCreateEmployeeBalance(emp, leaveType, leaveYear, username);
 
         // Validate remaining balance for paid leave, or maxDaysPerYear limit for unpaid leave
-        if ("Y".equalsIgnoreCase(leaveType.getIsPaid())) {
+        boolean managedByApproval = APPROVAL_MANAGED_LEAVE_CODES.contains(normalizedCode(leaveType.getLeaveCode()));
+        if ("Y".equalsIgnoreCase(leaveType.getIsPaid()) && !managedByApproval) {
             if (balance.getBalanceDays().compareTo(totalDays) < 0) {
                 throw new RuntimeException("Insufficient leave balance. Remaining: " + balance.getBalanceDays() + ", Requested: " + totalDays);
             }

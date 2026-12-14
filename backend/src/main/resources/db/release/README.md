@@ -71,6 +71,14 @@ Apply [12-punch-correction-requests.sql](12-punch-correction-requests.sql) befor
 
 Employees request a missing IN or OUT for their own employee record. Managers review requests in their current department, and administrators can review across departments. Reviewers cannot approve or reject their own requests. Approval posts an adjustment in the same transaction as the approval decision. Audit Logs records submission, approval and rejection. Detail and Shortage reports mark approved corrections while the associated adjustment is active.
 
+### Kuwait private-sector leave catalog
+
+Apply [13-kuwait-leave-parameter-catalog.sql](13-kuwait-leave-parameter-catalog.sql) after migration 10 using a UTF-8 MySQL connection. It adds missing leave policies and **Master Setup → Parameter Types → Leave Type (LVTY)** entries. Existing policy IDs, parameter rows, applications, balances, and accrual rates stay in place.
+
+In **Master Setup → Parameters**, select **Leave Type (LVTY)**. The description and Arabic name appear in Apply Leave when the master entry and linked policy are active. **Leave Policy Code** links the entry to its existing policy in `ta_leave_type`. Deactivating a parameter removes it from new applications while retaining its reference on past requests. Annual Leave still uses the existing balance and accrual rules.
+
+The catalog covers the day-based categories in the [Kuwait private-sector labour law](https://www.manpower.gov.kw/docs/LaborLaw/Labor_Law_Eng.pdf), with additional maternity categories from the [Child Rights Law](https://www.nspc.org.kw/uploads/2024-Sep-30--03--39--07pm-7TA1E-Law%20No.%20%7B21%20%202015%29%20on%20the%20Protection%20of%20Children%27s%20Rights.pdf#page=48) and the [disability law](https://www.pada.gov.kw/en/authority-law/law-enforcement-article-no-7). HR reviews eligibility, supporting documents, case-specific limits and pay bands during approval. The new policies have no automatic accrual, and the existing attendance day-count rules still apply. Public holidays are managed in Holiday Master. The substitute day option is for approved time off earned by working on a public holiday.
+
 ## Verify and roll back
 
 - Confirm the leave tables, both seeded leave codes, and the preserved legacy routine definitions. Compare row counts and checksums for pre-existing columns against the backup before enabling writes. Use a fixture account on staging to exercise leave approval, resumption, accrual, and cancellation.
