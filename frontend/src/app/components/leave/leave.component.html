@@ -757,7 +757,6 @@
         </div>
         <div class="modal-body">
           <dl class="leave-field-grid">
-            <div><dt>{{ 'Leave Extension No.' | tr }}</dt><dd>{{ request.details.extensionDocumentNo ?? '—' }}</dd></div>
             <div><dt>{{ 'Travelling Abroad' | tr }}</dt><dd>{{ (request.details.travellingAbroad ? 'Yes' : 'No') | tr }}</dd></div>
             <div><dt>{{ 'Leave Address' | tr }}</dt><dd>{{ request.details.address || '—' }}</dd></div>
             <div><dt>{{ 'Email' | tr }}</dt><dd>{{ request.details.email || '—' }}</dd></div>
