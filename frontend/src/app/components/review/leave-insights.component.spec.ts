@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
+import { ErrorToastService } from '../../core/services/error-toast.service';
 import { DialogService } from '../../core/services/dialog.service';
 import { AccrualMonitorComponent } from './accrual-monitor.component';
 import { csvCell, LeaveStatementComponent } from './leave-statement.component';
@@ -15,6 +16,58 @@ describe('Leave statements and monitoring', () => {
     expect(csvCell('a,"b"')).toBe('"a,""b"""');
     expect(csvCell(-2.5)).toBe('-2.5');
     expect(csvCell(null)).toBe('""');
+  });
+
+  function adminStatement(empNo: string) {
+    const employees = new Subject<{ empNo: string; empName: string }[]>();
+    const api = {
+      getEmployees: () => employees.asObservable(),
+      leaveStatement: vi.fn((year: number, number: string) => of({number, name: 'Employee', year, accounts: []}))
+    };
+    const auth = {isFullAdmin: () => true, currentUser: () => ({empNo})};
+    TestBed.configureTestingModule({providers: [provideRouter([]), {provide: ApiService, useValue: api},
+      {provide: AuthService, useValue: auth}]});
+    const fixture = TestBed.createComponent(LeaveStatementComponent);
+    fixture.componentInstance.year = 2026;
+    fixture.detectChanges();
+    return {employees, fixture, api, toast: TestBed.inject(ErrorToastService).toast};
+  }
+
+  it('waits for a selection when the admin login has no employee record', async () => {
+    const {employees, fixture, api, toast} = adminStatement('999');
+    expect(api.leaveStatement).not.toHaveBeenCalled();
+    employees.next([{empNo:'108', empName:'Employee'}]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    const select = root.querySelector('select')!;
+    expect(select.selectedIndex).toBe(0);
+    expect(select.disabled).toBe(false);
+    expect(root.querySelector('button[type=submit]')?.hasAttribute('disabled')).toBe(true);
+    expect(api.leaveStatement).not.toHaveBeenCalled();
+    expect(toast()).toBeNull();
+    select.value = '108';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(api.leaveStatement).toHaveBeenCalledExactlyOnceWith(2026,'108');
+    expect(fixture.componentInstance.data()?.number).toBe('108');
+    expect(toast()).toBeNull();
+  });
+
+  it('loads a linked admin’s own statement only after the directory confirms the employee', () => {
+    const {employees, fixture, api} = adminStatement('108');
+    expect(api.leaveStatement).not.toHaveBeenCalled();
+    employees.next([{empNo:'100', empName:'Other'}, {empNo:'108', empName:'Administrator'}]);
+    expect(api.leaveStatement).toHaveBeenCalledExactlyOnceWith(2026,'108');
+    expect(fixture.componentInstance.busy()).toBe(false);
+  });
+
+  it('shows the directory error without requesting a statement if the employee list fails', () => {
+    const {employees, fixture, api, toast} = adminStatement('108');
+    employees.error(new Error('Unavailable'));
+    expect(api.leaveStatement).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.busy()).toBe(false);
+    expect(toast()?.message).toBe('Could not load employee details.');
   });
 
   it('loads only the signed-in employee and clears results on a year change', async () => {

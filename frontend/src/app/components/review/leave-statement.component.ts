@@ -33,16 +33,33 @@ export class LeaveStatementComponent implements OnInit {
   readonly code = signal('');
   readonly account = computed(() => this.data()?.accounts.find(account => account.code === this.code()));
   private readonly error = createErrorToast();
-  number = this.auth.currentUser()?.empNo ?? '';
+  number = '';
   year = Number(new Intl.DateTimeFormat('en', {timeZone: 'Asia/Kuwait', year: 'numeric'}).format(new Date()));
 
   ngOnInit(): void {
-    if (this.auth.isFullAdmin()) {
-      this.api.getEmployees().pipe(takeUntilDestroyed(this.destroy)).subscribe({
-        next: rows => this.employees.set(rows), error: () => this.error.show('Could not load employee details.')
-      });
+    const ownNumber = this.auth.currentUser()?.empNo?.trim() ?? '';
+    if (!this.auth.isFullAdmin()) {
+      this.number = ownNumber;
+      if (this.number) this.load();
+      return;
     }
-    if (this.number) this.load();
+
+    // An administrator's login can exist without a matching Employee Master record.
+    this.busy.set(true);
+    this.api.getEmployees().pipe(takeUntilDestroyed(this.destroy)).subscribe({
+      next: rows => {
+        this.employees.set(rows);
+        this.busy.set(false);
+        if (ownNumber && rows.some(employee => employee.empNo === ownNumber)) {
+          this.number = ownNumber;
+          this.load();
+        }
+      },
+      error: () => {
+        this.busy.set(false);
+        this.error.show('Could not load employee details.');
+      }
+    });
   }
 
   load(): void {
