@@ -30,7 +30,7 @@
         <button
           type="button"
           class="top-nav-link"
-          [class.active]="isRouteActive(['/masters', '/leave-workflow', '/holiday-master', '/audit-logs'])"
+          [class.active]="isRouteActive(['/masters', '/leave-workflow', '/holiday-master', '/bulk-setup', '/audit-logs'])"
           [attr.aria-expanded]="openDropdown() === 'masters'"
           (click)="toggleDropdown('masters')"
         >
@@ -81,6 +81,9 @@
               <i class="pi pi-tags" aria-hidden="true"></i>
               <span>{{ 'Parameter Types' | tr }}</span>
             </button>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/bulk-setup')">
+              <i class="pi pi-file-import" aria-hidden="true"></i><span>{{ 'Bulk Setup' | tr }}</span>
+            </button>
             <button type="button" class="dropdown-option" (click)="navigateTo('/audit-logs')">
               <i class="pi pi-history" aria-hidden="true"></i>
               <span>{{ &quot;Audit Logs&quot; | tr }}</span>
@@ -123,7 +126,7 @@
       <button
         type="button"
         class="top-nav-link"
-        [class.active]="isRouteActive(['/attendance', '/attendance-outages', '/attendance-exceptions', '/punch-corrections', '/reports'])"
+        [class.active]="isRouteActive(['/attendance', '/attendance-outages', '/month-signoff', '/attendance-exceptions', '/punch-corrections', '/reports'])"
         [attr.aria-expanded]="openDropdown() === 'attendance'"
         (click)="toggleDropdown('attendance')"
       >
@@ -138,6 +141,11 @@
             <i class="pi pi-file-pdf" aria-hidden="true"></i>
             <span>{{ &quot;Reports &amp; Attendance Enquiry&quot; | tr }}</span>
           </button>
+          @if (authService.isFullAdmin()) {
+            <button type="button" class="dropdown-option" (click)="navigateTo('/month-signoff')">
+            <i class="pi pi-verified" aria-hidden="true"></i><span>{{ 'Monthly Attendance Sign-off' | tr }}</span>
+          </button>
+          }
           <button type="button" class="dropdown-option" (click)="navigateTo('/attendance-exceptions')">
             <i class="pi pi-exclamation-circle" aria-hidden="true"></i>
             <span>{{ 'Attendance Exceptions' | tr }}</span>
@@ -176,7 +184,7 @@
       <button
         type="button"
         class="top-nav-link"
-        [class.active]="isRouteActive(['/leave', '/year-end-leave', '/leave-statement', '/team-calendar', '/accrual-monitor'])"
+        [class.active]="isRouteActive(['/leave', '/year-end-leave', '/leave-statement', '/team-calendar', '/approval-cover', '/accrual-monitor'])"
         [attr.aria-expanded]="openDropdown() === 'leave'"
         (click)="toggleDropdown('leave')"
       >
@@ -211,6 +219,9 @@
           </button>
           @if (authService.isFullAdmin()) {
             <div class="dropdown-sep"></div>
+            <button type="button" class="dropdown-option" (click)="navigateTo('/approval-cover')">
+              <i class="pi pi-bell" aria-hidden="true"></i><span>{{ 'Approval Reminders & Delegation' | tr }}</span>
+            </button>
             <button type="button" class="dropdown-option" (click)="navigateTo('/accrual-monitor')">
               <i class="pi pi-chart-line" aria-hidden="true"></i><span>{{ 'Accrual Monitoring' | tr }}</span>
             </button>

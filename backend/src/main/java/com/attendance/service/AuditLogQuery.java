@@ -20,6 +20,7 @@ public class AuditLogQuery {
     private static final ZoneId KUWAIT = ZoneId.of("Asia/Kuwait");
     private static final String EMPLOYEE_NUMBER = """
             CASE
+                WHEN a.record_type='APPROVAL_COVER' THEN a.after_values->>'$.number'
                 WHEN a.record_type IN ('EMPLOYEE', 'LEAVE_WORKFLOW', 'MOBILE_REGISTRATION') THEN a.record_key
                 WHEN a.record_type IN ('SHIFT', 'LEAVE_BALANCE', 'ATTENDANCE_ADJUSTMENT')
                     THEN COALESCE(a.after_values->>'$.EMPNO', a.before_values->>'$.EMPNO')

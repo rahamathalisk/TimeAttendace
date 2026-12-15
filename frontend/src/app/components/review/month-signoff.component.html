@@ -1,0 +1,72 @@
+<div class="page-header page-artwork page-artwork--reports"><h1 class="page-title">{{ 'Monthly Attendance Sign-off' | tr }}</h1></div>
+<section class="card">
+  <div class="review-bar">
+    <div class="review-filters">
+      <label>{{ 'Month' | tr }}<input name="month" type="month" [max]="current" [(ngModel)]="month" (ngModelChange)="load()" [disabled]="busy()" /></label>
+      <button type="button" class="btn btn-secondary" (click)="load()" [disabled]="busy() || !month">{{ 'Refresh' | tr }}</button>
+    </div>
+    @if (data(); as view) {
+      <span class="issue" [class.ok]="signed() && !view.changed">{{ (view.changed?'Changed since sign-off':signed()?'Signed':view.signature?'Reopened':view.complete?'Awaiting review':'In progress') | tr }}</span>
+      @if (signed()) {
+        <button type="button" class="btn btn-primary" [disabled]="busy() || view.changed" (click)="export()">
+          <i class="pi pi-file-excel"></i>{{ 'Download signed Excel' | tr }}</button>
+      }
+    }
+  </div>
+  @if (data(); as view) {
+    <div class="figures">
+      <div>{{ 'Employees' | tr }}<strong>{{ view.employees }}</strong></div>
+      <div>{{ 'Attended' | tr }}<strong><bdi>{{ hours(view.totals.attended) }}</bdi></strong></div>
+      <div>{{ 'Shortage' | tr }}<strong><bdi>{{ hours(view.totals.shortage) }}</bdi></strong></div>
+      <div>{{ 'Exception rows' | tr }}<strong>{{ view.exceptions.length }}</strong></div>
+      <div>{{ 'Pending corrections' | tr }}<strong>{{ view.pending }}</strong></div>
+    </div>
+    @if (view.signature; as sig) {
+      <div class="review-tags"><strong><bdi>{{ sig.reference }}</bdi></strong> · {{ sig.reviewer }} · {{ sig.at | ddmmyyyy }} · {{ sig.reason }}</div>
+    }
+    @if (view.changed) {
+      <p class="review-note warning">{{ 'Attendance has changed. Reopen and review before exporting again.' | tr }}</p>
+    } @else if (!view.complete || view.pending) {
+      <p class="review-note warning">{{ 'Sign-off requires a completed month with no pending punch corrections.' | tr }}</p>
+    }
+    <div class="review-bar">
+      <strong>{{ 'Attendance Exceptions' | tr }} ({{ visible().length }})</strong>
+      <div class="review-filters">
+        <label>{{ 'Employee' | tr }}<input type="search" [(ngModel)]="search" [placeholder]="'Name or employee no.' | tr" /></label>
+        <label>{{ 'Exception' | tr }}<select [(ngModel)]="issue"><option value="">{{ 'All' | tr }}</option>
+          @for (key of issues(); track key) { <option [value]="key">{{ key | tr }}</option> }
+        </select></label>
+      </div>
+    </div>
+    <div class="scroll-area"><table>
+      <thead><tr><th>{{ 'Employee' | tr }}</th><th>{{ 'Date' | tr }}</th><th>{{ 'Exception' | tr }}</th><th>{{ 'Shortage' | tr }}</th><th>{{ 'Review' | tr }}</th></tr></thead>
+      <tbody>
+        @for (r of visible().slice(0,limit()); track $index) {
+          <tr><td>{{ r.name }} <bdi>#{{ r.number }}</bdi></td><td>{{ r.date | ddmmyyyy }}</td>
+            <td>@for (key of r.issues; track key) { <span class="issue">{{ key | tr }}</span> }</td>
+            <td><bdi>{{ r.shortage===null?'—':hours(r.shortage) }}</bdi></td>
+            <td><div class="review-actions">
+              <a routerLink="/reports" [queryParams]="{empNo:r.number,day:r.date}">{{ 'View day' | tr }}</a>
+              @for (id of r.requests; track id) { <a routerLink="/punch-corrections" [queryParams]="{request:id}">{{ 'Review request' | tr }} #{{ id }}</a> }
+            </div></td>
+          </tr>
+        } @empty { <tr><td colspan="5" class="message">{{ 'No matching exceptions.' | tr }}</td></tr> }
+      </tbody>
+    </table>
+      @if (visible().length > limit()) {
+        <div class="review-tags"><button type="button" (click)="limit.set(limit()+50)">{{ 'Show more' | tr }} · {{ limit() }} / {{ visible().length }}</button></div>
+      }
+    </div>
+    @if (signed() || (view.complete && view.employees && !view.pending)) {
+      <div class="panel">
+        @if (!signed()) {
+          <label class="check"><input type="checkbox" [(ngModel)]="reviewed" />{{ 'I reviewed the entire month and all exceptions.' | tr }}</label>
+        }
+        <label class="grow">{{ 'Reason' | tr }} *<input type="text" maxlength="500" [(ngModel)]="reason" required /></label>
+        <button type="button" class="btn btn-primary" (click)="decide()" [disabled]="busy() || !reason.trim() || (!signed() && !reviewed)">
+          {{ (signed()?'Reopen month':'Sign off month') | tr }}</button>
+      </div>
+    }
+    <p class="review-note">{{ 'Sign-off covers all employees. Reports stay live. Changes invalidate the signed export.' | tr }}</p>
+  } @else { <p class="message">{{ (busy()?'Loading...':'Choose the current month or a past month.') | tr }}</p> }
+</section>

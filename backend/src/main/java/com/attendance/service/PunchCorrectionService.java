@@ -57,6 +57,11 @@ public class PunchCorrectionService {
                 .param("employee", principal.getEmpNo(), java.sql.Types.VARCHAR)).list();
     }
 
+    List<Request> pendingForSignoff(LocalDate from, LocalDate to) {
+        return query(jdbc.sql(SELECT + " WHERE r.request_status='PENDING' AND r.punch_date BETWEEN :from AND :to ORDER BY r.request_id")
+                .param("from",from).param("to",to)).list();
+    }
+
     public List<Request> queue(UserPrincipal reviewer) {
         requireReviewer(reviewer);
         String filter = reviewer.isAdminRole() ? "" : " AND e.DeptCode = :department";

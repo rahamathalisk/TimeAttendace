@@ -649,6 +649,16 @@ public class MasterService {
         }
     }
 
+    void assignGroup(TAShift shift, String number, int group, LocalDate effective) {
+        var previous = shift.getShiftId()==null ? null : audit.before(SHIFT,shift.getShiftId());
+        if (previous!=null) archiveShift(shift.getShiftId());
+        shift.setEmpNo(number);
+        shift.setShiftGrp(group);
+        shift.setEffectiveFrom(java.sql.Date.valueOf(effective));
+        applyShiftGroupTimes(shift, group);
+        saveShift(shift, previous);
+    }
+
     public TAShift saveShift(TAShift shift) {
         return saveShift(shift, null);
     }

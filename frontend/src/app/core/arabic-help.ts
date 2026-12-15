@@ -1,4 +1,13 @@
 export const ARABIC_HELP: Readonly<Record<string, string>> = {
+  "Search assigned requests by employee or approver. Choose Overdue for levels waiting 24 hours or longer.": "ابحث عن الطلبات المسندة باسم الموظف أو المعتمد. اختر المتأخرة لعرض المستويات المعلقة منذ 24 ساعة أو أكثر.",
+  "Select Remind and confirm to add an inbox and dashboard reminder. No email is sent.": "اختر تذكير وأكّد لإضافة تذكير في الصندوق ولوحة المعلومات. لن يتم إرسال بريد إلكتروني.",
+  "Select Delegate, choose a substitute outside the approval chain, set the Kuwait dates and enter a reason. Confirm the change. Use Revoke to return the task early.": "اختر تفويض وحدد مفوضاً من خارج سلسلة الموافقات والتواريخ بتوقيت الكويت والسبب. أكّد التغيير. استخدم إلغاء التفويض لإعادة المهمة مبكراً.",
+  "Choose a completed month. Review all exceptions, open affected dates and resolve pending corrections.": "اختر شهراً منتهياً وراجع الاستثناءات وافتح التواريخ المعنية وعالج التصحيحات المعلقة.",
+  "Confirm the review, enter a reason and sign off the entire month. Download Excel with the signed reference.": "أكّد المراجعة وأدخل السبب واعتمد الشهر كاملاً. نزّل ملف إكسل بمرجع الاعتماد.",
+  "If attendance changes, reopen the month with a reason. Review it again and issue a new reference.": "إذا تغير الحضور فأعد فتح الشهر مع ذكر السبب وراجعه مجدداً لإصدار مرجع جديد.",
+  "Choose opening balances, shifts or approval hierarchy. Download the matching Excel template.": "اختر الأرصدة الافتتاحية أو الورديات أو تسلسل الموافقات ثم نزّل نموذج إكسل المطابق.",
+  "Use one row per employee. Upload the workbook and preview all rows. Correct any errors and preview again.": "استخدم صفاً واحداً لكل موظف. ارفع الملف وعاين جميع الصفوف وصحح الأخطاء وأعد المعاينة.",
+  "Check before and after values, confirm Import all rows and verify the result in Audit Logs.": "تحقق من القيم قبل التغيير وبعده وأكّد استيراد جميع الصفوف ثم تحقق من النتيجة في سجلات التدقيق.",
   "Choose a year and refresh. Administrators can also select another employee.": "اختر السنة واضغط تحديث. يمكن للمسؤول اختيار موظف آخر.",
   "Choose a leave type. Follow each net change to the running balance. Select a document number to view the request.": "اختر نوع الإجازة. تتبع صافي كل تغيير والرصيد بعده. اضغط على رقم المستند لعرض الطلب.",
   "Export the selected statement as CSV. Reconstructed entries may lack exact times.": "صدّر الكشف المحدد بصيغة CSV. قد لا تتوفر أوقات دقيقة للحركات المستعادة.",

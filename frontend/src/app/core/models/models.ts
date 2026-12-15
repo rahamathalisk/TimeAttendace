@@ -394,6 +394,8 @@ export interface LeaveApply {
   attachmentPath?: string;
   status?: string;
   approvalStatus?: string;
+  approvalReminder?: boolean;
+  approvalOverdue?: boolean;
   workflowStep?: number;
   workflowStepCount?: number;
   approvedBy?: string;

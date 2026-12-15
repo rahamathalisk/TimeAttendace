@@ -1,0 +1,58 @@
+<div class="page-header page-artwork page-artwork--approval"><h1 class="page-title">{{ 'Approval Reminders & Delegation' | tr }}</h1></div>
+<section class="card">
+  <div class="review-bar">
+    <strong>{{ 'Assigned approvals' | tr }} · {{ visible().length }}</strong>
+    <div class="review-actions">
+      <div class="review-tags">
+        <input type="search" [attr.aria-label]="'Search' | tr" [placeholder]="'Employee, approver or document' | tr" [(ngModel)]="query" (ngModelChange)="selected.set(null)" />
+        <button type="button" [attr.aria-pressed]="overdue()" (click)="overdue.set(!overdue());selected.set(null)">{{ 'Overdue' | tr }}</button>
+      </div>
+      <button class="btn btn-secondary" type="button" [disabled]="busy()" (click)="load()">{{ 'Refresh' | tr }}</button>
+    </div>
+  </div>
+  <p class="review-note">{{ 'Pending levels appear in the approver inbox and dashboard. Overdue after 24 hours. Reminders appear in the app only.' | tr }}</p>
+  @if (selected(); as task) {
+    <div class="panel">
+      <p><strong>#{{ task.document }} · {{ task.employee }}</strong> · {{ 'Original approver' | tr }} {{ name(task.original) }}</p>
+      <label class="grow">{{ 'Substitute' | tr }} *
+        <select [(ngModel)]="substitute" required>
+          <option value="">{{ 'Select' | tr }}</option>
+          @for (a of approvers(); track a.userId) {
+            @if (a.empNo!==task.number && a.userId!==task.original && !task.excluded.includes(a.empNo)) { <option [value]="a.userId">{{ a.name }} · {{ a.userId }}</option> }
+          }
+        </select>
+      </label>
+      <label>{{ 'From Date' | tr }} *<input type="date" [(ngModel)]="from" [min]="today" required /></label>
+      <label>{{ 'To Date' | tr }} *<input type="date" [(ngModel)]="to" [min]="from" required /></label>
+      <label class="grow">{{ 'Reason' | tr }} *<input [(ngModel)]="reason" maxlength="500" required /></label>
+      <div class="review-actions">
+        <button type="button" class="btn btn-secondary" (click)="selected.set(null)">{{ 'Cancel' | tr }}</button>
+        @if (task.substitute) {
+          <button class="btn btn-secondary" [disabled]="!reason.trim() || busy()" (click)="act(task,'REVOKE')">{{ 'Revoke' | tr }}</button>
+        }
+        <button class="btn btn-primary" [disabled]="busy() || !substitute || !reason.trim() || !from || !to || from<today || to<from" (click)="act(task,'ASSIGN')">{{ 'Assign substitute' | tr }}</button>
+      </div>
+      <p>{{ 'Both dates are inclusive in Kuwait. Only this pending level is delegated. Outside these dates the original approver is responsible.' | tr }}</p>
+    </div>
+  }
+  <div class="scroll-area"><table>
+    <thead><tr><th>{{ 'Employee' | tr }}</th><th>{{ 'Request' | tr }}</th><th>{{ 'Waiting since' | tr }}</th>
+      <th>{{ 'Current Approver' | tr }}</th><th>{{ 'Substitute' | tr }}</th><th>{{ 'Action' | tr }}</th>
+    </tr></thead>
+    <tbody>
+      @for (task of visible(); track task.id+task.type) {
+        <tr [class.selected]="task===selected()">
+          <td><strong>{{ task.employee }}</strong><small>#{{ task.number }}</small></td>
+          <td>{{ (task.type==='LEAVE'?'Leave':'Resumption') | tr }} #{{ task.document }}<small>{{ 'Level' | tr }} {{ task.level }}</small></td>
+          <td>{{ task.since | ddmmyyyy:'—' }} @if (task.overdue) { <span class="issue">{{ 'Overdue' | tr }}</span> }</td>
+          <td>{{ name(task.responsible) }} @if (task.reminded) { <small><i class="pi pi-bell"></i> {{ task.reminded | ddmmyyyy }}</small> }</td>
+          <td>@if (task.substitute) { {{ name(task.substitute) }} <small>{{ task.from | ddmmyyyy }} – {{ task.to | ddmmyyyy }}</small> } @else { — }</td>
+          <td><div class="review-actions">
+            <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="act(task,'REMIND')"><i class="pi pi-bell"></i>{{ 'Remind' | tr }}</button>
+            <button type="button" class="btn btn-secondary btn-sm" [disabled]="busy()" (click)="select(task)">{{ 'Delegate' | tr }}</button>
+          </div></td>
+        </tr>
+      } @empty { <tr><td colspan="6" class="message">{{ (busy()?'Loading...':'No matching assigned approvals.') | tr }}</td></tr> }
+    </tbody>
+  </table></div>
+</section>

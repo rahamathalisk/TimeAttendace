@@ -71,6 +71,14 @@ export const HELP_SECTIONS: HelpSection[] = [
         ]
       },
       {
+        title: 'Approval Reminders & Delegation', menu: 'Leave Administration → Approval Reminders & Delegation', route: '/approval-cover', access: 'admin',
+        steps: [
+          'Search assigned requests by employee or approver. Choose Overdue for levels waiting 24 hours or longer.',
+          'Select Remind and confirm to add an inbox and dashboard reminder. No email is sent.',
+          'Select Delegate, choose a substitute outside the approval chain, set the Kuwait dates and enter a reason. Confirm the change. Use Revoke to return the task early.'
+        ]
+      },
+      {
         title: 'Employee Leave Statement', menu: 'Leave Administration → Employee Leave Statement', route: '/leave-statement',
         steps: [
           'Choose a year and refresh. Administrators can also select another employee.',
@@ -163,6 +171,14 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Choose a date in Department Live Attendance Status or select Today.',
           'Review total workforce, present, approved leave and absent counts. Compare department attendance progress.',
           'Select Refresh Metrics to reload the selected date.'
+        ]
+      },
+      {
+        title: 'Monthly Attendance Sign-off', menu: 'Time Attendance → Monthly Attendance Sign-off', route: '/month-signoff', access: 'admin',
+        steps: [
+          'Choose a completed month. Review all exceptions, open affected dates and resolve pending corrections.',
+          'Confirm the review, enter a reason and sign off the entire month. Download Excel with the signed reference.',
+          'If attendance changes, reopen the month with a reason. Review it again and issue a new reference.'
         ]
       },
       {
@@ -262,6 +278,14 @@ export const HELP_SECTIONS: HelpSection[] = [
           'Verify the date in the attendance report and the leave calculation.'
         ],
         note: 'Registered holidays appear in attendance reporting and are excluded from leave deductions.'
+      },
+      {
+        title: 'Bulk Setup', menu: 'Master Setup → Bulk Setup', route: '/bulk-setup', access: 'admin',
+        steps: [
+          'Choose opening balances, shifts or approval hierarchy. Download the matching Excel template.',
+          'Use one row per employee. Upload the workbook and preview all rows. Correct any errors and preview again.',
+          'Check before and after values, confirm Import all rows and verify the result in Audit Logs.'
+        ]
       },
       {
         title: 'Audit Logs', menu: 'Master Setup → Audit Logs', route: '/audit-logs', access: 'admin',

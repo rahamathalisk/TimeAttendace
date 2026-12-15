@@ -122,6 +122,24 @@ export const routes: Routes = [
         canActivate: [adminOrManagerGuard],
       },
       {
+        path: 'approval-cover',
+        loadComponent: () => import('./components/review/approval-cover.component').then(m => m.ApprovalCoverComponent),
+        canActivate: [adminGuard],
+        title: 'Approval Reminders & Delegation'
+      },
+      {
+        path: 'month-signoff',
+        loadComponent: () => import('./components/review/month-signoff.component').then(m => m.MonthSignoffComponent),
+        canActivate: [adminGuard],
+        title: 'Monthly Attendance Sign-off'
+      },
+      {
+        path: 'bulk-setup',
+        loadComponent: () => import('./components/review/bulk-setup.component').then(m => m.BulkSetupComponent),
+        canActivate: [adminGuard],
+        title: 'Bulk Setup'
+      },
+      {
         path: 'leave-statement',
         loadComponent: () => import('./components/review/leave-statement.component').then(m => m.LeaveStatementComponent),
         title: 'Employee Leave Statement'

@@ -511,6 +511,8 @@
                   <tr>
                     <td>
                       <code>#{{ app.docNo }}</code>
+                      @if (app.approvalOverdue) { <span class="badge badge-warning">{{ 'Overdue' | tr }}</span> }
+                      @if (app.approvalReminder) { <span class="badge badge-info"><i class="pi pi-bell"></i> {{ 'Reminder' | tr }}</span> }
                       @if (app.workflowStep) { <small class="d-block">{{ &quot;Level&quot; | tr }} {{ app.workflowStep }} {{ &quot;of&quot; | tr }} {{ app.workflowStepCount }}</small> }
                     </td>
                     <td class="font-medium text-main">
@@ -578,6 +580,8 @@
                   <tr>
                     <td>
                       <code>#{{ res.docNo }}</code>
+                      @if (res.approvalOverdue) { <span class="badge badge-warning">{{ 'Overdue' | tr }}</span> }
+                      @if (res.approvalReminder) { <span class="badge badge-info"><i class="pi pi-bell"></i> {{ 'Reminder' | tr }}</span> }
                       @if (res.workflowStep) { <small class="d-block">{{ &quot;Level&quot; | tr }} {{ res.workflowStep }} {{ &quot;of&quot; | tr }} {{ res.workflowStepCount }}</small> }
                     </td>
                     <td class="font-medium text-main">

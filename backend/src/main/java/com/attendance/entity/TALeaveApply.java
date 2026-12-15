@@ -19,6 +19,13 @@ public class TALeaveApply implements Serializable {
     @Transient
     private Integer workflowStepCount;
 
+    @Transient private boolean approvalReminder;
+    @Transient private boolean approvalOverdue;
+    public boolean isApprovalReminder() { return approvalReminder; }
+    public void setApprovalReminder(boolean value) { approvalReminder = value; }
+    public boolean isApprovalOverdue() { return approvalOverdue; }
+    public void setApprovalOverdue(boolean value) { approvalOverdue = value; }
+
     public Integer getWorkflowStep() { return workflowStep; }
     public void setWorkflowStep(Integer workflowStep) { this.workflowStep = workflowStep; }
     public Integer getWorkflowStepCount() { return workflowStepCount; }

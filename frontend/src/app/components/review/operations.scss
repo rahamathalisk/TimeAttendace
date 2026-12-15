@@ -1,0 +1,23 @@
+.panel {
+  display: flex; flex-wrap: wrap; align-items: end; gap: .65rem;
+  padding: .85rem 1rem; background: #f7faff; border-block: 1px solid #deebf3;
+  label { display: grid; gap: .25rem; min-width: 0; font-size: .84rem; margin: 0; }
+  .grow { flex: 1 1 14rem; }
+  .check { display: flex; align-items: center; margin-block: .5rem; gap: .45rem; }
+  input, select { min-width: 0; max-width: 100%; margin: 0; }
+  input[type=checkbox] { width: 1.1rem; height: 1.1rem; flex-shrink: 0; }
+  p { width: 100%; font-size: .88rem; overflow-wrap: anywhere; margin: 0; }
+}
+.review-bar strong { overflow-wrap: anywhere; }
+.review-tags { overflow-wrap: anywhere; font-size: .9rem; }
+.review-tags input { width: min(15rem,100%); }
+.review-note { line-height: 1.55; }
+.review-note.warning { background: #fff3df; color: #743900; }
+.scroll-area { max-height: 52vh; }
+tr.selected { background: #edf4ff; }
+td { overflow-wrap: anywhere; min-width: 6rem; }
+table td .review-actions { gap: .3rem; }
+@media (max-width: 670px) {
+  .panel label { flex: 1 1 100%; }
+  .review-actions { flex-wrap: wrap; }
+}

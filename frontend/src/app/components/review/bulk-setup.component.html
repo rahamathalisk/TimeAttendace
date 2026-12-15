@@ -1,0 +1,37 @@
+<div class="page-header page-artwork page-artwork--masters"><h1 class="page-title">{{ 'Bulk Setup' | tr }}</h1></div>
+<section class="card">
+  <div class="review-tags">
+    @for (item of modes; track item.key) {
+      <button type="button" [attr.aria-pressed]="kind()===item.key" [disabled]="busy()" (click)="reset(item.key)">{{ item.label | tr }}</button>
+    }
+  </div>
+  <p class="review-note"><i class="pi pi-info-circle"></i>{{ mode().hint | tr }}</p>
+  <div class="panel">
+    <button type="button" class="btn btn-secondary" (click)="template()"><i class="pi pi-download"></i>{{ 'Download template' | tr }}</button>
+    <label class="grow">{{ 'Excel workbook' | tr }} · XLSX · 2 MB
+      <input #fileInput type="file" accept=".xlsx" [disabled]="busy()" (change)="choose()" />
+    </label>
+    <button type="button" class="btn btn-secondary" (click)="preview()" [disabled]="busy() || !file()">{{ 'Preview changes' | tr }}</button>
+    <button type="button" class="btn btn-primary" (click)="apply()" [disabled]="busy() || !data()?.token || errors()>0">{{ 'Import all rows' | tr }}</button>
+  </div>
+  @if (data(); as result) {
+    <div class="review-tags" aria-live="polite">
+      <strong>{{ 'Preview' | tr }} · {{ result.rows.length }}</strong>
+      <span class="issue" [class.ok]="!errors()">{{ 'Errors' | tr }} {{ errors() }}</span>
+      {{ (errors() ? 'Correct the workbook and upload it again. No rows have been saved.' : 'Review the changes before importing.') | tr }}
+    </div>
+    <div class="scroll-area"><table>
+      <thead><tr><th>{{ 'Row' | tr }}</th><th>{{ 'Employee' | tr }}</th><th>{{ 'Before' | tr }}</th>
+        <th>{{ 'After' | tr }}</th><th>{{ 'Validation' | tr }}</th></tr></thead>
+      <tbody>
+        @for (row of result.rows; track row.row) {
+          <tr><td>{{ row.row }}</td><td>{{ row.name }} <bdi>#{{ row.number }}</bdi></td>
+            <td><bdi>{{ row.before || '—' }}</bdi></td><td><bdi>{{ row.after || '—' }}</bdi></td>
+            <td [class.emphasis]="!!row.error">{{ (row.error || 'Ready') | tr }}</td></tr>
+        }
+      </tbody>
+    </table></div>
+  } @else {
+    <p class="message">{{ (busy() ? 'Loading...' : 'Use one sheet, up to 200 employees and no formulas. Previewing does not change any records.') | tr }}</p>
+  }
+</section>

@@ -120,6 +120,8 @@
                         [attr.aria-label]="('Request Details' | tr) + ' #' + (request.docNo || request.leaveAppId)">
                         {{ 'Doc #' | tr }} <bdi>{{ request.docNo || request.leaveAppId }}</bdi>
                       </a>
+                      @if (request.approvalOverdue) { <span class="badge badge-warning">{{ 'Overdue' | tr }}</span> }
+                      @if (request.approvalReminder) { <span class="badge badge-info"><i class="pi pi-bell"></i> {{ 'Reminder' | tr }}</span> }
                       @if (request.workflowStep) {
                         <span aria-hidden="true"> · </span>
                         <span>{{ 'Level' | tr }} {{ request.workflowStep }} {{ 'of' | tr }} {{ request.workflowStepCount }}</span>

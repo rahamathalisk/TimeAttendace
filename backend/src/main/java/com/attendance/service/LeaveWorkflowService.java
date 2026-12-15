@@ -28,7 +28,7 @@ public class LeaveWorkflowService {
     private record DecisionLog(String userId, String name, String action, LocalDateTime date, String comments) {}
     private record AssignedApproval(String approverId, RequestApprovalStep step) {}
     private record Step(int number, String approver, String status) {}
-    private record InboxStep(String approver, Integer number, int total) {}
+    private record InboxStep(String approver, Integer number, int total, LocalDateTime since, boolean reminded) {}
 
     private final JdbcTemplate jdbc;
     private final ManualAudit audit;
@@ -82,12 +82,12 @@ public class LeaveWorkflowService {
                 SELECT w.STEP_NO, w.APPROVER_USER_ID, r.EMPNO, w.STEP_STATUS, w.DECIDED_AT,
                        COALESCE(NULLIF(e.EmpName, ''), NULLIF(r.NAME, ''), w.APPROVER_USER_ID) AS approver_name,
                        e.ArEmpName
-                FROM ta_leave_workflow_step w
+                FROM %s w
                 LEFT JOIN ta_app_reg r ON r.USER_ID = w.APPROVER_USER_ID
                 LEFT JOIN ta_employee e ON e.EmpNo = r.EMPNO
                 WHERE w.LEAVE_APP_ID = ? AND w.WORKFLOW_TYPE = ?
                 ORDER BY w.STEP_NO
-                """, (row, index) -> new AssignedApproval(row.getString("APPROVER_USER_ID"),
+                """.formatted(ApprovalCover.ROUTES), (row, index) -> new AssignedApproval(row.getString("APPROVER_USER_ID"),
                 new RequestApprovalStep(row.getInt("STEP_NO"), row.getString("EMPNO"),
                         row.getString("approver_name"), row.getString("ArEmpName"),
                         row.getString("STEP_STATUS"), row.getObject("DECIDED_AT", LocalDateTime.class), null)),
@@ -193,6 +193,11 @@ public class LeaveWorkflowService {
     // The caller holds the employee lock and creates the application in the same transaction.
     public void start(TALeaveApply app, Type type) {
         List<String> approvers = getConfiguration(app.getEmpSeq());
+        // Re-submitting a resumption must invalidate any forms opened for the previous attempt.
+        jdbc.update("""
+                UPDATE ta_approval_cover SET substitute=NULL,valid_from=NULL,valid_to=NULL,assigned_at=NULL,
+                    reminded_at=NULL,decision_by=NULL,revision=revision+1 WHERE leave_app_id=? AND workflow_type=?
+                """,app.getLeaveAppId(),type.name());
         jdbc.update("DELETE FROM ta_leave_workflow_step WHERE LEAVE_APP_ID = ? AND WORKFLOW_TYPE = ?",
                 app.getLeaveAppId(), type.name());
         for (int i = 0; i < approvers.size(); i++) {
@@ -203,6 +208,15 @@ public class LeaveWorkflowService {
                     """, app.getLeaveAppId(), type.name(), i + 1, approvers.get(i),
                     i == 0 ? "PENDING" : "WAITING");
         }
+        if (!approvers.isEmpty()) activate(app.getLeaveAppId(), type, 1);
+    }
+
+    private void activate(int id, Type type, int level) {
+        jdbc.update("""
+                INSERT INTO ta_approval_cover(leave_app_id,workflow_type,step_no,assigned_at,revision)
+                VALUES (?,?,?,UTC_TIMESTAMP(6)+INTERVAL 3 HOUR,1)
+                ON DUPLICATE KEY UPDATE assigned_at=UTC_TIMESTAMP(6)+INTERVAL 3 HOUR
+                """, id,type.name(),level);
     }
 
     // The caller holds the application lock. True means the existing final-decision logic may run.
@@ -213,9 +227,9 @@ public class LeaveWorkflowService {
             throw new AccessDeniedException("You cannot review your own leave or resumption.");
         }
         List<Step> steps = jdbc.query("""
-                SELECT STEP_NO, APPROVER_USER_ID, STEP_STATUS FROM ta_leave_workflow_step
+                SELECT STEP_NO, APPROVER_USER_ID, STEP_STATUS FROM %s route
                 WHERE LEAVE_APP_ID = ? AND WORKFLOW_TYPE = ? ORDER BY STEP_NO
-                """, (rs, row) -> new Step(rs.getInt(1), rs.getString(2), rs.getString(3)),
+                """.formatted(ApprovalCover.ROUTES), (rs, row) -> new Step(rs.getInt(1), rs.getString(2), rs.getString(3)),
                 applicationId, type.name());
         if (steps.isEmpty()) {
             if (!reviewer.isAdminRole()) throw new AccessDeniedException("Unassigned requests require an administrator.");
@@ -236,6 +250,9 @@ public class LeaveWorkflowService {
                 UPDATE ta_leave_workflow_step SET STEP_STATUS = ?, DECIDED_AT = CURRENT_TIMESTAMP(6)
                 WHERE LEAVE_APP_ID = ? AND WORKFLOW_TYPE = ? AND STEP_NO = ?
                 """, decision, applicationId, type.name(), step.number());
+        jdbc.update("""
+                UPDATE ta_approval_cover SET decision_by=? WHERE leave_app_id=? AND workflow_type=? AND step_no=?
+                """, actingUser, applicationId, type.name(), step.number());
         if (!"APPROVE".equals(action)) {
             jdbc.update("""
                     UPDATE ta_leave_workflow_step SET STEP_STATUS = 'SKIPPED'
@@ -243,10 +260,12 @@ public class LeaveWorkflowService {
                     """, applicationId, type.name());
             return true;
         }
-        return jdbc.update("""
+        boolean complete = jdbc.update("""
                 UPDATE ta_leave_workflow_step SET STEP_STATUS = 'PENDING'
                 WHERE LEAVE_APP_ID = ? AND WORKFLOW_TYPE = ? AND STEP_NO = ? AND STEP_STATUS = 'WAITING'
                 """, applicationId, type.name(), step.number() + 1) == 0;
+        if (!complete) activate(applicationId,type,step.number()+1);
+        return complete;
     }
 
     // The caller holds the employee lock. Withdraws every unfinished step of a pending request.
@@ -262,16 +281,21 @@ public class LeaveWorkflowService {
         Map<Integer, InboxStep> inbox = new HashMap<>();
         jdbc.query("""
                 SELECT LEAVE_APP_ID, MAX(CASE WHEN STEP_STATUS = 'PENDING' THEN APPROVER_USER_ID END),
-                       MAX(CASE WHEN STEP_STATUS = 'PENDING' THEN STEP_NO END), COUNT(*)
-                FROM ta_leave_workflow_step WHERE WORKFLOW_TYPE = ? GROUP BY LEAVE_APP_ID
-                """, rs -> {
-            inbox.put(rs.getInt(1), new InboxStep(rs.getString(2), rs.getObject(3, Integer.class), rs.getInt(4)));
+                       MAX(CASE WHEN STEP_STATUS = 'PENDING' THEN STEP_NO END), COUNT(*),
+                       MAX(CASE WHEN STEP_STATUS='PENDING' THEN waiting_since END),
+                       MAX(CASE WHEN STEP_STATUS='PENDING' THEN reminded_at END)
+                FROM %s route WHERE WORKFLOW_TYPE = ? GROUP BY LEAVE_APP_ID
+                """.formatted(ApprovalCover.ROUTES), rs -> {
+            inbox.put(rs.getInt(1), new InboxStep(rs.getString(2), rs.getObject(3, Integer.class), rs.getInt(4),
+                    rs.getObject(5,LocalDateTime.class),rs.getObject(6)!=null));
         }, type.name());
         return pending.stream().filter(app -> {
             InboxStep step = inbox.get(app.getLeaveAppId());
             if (app.getEmpNo().equalsIgnoreCase(reviewer.getEmpNo())) return false;
             if (step == null) return reviewer.isAdminRole();
             if (!reviewer.getUsername().equalsIgnoreCase(step.approver())) return false;
+            app.setApprovalOverdue(ApprovalCover.overdue(step.since(),LocalDateTime.now(ApprovalCover.KUWAIT)));
+            app.setApprovalReminder(step.reminded());
             app.setWorkflowStep(step.number());
             app.setWorkflowStepCount(step.total());
             return true;

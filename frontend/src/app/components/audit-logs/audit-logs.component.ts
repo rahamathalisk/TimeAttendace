@@ -13,6 +13,9 @@ const TYPES: Record<string, string> = {
   ATTENDANCE_ADJUSTMENT: 'Attendance adjustment', COMPANY: 'Company', DEPARTMENT: 'Department',
   ATTENDANCE_OUTAGE: 'Attendance outage',
   PUNCH_CORRECTION_REQUEST: 'Punch correction request',
+  APPROVAL_COVER: 'Approval Reminders & Delegation',
+  MONTH_SIGNOFF: 'Monthly Attendance Sign-off',
+  BULK_SETUP: 'Bulk Setup',
   LEAVE_STAFFING: 'Minimum staffing',
   LEAVE_ACCRUAL_RATE: 'Leave accrual rate',
   DEPARTMENT_LOCATION: 'Department location', EMPLOYEE: 'Employee Master', GPS_PIN: 'GPS pin',
@@ -21,6 +24,8 @@ const TYPES: Record<string, string> = {
   SHIFT: 'Shift', USER_ACCOUNT: 'User account', USER_PROFILE: 'User profile', USER_ROLE: 'User role'
 };
 const ACTIONS: Record<string, string> = {
+  ASSIGN: 'Assigned substitute', REVOKE: 'Delegation revoked', REMIND: 'Reminder',
+  IMPORT: 'Imported', SIGN: 'Signed', REOPEN: 'Reopened',
   CREATE: 'Created', UPDATE: 'Updated', DELETE: 'Deleted', RESET: 'Reset',
   PASSWORD_CHANGE: 'Password changed', PASSWORD_RESET: 'Password reset', PIN_VIEW: 'PIN viewed',
   STOP_PUNCHES: 'Mobile punches stopped', RESUME_PUNCHES: 'Mobile punches resumed',
